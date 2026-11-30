@@ -123,7 +123,7 @@ public sealed class CancelFulfillmentHandlerTests
 
             Assert.True(result.IsFailure);
             Assert.Equal(ApplicationErrorCategory.Conflict, result.Error!.Category);
-            Assert.Equal(nameof(OrderNoLongerCancellableException), result.Error.Code);
+            Assert.Equal(ApplicationErrorCodes.OrderNoLongerCancellable, result.Error.Code);
         }
 
         Assert.Equal(OrderFulfillmentStatus.HandedOver, _fulfillment.Status);
