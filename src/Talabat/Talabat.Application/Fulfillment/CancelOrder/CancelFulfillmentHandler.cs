@@ -71,9 +71,11 @@ public sealed class CancelFulfillmentHandler
                 case FulfillmentActor.Restaurant restaurant:
                     fulfillment.CancelByRestaurant(restaurant.RestaurantId, command.ReasonCode, command.Note, now);
                     break;
-                default:
+                case FulfillmentActor.Admin:
                     fulfillment.CancelByAdmin(command.ReasonCode, command.Note, now);
                     break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(command), command.Actor, "Unknown fulfillment actor.");
             }
 
             if (delivery is not null)

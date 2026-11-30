@@ -1,6 +1,7 @@
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
 using Talabat.Domain.Aggregates.DeliveryManagement;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Interfaces;
 
 namespace Talabat.Application.DeliveryAgents.GetDeliveryHistory;
@@ -34,6 +35,7 @@ public sealed class GetDeliveryHistoryHandler
         var reasonCodes = cancelledOrderIds.Count == 0
             ? []
             : (await _fulfillmentRepository.GetByOrderIdsAsync(cancelledOrderIds, cancellationToken))
+                .Where(f => f.Status == OrderFulfillmentStatus.Cancelled)
                 .ToDictionary(f => f.OrderId, f => f.ReasonCode);
 
         var dtos = deliveries
