@@ -85,6 +85,6 @@ public sealed class GetDeliveryHistoryHandlerTests
             deliveryRepository.Deliveries.Add(delivery);
         }
 
-        return new GetDeliveryHistoryHandler(deliveryRepository);
+        return new GetDeliveryHistoryHandler(deliveryRepository, new FakeOrderFulfillmentRepository());
     }
 }

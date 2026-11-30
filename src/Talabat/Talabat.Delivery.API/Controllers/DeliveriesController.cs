@@ -281,7 +281,7 @@ public sealed class DeliveriesController : ControllerBase
     private static DeliveryHistoryResponse MapToDeliveryHistory(DeliveryHistoryDto dto) =>
         new(dto.Id, dto.OrderId, dto.RestaurantId,
             dto.Status, dto.Street, dto.City, dto.BuildingNumber, dto.Floor,
-            dto.AssignedAt, dto.DeliveredAt);
+            dto.AssignedAt, dto.DeliveredAt, dto.ReasonCode);
 
     // ── Request bodies ─────────────────────────────────────────────
 
