@@ -33,6 +33,8 @@ public sealed class CustomerOrderStatusMapperTests
     // T5: an order rejected or cancelled before acceptance never had a delivery (D3, D9).
     [InlineData(OrderFulfillmentStatus.Rejected, null, CustomerOrderStatus.Rejected, false)]
     [InlineData(OrderFulfillmentStatus.Cancelled, null, CustomerOrderStatus.Cancelled, false)]
+    // T6: cancelling after acceptance cancels the delivery with it (D7, D9).
+    [InlineData(OrderFulfillmentStatus.Cancelled, DeliveryStatus.Cancelled, CustomerOrderStatus.Cancelled, false)]
     public void Status_mapper_maps_every_reachable_combination(
         OrderFulfillmentStatus fulfillmentStatus,
         DeliveryStatus? deliveryStatus,
@@ -103,9 +105,16 @@ public sealed class CustomerOrderStatusMapperTests
             DeliveryStatus.ArrivedAtRestaurant => ArrivedAtRestaurant(Assigned(delivery)),
             DeliveryStatus.PickedUp => PickedUp(ArrivedAtRestaurant(Assigned(delivery))),
             DeliveryStatus.OutForDelivery => OutForDelivery(PickedUp(ArrivedAtRestaurant(Assigned(delivery)))),
+            DeliveryStatus.Cancelled => Cancelled(delivery),
             DeliveryStatus.Delivered => Delivered(OutForDelivery(PickedUp(ArrivedAtRestaurant(Assigned(delivery))))),
             _ => throw new NotSupportedException($"Arrange a {status} delivery when a test needs it.")
         };
+    }
+
+    private static Delivery Cancelled(Delivery delivery)
+    {
+        delivery.Cancel(TestData.UtcNow.AddMinutes(5));
+        return delivery;
     }
 
     private static OrderFulfillment Rejected(OrderFulfillment fulfillment)
