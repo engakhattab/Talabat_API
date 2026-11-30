@@ -172,6 +172,17 @@ public sealed class Delivery : AuditableEntity
         CancelCore(currentTime);
     }
 
+    /// <summary>
+    /// The order was cancelled while an agent held the delivery (design D7, Q20). The agent stays recorded so the
+    /// delivery remains in their history; the caller frees the agent.
+    /// </summary>
+    internal void CancelAssigned(int agentId, DateTime currentTime)
+    {
+        EnsureNotTerminal();
+        EnsureAssignedToAgent(agentId);
+        CancelCore(currentTime);
+    }
+
     private void CancelCore(DateTime currentTime)
     {
         if (Status is DeliveryStatus.PickedUp or DeliveryStatus.OutForDelivery)

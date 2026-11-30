@@ -64,7 +64,7 @@ public sealed class DeliveryAssignmentDomainServiceTests
         Assert.Equal(10, delivery.AssignedAgentId);
         Assert.False(delivery.IsActive());
         Assert.Equal(DeliveryAgentStatus.Available, agent.DeliveryAgentStatus);
-        Assert.Throws<InvalidDeliveryStatusTransitionException>(() =>
+        Assert.Throws<DeliveryTerminalStateException>(() =>
             delivery.MarkPickedUp(agent.Id, Now.AddMinutes(6)));
     }
 

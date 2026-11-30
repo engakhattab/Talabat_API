@@ -155,6 +155,65 @@ public sealed class OrderFulfillment : AuditableEntity
         ReasonNote = validNote;
     }
 
+    /// <summary>
+    /// The restaurant cancels an order it already accepted, up to ready for pickup (design D7, Q2). Before acceptance
+    /// the restaurant rejects instead.
+    /// </summary>
+    public void CancelByRestaurant(int restaurantId, FulfillmentReasonCode? reasonCode, string? note, DateTime currentTime)
+    {
+        EnsureRestaurant(restaurantId);
+        EnsureCancellable();
+        if (Status == OrderFulfillmentStatus.AwaitingRestaurant)
+        {
+            throw new InvalidOrderFulfillmentStatusTransitionException();
+        }
+
+        CancelAs(CancellationActor.Restaurant, reasonCode, note, currentTime, FulfillmentReasons.RestaurantCancel);
+    }
+
+    /// <summary>
+    /// An Admin cancels an order before hand-over; the recorded actor is always Admin, even on a restaurant's behalf
+    /// (design D7, Q18).
+    /// </summary>
+    public void CancelByAdmin(FulfillmentReasonCode? reasonCode, string? note, DateTime currentTime)
+    {
+        EnsureCancellable();
+        CancelAs(CancellationActor.Admin, reasonCode, note, currentTime, FulfillmentReasons.AdminCancel);
+    }
+
+    private void EnsureCancellable()
+    {
+        if (Status is not (OrderFulfillmentStatus.AwaitingRestaurant
+            or OrderFulfillmentStatus.Accepted
+            or OrderFulfillmentStatus.Preparing
+            or OrderFulfillmentStatus.ReadyForPickup))
+        {
+            throw new OrderNoLongerCancellableException();
+        }
+    }
+
+    private void CancelAs(
+        CancellationActor actor,
+        FulfillmentReasonCode? reasonCode,
+        string? note,
+        DateTime currentTime,
+        IReadOnlySet<FulfillmentReasonCode> allowedCodes)
+    {
+        EnsureTimeNotBefore(currentTime, ReadyAt ?? PreparingAt ?? AcceptedAt ?? PlacedAt);
+        if (reasonCode is null)
+        {
+            throw new ReasonCodeRequiredException();
+        }
+
+        var validNote = FulfillmentReasons.Validate(reasonCode, note, allowedCodes);
+
+        Status = OrderFulfillmentStatus.Cancelled;
+        CancelledAt = currentTime;
+        CancelledBy = actor;
+        ReasonCode = reasonCode;
+        ReasonNote = validNote;
+    }
+
     private void EnsureRestaurant(int restaurantId)
     {
         restaurantId = Guard.Positive(restaurantId, nameof(restaurantId));

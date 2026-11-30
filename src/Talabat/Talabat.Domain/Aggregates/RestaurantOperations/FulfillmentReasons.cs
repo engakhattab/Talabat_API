@@ -3,8 +3,8 @@ using Talabat.Domain.Exceptions;
 namespace Talabat.Domain.Aggregates.RestaurantOperations;
 
 /// <summary>
-/// The reason-code lists per action and the note rules (design D13). Restaurant and Admin cancellation lists
-/// arrive with their actions (T6); the system list with the acceptance-deadline job (Phase 11).
+/// The reason-code lists per action and the note rules (design D13). The system list arrives with the
+/// acceptance-deadline job (Phase 11).
 /// </summary>
 internal static class FulfillmentReasons
 {
@@ -22,6 +22,23 @@ internal static class FulfillmentReasons
     {
         FulfillmentReasonCode.ChangedMind,
         FulfillmentReasonCode.OrderedByMistake,
+        FulfillmentReasonCode.Other
+    };
+
+    public static readonly IReadOnlySet<FulfillmentReasonCode> RestaurantCancel = new HashSet<FulfillmentReasonCode>
+    {
+        FulfillmentReasonCode.ItemsUnavailable,
+        FulfillmentReasonCode.KitchenIssue,
+        FulfillmentReasonCode.Other
+    };
+
+    public static readonly IReadOnlySet<FulfillmentReasonCode> AdminCancel = new HashSet<FulfillmentReasonCode>
+    {
+        FulfillmentReasonCode.CustomerRequested,
+        FulfillmentReasonCode.RestaurantRequested,
+        FulfillmentReasonCode.RestaurantUnresponsive,
+        FulfillmentReasonCode.NoDeliveryAgentAvailable,
+        FulfillmentReasonCode.SuspectedFraud,
         FulfillmentReasonCode.Other
     };
 
