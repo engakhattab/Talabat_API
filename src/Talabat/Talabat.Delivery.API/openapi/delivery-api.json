@@ -1379,7 +1379,8 @@
           "buildingNumber",
           "floor",
           "assignedAt",
-          "deliveredAt"
+          "deliveredAt",
+          "reasonCode"
         ],
         "type": "object",
         "properties": {
@@ -1423,6 +1424,14 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "reasonCode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfillmentReasonCode"
+              }
+            ],
+            "nullable": true
           }
         }
       },
@@ -1461,6 +1470,24 @@
             "type": "string"
           }
         }
+      },
+      "FulfillmentReasonCode": {
+        "enum": [
+          "ItemsUnavailable",
+          "RestaurantBusy",
+          "RestaurantClosing",
+          "KitchenIssue",
+          "ChangedMind",
+          "OrderedByMistake",
+          "CustomerRequested",
+          "RestaurantRequested",
+          "RestaurantUnresponsive",
+          "NoDeliveryAgentAvailable",
+          "SuspectedFraud",
+          "AcceptanceTimeout",
+          "Other",
+          null
+        ]
       },
       "OrderFulfillmentStatus": {
         "enum": [
