@@ -2,7 +2,9 @@ using Talabat.Application.Common.Results;
 using Talabat.Application.DeliveryAgents.GetDeliveryHistory;
 using Talabat.Application.Tests.TestDoubles;
 using Talabat.Domain.Aggregates.DeliveryManagement;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
+using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.ValueObjects;
 
 namespace Talabat.Application.Tests.Domain.DeliveryAgents;
@@ -40,6 +42,40 @@ public sealed class GetDeliveryHistoryHandlerTests
         Assert.True(result.IsSuccess);
         Assert.NotNull(result.Value);
         Assert.Empty(result.Value);
+    }
+
+    // Design Q20: a delivery cancelled with its order shows the order's cancellation reason; a delivery cancelled
+    // while its order lives on (no cancellation reason on the fulfillment's side) shows none.
+    [Fact]
+    public async Task History_shows_the_reason_code_only_when_the_order_was_cancelled()
+    {
+        var agent = CreateAvailableAgent(10);
+        var service = new DeliveryAssignmentDomainService();
+        var cancelledOrder = new Delivery(1, 1, 1, "Test Restaurant", Address, Address, Now);
+        TestIds.SetId(cancelledOrder, 1);
+        service.Assign(cancelledOrder, agent, Now.AddMinutes(1));
+        service.CancelDelivery(cancelledOrder, agent, Now.AddMinutes(2));
+        var orderStillAlive = new Delivery(2, 1, 1, "Test Restaurant", Address, Address, Now);
+        TestIds.SetId(orderStillAlive, 2);
+        service.Assign(orderStillAlive, agent, Now.AddMinutes(3));
+        service.CancelDelivery(orderStillAlive, agent, Now.AddMinutes(4));
+
+        var fulfillments = new FakeOrderFulfillmentRepository();
+        var cancelled = new OrderFulfillment(1, 1, Now, TimeSpan.FromMinutes(10));
+        cancelled.CancelByAdmin(FulfillmentReasonCode.SuspectedFraud, note: null, Now.AddMinutes(1));
+        var rejected = new OrderFulfillment(2, 1, Now, TimeSpan.FromMinutes(10));
+        rejected.Reject(1, FulfillmentReasonCode.RestaurantBusy, note: null, Now.AddMinutes(1));
+        fulfillments.Fulfillments.AddRange([cancelled, rejected]);
+
+        var deliveries = new FakeDeliveryRepository();
+        deliveries.Deliveries.AddRange([cancelledOrder, orderStillAlive]);
+        var handler = new GetDeliveryHistoryHandler(deliveries, fulfillments);
+
+        var result = await handler.Handle(new GetDeliveryHistoryQuery(agent.Id));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(FulfillmentReasonCode.SuspectedFraud, result.Value!.Single(d => d.OrderId == 1).ReasonCode);
+        Assert.Null(result.Value!.Single(d => d.OrderId == 2).ReasonCode);
     }
 
     private static User CreateAvailableAgent(int id)
