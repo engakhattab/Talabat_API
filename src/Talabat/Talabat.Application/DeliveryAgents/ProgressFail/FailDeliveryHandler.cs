@@ -54,7 +54,7 @@ public sealed class FailDeliveryHandler
 
         try
         {
-            _domainService.FailDelivery(delivery, agent, command.Reason, _clock.UtcNow);
+            _domainService.FailDelivery(delivery, agent, command.ReasonCode, command.Note, _clock.UtcNow);
         }
         catch (DomainException ex)
         {

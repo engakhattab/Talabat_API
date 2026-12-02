@@ -16,22 +16,25 @@ namespace Talabat.Delivery.API.Tests;
 public sealed class FailEndpointTests : IClassFixture<CustomWebApplicationFactory>
 {
     private readonly CustomWebApplicationFactory _factory;
-    private readonly HttpClient _client;
 
     public FailEndpointTests(CustomWebApplicationFactory factory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
-        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "test-token");
-        _client.DefaultRequestHeaders.Add(TestAuthHandler.SubjectHeader, factory.DeliveryAgentUserId.ToString());
-        _client.DefaultRequestHeaders.Add(TestAuthHandler.RolesHeader, "DeliveryAgent");
-        _client.DefaultRequestHeaders.Add(TestAuthHandler.ScopeHeader, "delivery.api");
+
+        // Building the first client starts the host, which seeds the agents and deliveries the tests read.
+        _ = factory.CreateClient();
     }
 
     [Fact]
     public async Task Fail_before_pickup_returns_409_and_fail_after_pickup_records_the_reason_code()
     {
-        var early = await FailAsync(new { reasonCode = "CustomerUnreachable" });
+        // Agent B claims the pending delivery for real, so they are Busy as in production.
+        var agent = CreateAgentClient(_factory.AgentBUserId);
+        var deliveryId = _factory.PendingDeliveryId;
+        Assert.Equal(HttpStatusCode.NoContent, (await agent.PutAsync("/api/agent/status/online", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await agent.PostAsync($"/api/agent/deliveries/{deliveryId}/assign", null)).StatusCode);
+
+        var early = await FailAsync(agent, deliveryId, new { reasonCode = "CustomerUnreachable" });
 
         Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
         using (var problem = JsonDocument.Parse(await early.Content.ReadAsStringAsync()))
@@ -41,53 +44,60 @@ public sealed class FailEndpointTests : IClassFixture<CustomWebApplicationFactor
                 problem.RootElement.GetProperty("errorCode").GetString());
         }
 
-        Assert.Equal("Assigned", await GetActiveStatusAsync());
+        Assert.Equal("Assigned", await GetActiveStatusAsync(agent));
+        Assert.Equal("Busy", await GetAgentStatusAsync(agent));
 
         Assert.Equal(
             HttpStatusCode.OK,
-            (await _client.PostAsync($"/api/agent/deliveries/{_factory.DeliveryId}/arrived-at-restaurant", null)).StatusCode);
-        await MarkReadyAsync();
+            (await agent.PostAsync($"/api/agent/deliveries/{deliveryId}/arrived-at-restaurant", null)).StatusCode);
+        await MarkReadyAsync(deliveryId);
         Assert.Equal(
             HttpStatusCode.OK,
-            (await _client.PostAsync($"/api/agent/deliveries/{_factory.DeliveryId}/picked-up", null)).StatusCode);
+            (await agent.PostAsync($"/api/agent/deliveries/{deliveryId}/picked-up", null)).StatusCode);
 
-        var fail = await FailAsync(new { reasonCode = "CustomerUnreachable", note = "No answer at the door" });
+        // D13: a code is valid only for its own action.
+        var wrongCode = await FailAsync(agent, deliveryId, new { reasonCode = "KitchenIssue" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongCode.StatusCode);
+
+        var fail = await FailAsync(agent, deliveryId, new { reasonCode = "CustomerUnreachable", note = "No answer at the door" });
 
         Assert.Equal(HttpStatusCode.OK, fail.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/agent/deliveries/active")).StatusCode);
-        Assert.Equal("Available", await GetAgentStatusAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await agent.GetAsync("/api/agent/deliveries/active")).StatusCode);
+        Assert.Equal("Available", await GetAgentStatusAsync(agent));
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-        var delivery = await db.Deliveries.AsNoTracking().SingleAsync(d => d.Id == _factory.DeliveryId);
+        var delivery = await db.Deliveries.AsNoTracking().SingleAsync(d => d.Id == deliveryId);
         Assert.Equal("Failed", delivery.Status.ToString());
         Assert.Equal("CustomerUnreachable", delivery.FailureReasonCode.ToString());
         Assert.Equal("No answer at the door", delivery.FailureReason);
     }
 
-    [Fact]
-    public async Task Fail_with_a_code_of_another_action_returns_400()
-    {
-        var response = await FailAsync(new { reasonCode = "KitchenIssue" });
+    private static Task<HttpResponseMessage> FailAsync(HttpClient client, int deliveryId, object body) =>
+        client.PostAsJsonAsync($"/api/agent/deliveries/{deliveryId}/fail", body);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    private HttpClient CreateAgentClient(int agentId)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "test-token");
+        client.DefaultRequestHeaders.Add(TestAuthHandler.SubjectHeader, agentId.ToString());
+        client.DefaultRequestHeaders.Add(TestAuthHandler.RolesHeader, "DeliveryAgent");
+        client.DefaultRequestHeaders.Add(TestAuthHandler.ScopeHeader, "delivery.api");
+        return client;
     }
 
-    private Task<HttpResponseMessage> FailAsync(object body) =>
-        _client.PostAsJsonAsync($"/api/agent/deliveries/{_factory.DeliveryId}/fail", body);
-
-    private async Task<string?> GetActiveStatusAsync()
+    private static async Task<string?> GetActiveStatusAsync(HttpClient client)
     {
-        var response = await _client.GetAsync("/api/agent/deliveries/active");
+        var response = await client.GetAsync("/api/agent/deliveries/active");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return document.RootElement.GetProperty("status").GetString();
     }
 
-    private async Task<string?> GetAgentStatusAsync()
+    private static async Task<string?> GetAgentStatusAsync(HttpClient client)
     {
-        var response = await _client.GetAsync("/api/agent/status");
+        var response = await client.GetAsync("/api/agent/status");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -95,11 +105,12 @@ public sealed class FailEndpointTests : IClassFixture<CustomWebApplicationFactor
     }
 
     /// <summary>The restaurant side of the Order Fulfillment runs on the Admin host; here the order is marked ready directly.</summary>
-    private async Task MarkReadyAsync()
+    private async Task MarkReadyAsync(int deliveryId)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-        var fulfillment = await db.OrderFulfillments.SingleAsync(f => f.OrderId == _factory.OrderId);
+        var orderId = await db.Deliveries.Where(d => d.Id == deliveryId).Select(d => d.OrderId).SingleAsync();
+        var fulfillment = await db.OrderFulfillments.SingleAsync(f => f.OrderId == orderId);
         fulfillment.MarkReady(fulfillment.RestaurantId, DateTime.UtcNow);
         await db.SaveChangesAsync();
     }

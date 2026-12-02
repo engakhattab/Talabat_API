@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Talabat.Domain.Aggregates.RestaurantOperations;
 
 /// <summary>
-/// Why an order fulfillment was rejected or cancelled (design D13). Each action accepts only its own codes; see
+/// Why an order fulfillment was rejected or cancelled, or its delivery failed (design D13). Each action accepts only its own codes; see
 /// <see cref="FulfillmentReasons"/>.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -21,5 +21,8 @@ public enum FulfillmentReasonCode
     NoDeliveryAgentAvailable = 10,
     SuspectedFraud = 11,
     AcceptanceTimeout = 12,
-    Other = 13
+    Other = 13,
+    CustomerUnreachable = 14,
+    WrongAddress = 15,
+    CustomerRefused = 16
 }

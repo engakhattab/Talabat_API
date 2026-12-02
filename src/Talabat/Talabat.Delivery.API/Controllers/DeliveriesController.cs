@@ -1,3 +1,4 @@
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Talabat.Application.Abstractions;
@@ -260,7 +261,7 @@ public sealed class DeliveriesController : ControllerBase
             return Forbid();
 
         var result = await _failDeliveryHandler.Handle(
-            new FailDeliveryCommand(deliveryId, agentId, body.Reason),
+            new FailDeliveryCommand(deliveryId, agentId, body.ReasonCode, body.Note),
             cancellationToken);
 
         return result.ToActionResult(id => Ok(new DeliveryIdResponse(id)));
@@ -285,5 +286,6 @@ public sealed class DeliveriesController : ControllerBase
 
     // ── Request bodies ─────────────────────────────────────────────
 
-    public sealed record FailDeliveryBody(string Reason);
+    /// <summary>A delivery-failure reason code (design D13) and an optional note, required for <c>Other</c>.</summary>
+    public sealed record FailDeliveryBody(FulfillmentReasonCode? ReasonCode, string? Note);
 }
