@@ -139,8 +139,8 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision advance-ord
 ## Current status (2026-12-02)
 
 - Position, completed phases and next phase: see "Current position" in `ROADMAP.md` (kept up to date there only).
-- Phase 2 (order lifecycle, T0–T9) is complete on `feature/phase-2-order-lifecycle`; the gate PR into `main` is the
-  next step. Until it merges, `main` still has the pre-lifecycle behaviour (checkout creates the delivery, agent
+- All Phase 2 tickets (T0–T9) are on `feature/phase-2-order-lifecycle`; the phase is complete only once its gate
+  passes and the gate PR into `main` merges (see `ROADMAP.md`). Until it merges, `main` still has the pre-lifecycle behaviour (checkout creates the delivery, agent
   cancel). Phase 2 drops and recreates the local `talabat` database (owner approved; no backfill).
 
 ## Agent skills

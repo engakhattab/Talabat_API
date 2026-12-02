@@ -189,7 +189,8 @@ agent can travel while the kitchen cooks. A successful pickup also hands the ord
 
 Given a delivery is pending or is the agent's active delivery,
 When the agent lists pending deliveries or reads the active one,
-Then the response carries `fulfillmentStatus` (`Accepted`, `Preparing` or `ReadyForPickup`), so the agent knows
-whether the food is ready before trying to pick it up.
+Then the response carries `fulfillmentStatus`, so the agent knows whether the food is ready before trying to pick it
+up. A pending delivery shows `Accepted`, `Preparing` or `ReadyForPickup`; the active delivery shows the same before
+pickup and `HandedOver` after it.
 
 Test: `Pending_and_active_deliveries_include_fulfillment_status`.

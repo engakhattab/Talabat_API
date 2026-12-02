@@ -146,7 +146,7 @@ Delivery.
 The gotcha "Agent cancel terminates the delivery" was now false and would mislead the next agent. It is replaced
 by the Phase 2 facts: no delivery at checkout, release/fail instead of cancel, the pickup gate, the mapper grid, and
 where the E2E tests live. The layout table gains `OrderFulfillment` and the Admin order routes. The status section now
-says Phase 2 is complete on the integration branch and points at the gate PR.
+says all Phase 2 tickets are on the integration branch and that the phase completes only when its gate PR merges.
 
 ### `docs/learning/T9-technical-walkthrough.md` (new)
 

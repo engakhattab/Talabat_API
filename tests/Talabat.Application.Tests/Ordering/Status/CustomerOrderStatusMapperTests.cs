@@ -70,6 +70,9 @@ public sealed class CustomerOrderStatusMapperTests
 
     // Every fulfillment × delivery pair (including "no delivery") that the reachable theory above does not list is
     // a broken invariant (D9). Reading the reachable rows from that theory keeps a single source of truth.
+    // Why they are impossible: a delivery exists only once the restaurant accepts, in the same transaction (D3);
+    // food leaves only through the hand-over, which commits with the pickup (D5); rejection happens before any
+    // delivery exists (D3); and cancelling an accepted order cancels its delivery too (D7).
     public static TheoryData<OrderFulfillmentStatus, DeliveryStatus?> ImpossibleCombinations()
     {
         var reachable = ReachableCombinations().ToHashSet();
