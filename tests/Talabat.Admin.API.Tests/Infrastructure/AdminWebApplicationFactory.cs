@@ -44,7 +44,6 @@ public sealed class AdminWebApplicationFactory : WebApplicationFactory<Program>
                 var interceptor = serviceProvider.GetService<Talabat.Infrastructure.Persistence.Auditing.AuditableEntitySaveChangesInterceptor>();
                 if (interceptor is not null) options.AddInterceptors(interceptor);
             });
-            services.AddIdentityCore<User>().AddRoles<IdentityRole<int>>().AddEntityFrameworkStores<TalabatDbContext>();
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = TestAuthHandler.AuthenticationScheme;
