@@ -9,8 +9,8 @@ using Talabat.Domain.ValueObjects;
 namespace Talabat.Application.Tests.Ordering.Status;
 
 /// <summary>
-/// Design §4 test 25 (D9). Each Phase 2 slice adds the combinations it makes reachable; T9 completes
-/// the enumeration.
+/// Design §4 test 25 (D9). Every fulfillment × delivery combination is enumerated: the reachable ones map,
+/// all others throw.
 /// </summary>
 public sealed class CustomerOrderStatusMapperTests
 {
@@ -68,22 +68,47 @@ public sealed class CustomerOrderStatusMapperTests
         Assert.Null(progress.CancelledBy);
     }
 
+    // Every fulfillment × delivery pair (including "no delivery") that the reachable theory above does not list is
+    // a broken invariant (D9). Reading the reachable rows from that theory keeps a single source of truth.
+    public static TheoryData<OrderFulfillmentStatus, DeliveryStatus?> ImpossibleCombinations()
+    {
+        var reachable = ReachableCombinations().ToHashSet();
+        var data = new TheoryData<OrderFulfillmentStatus, DeliveryStatus?>();
+        foreach (var fulfillment in Enum.GetValues<OrderFulfillmentStatus>())
+        {
+            foreach (var delivery in Enum.GetValues<DeliveryStatus>().Select(status => (DeliveryStatus?)status).Prepend(null))
+            {
+                if (!reachable.Contains((fulfillment, delivery)))
+                {
+                    data.Add(fulfillment, delivery);
+                }
+            }
+        }
+
+        return data;
+    }
+
+    // The two theories together cover the whole grid: 7 fulfillment states × (8 delivery states + none).
+    [Fact]
+    public void Status_mapper_tests_enumerate_every_combination()
+    {
+        var reachable = ReachableCombinations().ToList();
+
+        Assert.Equal(17, reachable.Count);
+        Assert.Equal(reachable.Count, reachable.Distinct().Count());
+        Assert.Equal(7 * 9, reachable.Count + ImpossibleCombinations().Count());
+    }
+
+    private static IEnumerable<(OrderFulfillmentStatus, DeliveryStatus?)> ReachableCombinations() =>
+        typeof(CustomerOrderStatusMapperTests)
+            .GetMethod(nameof(Status_mapper_maps_every_reachable_combination))!
+            .GetCustomAttributes(typeof(InlineDataAttribute), inherit: false)
+            .Cast<InlineDataAttribute>()
+            .Select(row => row.GetData(null!).Single())
+            .Select(row => ((OrderFulfillmentStatus)row[0], (DeliveryStatus?)row[1]));
+
     [Theory]
-    // A delivery exists only once the restaurant has accepted (D3).
-    [InlineData(OrderFulfillmentStatus.AwaitingRestaurant, DeliveryStatus.PendingAssignment)]
-    // Acceptance creates the delivery in the same transaction (D3).
-    [InlineData(OrderFulfillmentStatus.Accepted, null)]
-    // Food leaves the restaurant only through the hand-over (D5).
-    [InlineData(OrderFulfillmentStatus.Accepted, DeliveryStatus.PickedUp)]
-    [InlineData(OrderFulfillmentStatus.Preparing, null)]
-    [InlineData(OrderFulfillmentStatus.ReadyForPickup, DeliveryStatus.PickedUp)]
-    // The hand-over and the pickup commit together (D5).
-    [InlineData(OrderFulfillmentStatus.HandedOver, DeliveryStatus.ArrivedAtRestaurant)]
-    [InlineData(OrderFulfillmentStatus.HandedOver, null)]
-    // Rejection happens only before acceptance, so no delivery can exist (D3).
-    [InlineData(OrderFulfillmentStatus.Rejected, DeliveryStatus.PendingAssignment)]
-    // A cancelled order with a live delivery is never reachable (D7: cancelling cancels the delivery).
-    [InlineData(OrderFulfillmentStatus.Cancelled, DeliveryStatus.Assigned)]
+    [MemberData(nameof(ImpossibleCombinations))]
     public void Status_mapper_rejects_impossible_combinations(
         OrderFulfillmentStatus fulfillmentStatus,
         DeliveryStatus? deliveryStatus)

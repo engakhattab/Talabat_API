@@ -468,6 +468,73 @@ public sealed class OrderFulfillmentTests
         Assert.Equal("Duplicate order", fulfillment.ReasonNote);
     }
 
+    public static TheoryData<OrderFulfillmentStatus, string> TerminalStateTransitions()
+    {
+        var data = new TheoryData<OrderFulfillmentStatus, string>();
+        foreach (var terminal in new[]
+                 {
+                     OrderFulfillmentStatus.HandedOver,
+                     OrderFulfillmentStatus.Rejected,
+                     OrderFulfillmentStatus.Cancelled
+                 })
+        {
+            foreach (var transition in Transitions.Keys)
+            {
+                data.Add(terminal, transition);
+            }
+        }
+
+        return data;
+    }
+
+    // Design §4 test 8 (D2, BR-FUL-007): terminal states are immutable, whoever asks and whatever they ask for.
+    [Theory]
+    [MemberData(nameof(TerminalStateTransitions))]
+    public void Every_transition_from_a_terminal_state_throws(OrderFulfillmentStatus terminal, string transition)
+    {
+        var fulfillment = FulfillmentIn(terminal);
+        var reasonCode = fulfillment.ReasonCode;
+        var cancelledBy = fulfillment.CancelledBy;
+
+        var exception = Record.Exception(() => Transitions[transition](fulfillment, PlacedAt.AddMinutes(30)));
+
+        Assert.True(
+            exception is InvalidOrderFulfillmentStatusTransitionException or OrderNoLongerCancellableException,
+            $"{transition} from {terminal}: expected a refusal, got {exception?.GetType().Name ?? "none"}.");
+        Assert.Equal(terminal, fulfillment.Status);
+        Assert.Equal(reasonCode, fulfillment.ReasonCode);
+        Assert.Equal(cancelledBy, fulfillment.CancelledBy);
+    }
+
+    // Keeps test 8 exhaustive: a new public transition on OrderFulfillment must join the table above.
+    [Fact]
+    public void Terminal_state_theory_covers_every_public_transition()
+    {
+        var publicTransitions = typeof(OrderFulfillment)
+            .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance
+                | System.Reflection.BindingFlags.DeclaredOnly)
+            .Where(method => method.ReturnType == typeof(void) && !method.IsSpecialName)
+            .Select(method => method.Name)
+            .Order();
+
+        Assert.Equal(publicTransitions, Transitions.Keys.Order());
+    }
+
+    // Every public transition, each called with arguments that would succeed from a state that allows it.
+    private static readonly IReadOnlyDictionary<string, Action<OrderFulfillment, DateTime>> Transitions =
+        new Dictionary<string, Action<OrderFulfillment, DateTime>>
+        {
+            ["Accept"] = (f, at) => f.Accept(RestaurantId, at),
+            ["StartPreparing"] = (f, at) => f.StartPreparing(RestaurantId, at),
+            ["MarkReady"] = (f, at) => f.MarkReady(RestaurantId, at),
+            ["HandOver"] = (f, at) => f.HandOver(RestaurantId, at),
+            ["Reject"] = (f, at) => f.Reject(RestaurantId, FulfillmentReasonCode.RestaurantBusy, null, at),
+            ["CancelByCustomer"] = (f, at) => f.CancelByCustomer(FulfillmentReasonCode.ChangedMind, null, at),
+            ["CancelByRestaurant"] = (f, at) =>
+                f.CancelByRestaurant(RestaurantId, FulfillmentReasonCode.KitchenIssue, null, at),
+            ["CancelByAdmin"] = (f, at) => f.CancelByAdmin(FulfillmentReasonCode.CustomerRequested, null, at)
+        };
+
     private static OrderFulfillment FulfillmentIn(OrderFulfillmentStatus state)
     {
         var fulfillment = NewFulfillment();
