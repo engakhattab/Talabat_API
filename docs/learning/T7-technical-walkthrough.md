@@ -160,6 +160,8 @@ explicit transaction is needed. The fulfillment is not touched: it was already `
 | `feat(delivery): … (green)` | Domain guard and reason codes, handler, mapper, endpoint, EF mapping and migration. Also corrects the API test's arrangement (see section 4). |
 | `chore(openapi): …` | All three contracts regenerated, separate from the feature code. |
 | `docs(learning): T7 technical walkthrough` | This document. |
+| `style(delivery): …` | Code-review nit: `using` order in `DeliveriesController`. |
+| `test(persistence): …` | Design test 29 asserted `AddOrderFulfillment` was the *last* migration. T7's new migration broke that position check although the rule still held, so the test now checks the migration is applied (and that T7's is too). Every other assertion stays. |
 
 ## 6. Self-check questions
 
