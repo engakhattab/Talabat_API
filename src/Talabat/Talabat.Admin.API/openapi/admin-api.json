@@ -1164,7 +1164,10 @@
           "NoDeliveryAgentAvailable",
           "SuspectedFraud",
           "AcceptanceTimeout",
-          "Other"
+          "Other",
+          "CustomerUnreachable",
+          "WrongAddress",
+          "CustomerRefused"
         ]
       },
       "MarkReadyResponse": {
