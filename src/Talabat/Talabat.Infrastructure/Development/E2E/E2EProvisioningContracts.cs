@@ -88,6 +88,12 @@ public static class E2EProvisioningJson
         ArgumentNullException.ThrowIfNull(result);
         return JsonSerializer.Serialize(result, SerializerOptions);
     }
+
+    public static string Serialize(E2EOrderAdvanceResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return JsonSerializer.Serialize(result, SerializerOptions);
+    }
 }
 
 public sealed class E2EProvisioningException : Exception
