@@ -2,6 +2,8 @@ using Talabat.Application.Ordering.Status;
 using Talabat.Application.Tests.TestDoubles;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.RestaurantOperations;
+using Talabat.Domain.Aggregates.Users;
+using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.ValueObjects;
 
 namespace Talabat.Application.Tests.Ordering.Status;
@@ -30,6 +32,8 @@ public sealed class CustomerOrderStatusMapperTests
     [InlineData(OrderFulfillmentStatus.HandedOver, DeliveryStatus.PickedUp, CustomerOrderStatus.OnTheWay, true)]
     [InlineData(OrderFulfillmentStatus.HandedOver, DeliveryStatus.OutForDelivery, CustomerOrderStatus.OnTheWay, true)]
     [InlineData(OrderFulfillmentStatus.HandedOver, DeliveryStatus.Delivered, CustomerOrderStatus.Delivered, true)]
+    // T7: the delivery failed after pickup; the fulfillment stays handed over (D8).
+    [InlineData(OrderFulfillmentStatus.HandedOver, DeliveryStatus.Failed, CustomerOrderStatus.DeliveryFailed, true)]
     // T5: an order rejected or cancelled before acceptance never had a delivery (D3, D9).
     [InlineData(OrderFulfillmentStatus.Rejected, null, CustomerOrderStatus.Rejected, false)]
     [InlineData(OrderFulfillmentStatus.Cancelled, null, CustomerOrderStatus.Cancelled, false)]
@@ -48,6 +52,20 @@ public sealed class CustomerOrderStatusMapperTests
 
         Assert.Equal(expectedStatus, progress.Status);
         Assert.Equal(expectedDeliveryAgentAssigned, progress.DeliveryAgentAssigned);
+    }
+
+    // Design §4 test 25 (D9): a failed delivery shows its delivery-failure reason code; nobody cancelled it.
+    [Fact]
+    public void Delivery_failed_carries_the_failure_reason_code()
+    {
+        var fulfillment = CreateFulfillment(OrderFulfillmentStatus.HandedOver);
+        var delivery = CreateDelivery(DeliveryStatus.Failed);
+
+        var progress = CustomerOrderStatusMapper.Map(fulfillment, delivery);
+
+        Assert.Equal(CustomerOrderStatus.DeliveryFailed, progress.Status);
+        Assert.Equal(FulfillmentReasonCode.CustomerUnreachable, progress.ReasonCode);
+        Assert.Null(progress.CancelledBy);
     }
 
     [Theory]
@@ -106,6 +124,7 @@ public sealed class CustomerOrderStatusMapperTests
             DeliveryStatus.PickedUp => PickedUp(ArrivedAtRestaurant(Assigned(delivery))),
             DeliveryStatus.OutForDelivery => OutForDelivery(PickedUp(ArrivedAtRestaurant(Assigned(delivery)))),
             DeliveryStatus.Cancelled => Cancelled(delivery),
+            DeliveryStatus.Failed => Failed(PickedUp(ArrivedAtRestaurant(Assigned(delivery)))),
             DeliveryStatus.Delivered => Delivered(OutForDelivery(PickedUp(ArrivedAtRestaurant(Assigned(delivery))))),
             _ => throw new NotSupportedException($"Arrange a {status} delivery when a test needs it.")
         };
@@ -157,6 +176,25 @@ public sealed class CustomerOrderStatusMapperTests
     {
         delivery.MarkOutForDelivery(AgentId, TestData.UtcNow.AddMinutes(5));
         return delivery;
+    }
+
+    private static Delivery Failed(Delivery delivery)
+    {
+        new DeliveryAssignmentDomainService().FailDelivery(
+            delivery, CreateBusyAgent(), FulfillmentReasonCode.CustomerUnreachable, note: null, TestData.UtcNow.AddMinutes(5));
+        return delivery;
+    }
+
+    private static User CreateBusyAgent()
+    {
+        var agent = User.Register("agent@test.com", "agent@test.com", "Agent");
+        TestIds.SetId(agent, AgentId);
+        agent.SubmitDeliveryAgentApplication(VehicleType.Motorcycle);
+        agent.ApproveDeliveryAgentApplication();
+        agent.GoOnline();
+        agent.UpdateLocation(new GeoLocation(30.0m, 31.0m));
+        agent.MarkBusy();
+        return agent;
     }
 
     private static Delivery Delivered(Delivery delivery)

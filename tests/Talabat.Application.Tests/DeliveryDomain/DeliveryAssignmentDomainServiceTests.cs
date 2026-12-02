@@ -1,4 +1,5 @@
 using Talabat.Domain.Aggregates.DeliveryManagement;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.Exceptions;
@@ -105,6 +106,7 @@ public sealed class DeliveryAssignmentDomainServiceTests
         Assert.Equal(DeliveryStatus.Assigned, delivery.Status);
     }
 
+    // Re-based per design §4.1 (BR-DEL-018): starts after pickup and records a delivery-failure reason code.
     [Fact]
     public void FailDelivery_Fails_AgentAvailable()
     {
@@ -115,9 +117,10 @@ public sealed class DeliveryAssignmentDomainServiceTests
         delivery.MarkOutForDelivery(agent.Id, Now.AddMinutes(3));
         var service = new DeliveryAssignmentDomainService();
 
-        service.FailDelivery(delivery, agent, "Vehicle broke down", Now.AddMinutes(5));
+        service.FailDelivery(delivery, agent, FulfillmentReasonCode.Other, "Vehicle broke down", Now.AddMinutes(5));
 
         Assert.Equal(DeliveryStatus.Failed, delivery.Status);
+        Assert.Equal(FulfillmentReasonCode.Other, delivery.FailureReasonCode);
         Assert.Equal("Vehicle broke down", delivery.FailureReason);
         Assert.Equal(DeliveryAgentStatus.Available, agent.DeliveryAgentStatus);
     }
