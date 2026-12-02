@@ -98,6 +98,9 @@ dotnet ef database update --project src/Talabat/Talabat.Infrastructure --startup
 - Node 24 (`C:\Program Files\nodejs`) and OpenJDK 21 are installed; shells started before the install may need them
   prepended to PATH. The `customer-web` launch entry serves the Angular app on http://localhost:4200.
 - Bash on Windows: escaping `\` in JSON/connection strings is error-prone; prefer the Edit tool or PowerShell literals.
+- `dotnet run --environment X` (.NET 10) sets an **environment variable** (`-e NAME=VALUE`), not the hosting
+  environment; use a launch profile or `-e ASPNETCORE_ENVIRONMENT=Development`. Check the "Hosting environment" log
+  line: only Development validates every DI registration at startup.
 
 ## E2E provisioner and `advance-order` (dev only)
 
