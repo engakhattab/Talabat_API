@@ -25,7 +25,7 @@
     {
       "name": "admin-api",
       "runtimeExecutable": "dotnet",
-      "runtimeArgs": ["run", "--project", "src/Talabat/Talabat.Admin.API", "--environment", "Development", "--urls", "https://localhost:7310"],
+      "runtimeArgs": ["run", "--project", "src/Talabat/Talabat.Admin.API", "--no-launch-profile", "-e", "ASPNETCORE_ENVIRONMENT=Development", "--urls", "https://localhost:7310"],
       "port": 7310,
       "url": "https://localhost:7310"
     },
