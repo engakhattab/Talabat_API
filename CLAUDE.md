@@ -22,7 +22,7 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
 | `Talabat.API` | **Folder name ≠ assembly**: it builds `Talabat.Customer.API`. Routes `/api/me/*`, `/api/catalog/*`. |
 | `Talabat.Delivery.API` | Routes `/api/agent/*`. |
 | `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents only). |
-| `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI for Customer test fixtures. |
+| `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent test fixtures and `advance-order`. |
 | `tests/*` | Domain, Application, Architecture, Infrastructure, Identity, Customer.API, Delivery.API, Admin.API. |
 
 ## Architecture rules (enforced by `tests/Talabat.ArchitectureTests`)
@@ -93,6 +93,27 @@ dotnet ef database update --project src/Talabat/Talabat.Infrastructure --startup
 - Node 24 (`C:\Program Files\nodejs`) and OpenJDK 21 are installed; shells started before the install may need them
   prepended to PATH. The `customer-web` launch entry serves the Angular app on http://localhost:4200.
 - Bash on Windows: escaping `\` in JSON/connection strings is error-prone; prefer the Edit tool or PowerShell literals.
+
+## E2E provisioner and `advance-order` (dev only)
+
+Run from repo root with `ASPNETCORE_ENVIRONMENT=Development` (or `E2E`) and `E2E__Provisioning__Enabled=true`;
+refused in Production. Credentials come only from environment variables (never commit them): `E2E_CUSTOMER_EMAIL`,
+`E2E_CUSTOMER_PASSWORD`, and optionally `E2E_ADMIN_PASSWORD` / `E2E_AGENT_PASSWORD` (without them the test Admin and
+test agent exist but cannot sign in). The Admin/agent emails are `E2E:Provisioning:AdminEmail` /
+`DeliveryAgentEmail` in `Talabat.Identity/appsettings.json`.
+
+```bash
+dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision prepare --output json
+dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision advance-order --order <id> --to <state> --output json
+```
+
+- `prepare` also creates/repairs the test Admin and an approved, online test Delivery Agent (marker-owned; ids and
+  emails in the JSON, never passwords).
+- `<state>` is `Accepted`, `Preparing`, `ReadyForPickup`, `PickedUp`, `OutForDelivery` or `Delivered`. It runs the real
+  use cases step by step (restaurant steps as the Admin on the restaurant's behalf, delivery steps as the test agent),
+  so every rule applies. Re-running a reached target is a no-op; going backwards (`order_past_target`) or advancing an
+  ended order (`order_terminal`) fails. Past `ReadyForPickup` it needs `prepare` to have created the test agent, and
+  the agent must be free (it can hold only one active delivery).
 
 ## Domain & test gotchas
 
