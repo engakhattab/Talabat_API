@@ -161,7 +161,14 @@ public sealed class E2EOrderAdvancer : IE2EOrderAdvancer
 
         // Delivery steps (stage 3 onwards) run as the test delivery agent.
         var agentId = await AgentIdAsync(cancellationToken);
-        var deliveryId = delivery!.Id;
+        if (delivery is null)
+        {
+            throw new E2EProvisioningException(
+                "unexpected_order_state",
+                $"Order {orderId} has no delivery although the restaurant accepted it.");
+        }
+
+        var deliveryId = delivery.Id;
 
         switch (stage, delivery.Status)
         {
