@@ -4,11 +4,18 @@ These rules define the Delivery Extension for MVP v2. They extend the original M
 
 ## Delivery Creation
 
-### BR-DEL-001 - Delivery is created after successful checkout
+### BR-DEL-001 - Delivery is created when the restaurant accepts the order
 
-Given checkout succeeds,  
-When an order is created,  
-Then a delivery task should be created for that order.
+Given an order's fulfillment is `AwaitingRestaurant`,  
+When the restaurant (or an Admin on its behalf) accepts it,  
+Then a delivery task in `PendingAssignment` is created for that order, with the pickup snapshot taken from the
+restaurant at acceptance time and the delivery address copied from the order.
+
+Checkout creates no delivery, so delivery agents only ever see accepted orders and a restaurant can never reject an
+order an agent already holds. Tests: `Accept_creates_pending_delivery_with_pickup_snapshot_in_one_transaction`.
+
+**Revised 2026-12-02** (design D3, ADR-0002): this rule previously read "Delivery is created after successful
+checkout".
 
 ### BR-DEL-002 - Delivery starts pending assignment
 
@@ -109,24 +116,81 @@ Given an assigned delivery is cancelled or failed,
 When the terminal transition succeeds through delivery coordination,
 Then the assigned Busy agent becomes `Available`.
 
-### BR-DEL-016 - An order and its delivery are persisted atomically
+Since Phase 2 a delivery is cancelled only by a restaurant or Admin cancelling the order (BR-FUL-006); a delivery
+agent never cancels, they release (BR-DEL-017) or, after pickup, fail (BR-DEL-018).
 
-Given checkout succeeds,
-When the order is persisted,
-Then its delivery task is persisted in the same database transaction.
-If the delivery cannot be created, the whole checkout fails, nothing is committed, and the cart
-stays active so the customer can retry.
+### BR-DEL-016 - Acceptance and its delivery are persisted atomically
 
-Implementation: `CheckoutHandler` (Application) saves the order and the cart transition, then the
-`Delivery` built from the generated `OrderId`, inside `IUnitOfWork.ExecuteInTransactionAsync`. The
-`Order` aggregate still never creates or mutates a `Delivery`; the orchestration lives in the
-Application use case. Covered by `CheckoutHandlerSuccessTests` and the SQL Server tests in
-`CheckoutPersistenceTests` (rollback and commit).
+Given the restaurant accepts an order,
+When the fulfillment moves to `Accepted`,
+Then the new delivery task is persisted in the same database transaction.
+If the delivery cannot be created, the acceptance fails, nothing is committed, and the order stays
+`AwaitingRestaurant` so the acceptance can be retried.
 
-**History**: until 2026-10-13 this rule read "Delivery creation failure does not invalidate a
+Implementation: `AcceptOrderHandler` (Application) saves the fulfillment transition and the new
+`Delivery` inside `IUnitOfWork.ExecuteInTransactionAsync`. Neither `Order` nor `OrderFulfillment`
+creates or mutates a `Delivery`; the orchestration lives in the Application use case. Tests:
+`Accept_creates_pending_delivery_with_pickup_snapshot_in_one_transaction` and the SQL Server test
+`Failed_accept_rolls_back_fulfillment_and_delivery`.
+
+**Revised 2026-12-02** (design D3, ADR-0002): from 2026-10-13 until Phase 2 this rule read "An order
+and its delivery are persisted atomically" and applied to checkout. Checkout now saves the order,
+its fulfillment and the cart transition atomically instead (BR-FUL-001).
+
+**Earlier history**: until 2026-10-13 this rule read "Delivery creation failure does not invalidate a
 committed order": the order was committed first, `CheckoutController` created the delivery
 best-effort in a second transaction, and failures were only logged, with reconciliation deferred.
 That reconciliation was never built, so a failed delivery creation left an order that would never
 be dispatched (project audit, defect D1). Committing both together removes the failure mode
 instead of mitigating it. A transactional outbox (`OrderPlaced` event) remains the target design
 once cross-context domain events are introduced.
+
+## Order Lifecycle (Phase 2)
+
+These rules come from the accepted order-lifecycle design (`specs/011-order-lifecycle/design.md`, D4–D8). The
+restaurant side is in `docs/fulfillment/fulfillment-business-rules.md`.
+
+### BR-DEL-017 - A delivery agent releases a delivery instead of cancelling it
+
+Given a delivery is `Assigned` or `ArrivedAtRestaurant`,
+When the assigned agent releases it (`POST /api/agent/deliveries/{deliveryId}/release`),
+Then the same delivery row returns to `PendingAssignment` with its assignment cleared, the agent becomes `Available`,
+and the order's fulfillment is untouched, so another agent can claim it.
+
+An Admin can release on behalf of an unresponsive agent (`POST /api/orders/{orderId}/release-agent`) with the same
+effect. Release after pickup is refused, and another agent's delivery is not found. The former agent cancel endpoint
+no longer exists. Release history is not stored yet (Milestone M4 audit log). Tests:
+`Release_from_assigned_or_arrived_returns_to_pending_and_clears_assignment`, `Release_after_pickup_throws`,
+`Release_returns_agent_to_available`, `Admin_release_returns_agent_to_available`,
+`AgentB_Release_OnAgentADelivery_Returns404`, `Agent_release_returns_order_to_queue_and_second_agent_completes_it`.
+
+### BR-DEL-018 - A delivery fails only after pickup
+
+Given a delivery is `PickedUp` or `OutForDelivery`,
+When the assigned agent fails it with a delivery-failure reason code (BR-FUL-009),
+Then it becomes `Failed`, the agent becomes `Available`, the fulfillment stays `HandedOver`, and the customer sees
+`DeliveryFailed` with the reason code.
+
+Before pickup, failing is refused (`409`); the agent releases instead (BR-DEL-017). Resolution (refund, re-delivery) is
+Admin work in Milestone M4. Tests: `Fail_before_pickup_throws`, `Fail_after_pickup_records_reason_code`.
+
+### BR-DEL-019 - Pickup requires the food to be ready
+
+Given an agent is at the restaurant (`ArrivedAtRestaurant`),
+When pickup is attempted while the fulfillment is not `ReadyForPickup`,
+Then it is refused with `409 FulfillmentNotReady`.
+
+A delivery is claimable as soon as it exists, and arriving is allowed in any fulfillment state from `Accepted`, so the
+agent can travel while the kitchen cooks. A successful pickup also hands the order over (BR-FUL-005). Tests:
+`Pickup_before_ready_returns_FulfillmentNotReady`,
+`Customer_order_accepted_prepared_picked_up_and_delivered_is_visible_to_customer_at_every_step`.
+
+### BR-DEL-020 - Agents see the kitchen state of their deliveries
+
+Given a delivery is pending or is the agent's active delivery,
+When the agent lists pending deliveries or reads the active one,
+Then the response carries `fulfillmentStatus`, so the agent knows whether the food is ready before trying to pick it
+up. A pending delivery shows `Accepted`, `Preparing` or `ReadyForPickup`; the active delivery shows the same before
+pickup and `HandedOver` after it.
+
+Test: `Pending_and_active_deliveries_include_fulfillment_status`.
