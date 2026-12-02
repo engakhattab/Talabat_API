@@ -5,7 +5,9 @@ namespace Talabat.Identity;
 internal sealed record E2EProvisioningCommand(
     bool IsRequested,
     E2EProvisioningOperation? Operation,
-    string? Error)
+    string? Error,
+    int? AdvanceOrderId = null,
+    E2EAdvanceTarget? AdvanceTarget = null)
 {
     public static E2EProvisioningCommand Parse(string[] args)
     {
