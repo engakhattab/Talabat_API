@@ -44,6 +44,11 @@ public sealed class E2EProvisioner : IE2EProvisioner
         E2EProvisioningOperation operation,
         CancellationToken cancellationToken = default)
     {
+        if (operation == E2EProvisioningOperation.AdvanceOrder)
+        {
+            throw Failure("unsupported_operation", "advance-order is run by the E2E order advancer.");
+        }
+
         var credentials = ValidateAndGetCredentials();
         await VerifyDatabaseAsync(cancellationToken);
 
@@ -70,7 +75,16 @@ public sealed class E2EProvisioner : IE2EProvisioner
                 catalog = await EnsureCatalogBaselineAsync(cancellationToken);
             }
 
-            var result = BuildResult(operation, user, catalog);
+            var staffFixtures = new E2EStaffFixtures(_dbContext, _userManager, _configuration, _options);
+            var staff = operation == E2EProvisioningOperation.MakeNegativeProductUnavailable
+                ? await staffFixtures.FindAsync(cancellationToken)
+                : await staffFixtures.EnsureAsync(cancellationToken);
+
+            var result = BuildResult(operation, user, catalog) with
+            {
+                Admin = staff.Admin is null ? null : new E2EStaffResult(staff.Admin.Id, staff.Admin.Email!),
+                DeliveryAgent = staff.Agent is null ? null : new E2EStaffResult(staff.Agent.Id, staff.Agent.Email!)
+            };
             await transaction.CommitAsync(cancellationToken);
             return result;
         }
@@ -83,27 +97,7 @@ public sealed class E2EProvisioner : IE2EProvisioner
 
     private Credentials ValidateAndGetCredentials()
     {
-        if (string.Equals(_environment.EnvironmentName, Environments.Production, StringComparison.OrdinalIgnoreCase))
-        {
-            throw Failure(
-                "unsupported_environment",
-                "E2E provisioning is not permitted in Production.");
-        }
-
-        if (!string.Equals(_environment.EnvironmentName, Environments.Development, StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(_environment.EnvironmentName, "E2E", StringComparison.OrdinalIgnoreCase))
-        {
-            throw Failure(
-                "unsupported_environment",
-                "E2E provisioning requires the Development or E2E environment.");
-        }
-
-        if (!_options.Enabled)
-        {
-            throw Failure(
-                "provisioning_disabled",
-                "E2E provisioning is disabled by configuration.");
-        }
+        E2EEnvironmentGuard.EnsureAllowed(_environment, _options);
 
         var email = _configuration[CustomerEmailConfigurationKey]?.Trim();
         var password = _configuration[CustomerPasswordConfigurationKey];

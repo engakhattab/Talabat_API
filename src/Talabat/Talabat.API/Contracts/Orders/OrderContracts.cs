@@ -1,4 +1,6 @@
+using Talabat.Application.Ordering.Status;
 using Talabat.Customer.API.Contracts.Common;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 
 namespace Talabat.Customer.API.Contracts.Orders;
 
@@ -13,7 +15,9 @@ public sealed record OrderSummaryDto(
     int RestaurantId,
     MoneyDto Total,
     DateTime PlacedAt,
-    int ItemCount);
+    int ItemCount,
+    CustomerOrderStatus Status,
+    bool DeliveryAgentAssigned);
 
 public sealed record OrderDetailResponse(
     int Id,
@@ -22,7 +26,11 @@ public sealed record OrderDetailResponse(
     OrderDeliveryAddressDto DeliveryAddress,
     IReadOnlyCollection<OrderLineItemDto> Items,
     MoneyDto Total,
-    DateTime PlacedAt);
+    DateTime PlacedAt,
+    CustomerOrderStatus Status,
+    bool DeliveryAgentAssigned,
+    CancellationActor? CancelledBy,
+    FulfillmentReasonCode? ReasonCode);
 
 public sealed record OrderDeliveryAddressDto(
     string Street,
@@ -35,3 +43,12 @@ public sealed record OrderLineItemDto(
     MoneyDto UnitPrice,
     int Quantity,
     MoneyDto LineTotal);
+
+/// <summary>An optional customer reason code (design D13) and note; the note is required when the code is Other.</summary>
+public sealed record CancelOrderRequest(FulfillmentReasonCode? ReasonCode, string? Note);
+
+public sealed record CancelOrderResponse(
+    int OrderId,
+    CustomerOrderStatus Status,
+    FulfillmentReasonCode? ReasonCode,
+    DateTime CancelledAt);

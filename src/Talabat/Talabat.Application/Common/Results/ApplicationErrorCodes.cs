@@ -17,10 +17,12 @@ public static class ApplicationErrorCodes
     public const string DeliveryNotFound = nameof(DeliveryNotFound);
     public const string DuplicateAddress = nameof(DuplicateAddress);
     public const string EmptyCart = nameof(EmptyCart);
+    public const string FulfillmentNotReady = nameof(FulfillmentNotReady);
     public const string InvalidAddress = nameof(InvalidAddress);
     public const string InvalidCustomerProfile = nameof(InvalidCustomerProfile);
     public const string InvalidQuantity = nameof(InvalidQuantity);
     public const string OrderNotFound = nameof(OrderNotFound);
+    public const string OrderNoLongerCancellable = nameof(OrderNoLongerCancellable);
     public const string IdentityOperationFailed = nameof(IdentityOperationFailed);
     public const string ProductNotFound = nameof(ProductNotFound);
     public const string ProductUnavailable = nameof(ProductUnavailable);

@@ -761,12 +761,12 @@
         ]
       }
     },
-    "/api/agent/deliveries/{deliveryId}/cancel": {
+    "/api/agent/deliveries/{deliveryId}/release": {
       "post": {
         "tags": [
           "Deliveries"
         ],
-        "operationId": "CancelDelivery",
+        "operationId": "ReleaseDelivery",
         "parameters": [
           {
             "name": "deliveryId",
@@ -1234,7 +1234,8 @@
           "dropOffBuildingNumber",
           "dropOffFloor",
           "customerPhoneNumber",
-          "assignedAt"
+          "assignedAt",
+          "fulfillmentStatus"
         ],
         "type": "object",
         "properties": {
@@ -1293,6 +1294,9 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "fulfillmentStatus": {
+            "$ref": "#/components/schemas/OrderFulfillmentStatus"
           }
         }
       },
@@ -1375,7 +1379,8 @@
           "buildingNumber",
           "floor",
           "assignedAt",
-          "deliveredAt"
+          "deliveredAt",
+          "reasonCode"
         ],
         "type": "object",
         "properties": {
@@ -1419,6 +1424,14 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "reasonCode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfillmentReasonCode"
+              }
+            ],
+            "nullable": true
           }
         }
       },
@@ -1449,14 +1462,56 @@
       },
       "FailDeliveryBody": {
         "required": [
-          "reason"
+          "reasonCode",
+          "note"
         ],
         "type": "object",
         "properties": {
-          "reason": {
-            "type": "string"
+          "reasonCode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfillmentReasonCode"
+              }
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
           }
         }
+      },
+      "FulfillmentReasonCode": {
+        "enum": [
+          "ItemsUnavailable",
+          "RestaurantBusy",
+          "RestaurantClosing",
+          "KitchenIssue",
+          "ChangedMind",
+          "OrderedByMistake",
+          "CustomerRequested",
+          "RestaurantRequested",
+          "RestaurantUnresponsive",
+          "NoDeliveryAgentAvailable",
+          "SuspectedFraud",
+          "AcceptanceTimeout",
+          "Other",
+          "CustomerUnreachable",
+          "WrongAddress",
+          "CustomerRefused",
+          null
+        ]
+      },
+      "OrderFulfillmentStatus": {
+        "enum": [
+          "AwaitingRestaurant",
+          "Accepted",
+          "Preparing",
+          "ReadyForPickup",
+          "HandedOver",
+          "Rejected",
+          "Cancelled"
+        ]
       },
       "PendingDeliveryResponse": {
         "required": [
@@ -1467,7 +1522,8 @@
           "restaurantName",
           "pickupStreet",
           "pickupCity",
-          "createdAt"
+          "createdAt",
+          "fulfillmentStatus"
         ],
         "type": "object",
         "properties": {
@@ -1501,6 +1557,9 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "fulfillmentStatus": {
+            "$ref": "#/components/schemas/OrderFulfillmentStatus"
           }
         }
       },

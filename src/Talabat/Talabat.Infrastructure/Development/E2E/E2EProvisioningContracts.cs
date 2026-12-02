@@ -7,7 +7,8 @@ public enum E2EProvisioningOperation
 {
     Prepare,
     MakeNegativeProductUnavailable,
-    Restore
+    Restore,
+    AdvanceOrder
 }
 
 public interface IE2EProvisioner
@@ -23,7 +24,40 @@ public sealed record E2EProvisioningResult(
     string Environment,
     E2ECustomerResult Customer,
     E2EAddressesResult Addresses,
-    E2ECatalogResult Catalog);
+    E2ECatalogResult Catalog,
+    E2EStaffResult? Admin = null,
+    E2EStaffResult? DeliveryAgent = null);
+
+/// <summary>A provisioned test Admin or test delivery agent. Never carries a password.</summary>
+public sealed record E2EStaffResult(int Id, string Email);
+
+/// <summary>The states <c>advance-order</c> can drive an order to (design D14).</summary>
+public enum E2EAdvanceTarget
+{
+    Accepted,
+    Preparing,
+    ReadyForPickup,
+    PickedUp,
+    OutForDelivery,
+    Delivered
+}
+
+public interface IE2EOrderAdvancer
+{
+    Task<E2EOrderAdvanceResult> AdvanceAsync(
+        int orderId,
+        E2EAdvanceTarget target,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record E2EOrderAdvanceResult(
+    int Version,
+    string Operation,
+    string Environment,
+    int OrderId,
+    string Target,
+    string Status,
+    string? DeliveryStatus);
 
 public sealed record E2ECustomerResult(string Email, string DisplayName);
 
@@ -50,6 +84,12 @@ public static class E2EProvisioningJson
     };
 
     public static string Serialize(E2EProvisioningResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return JsonSerializer.Serialize(result, SerializerOptions);
+    }
+
+    public static string Serialize(E2EOrderAdvanceResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
         return JsonSerializer.Serialize(result, SerializerOptions);

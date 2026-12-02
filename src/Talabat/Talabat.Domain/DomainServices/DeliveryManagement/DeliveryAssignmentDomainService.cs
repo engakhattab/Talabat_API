@@ -1,4 +1,5 @@
 using Talabat.Domain.Aggregates.DeliveryManagement;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.Exceptions;
 
@@ -36,13 +37,36 @@ public sealed class DeliveryAssignmentDomainService
         agent.MarkAvailable();
     }
 
-    public void CancelDelivery(
+    /// <summary>Release (D6): the delivery returns to the queue and its agent becomes Available.</summary>
+    public void ReleaseDelivery(
         Delivery delivery,
         User agent,
         DateTime currentTime)
     {
         ArgumentNullException.ThrowIfNull(delivery);
         ArgumentNullException.ThrowIfNull(agent);
+
+        EnsureAssignedBusyAgent(delivery, agent);
+        delivery.Release(agent.Id, currentTime);
+        agent.MarkAvailable();
+    }
+
+    /// <summary>
+    /// The order was cancelled (D7): its delivery is cancelled and an assigned agent becomes Available. Pass the
+    /// assigned agent, or null when the delivery is still pending.
+    /// </summary>
+    public void CancelDelivery(
+        Delivery delivery,
+        User? agent,
+        DateTime currentTime)
+    {
+        ArgumentNullException.ThrowIfNull(delivery);
+
+        if (agent is null)
+        {
+            delivery.Cancel(currentTime);
+            return;
+        }
 
         EnsureAssignedBusyAgent(delivery, agent);
         delivery.CancelAssigned(agent.Id, currentTime);
@@ -52,14 +76,15 @@ public sealed class DeliveryAssignmentDomainService
     public void FailDelivery(
         Delivery delivery,
         User agent,
-        string reason,
+        FulfillmentReasonCode? reasonCode,
+        string? note,
         DateTime currentTime)
     {
         ArgumentNullException.ThrowIfNull(delivery);
         ArgumentNullException.ThrowIfNull(agent);
 
         EnsureAssignedBusyAgent(delivery, agent);
-        delivery.FailAssigned(agent.Id, reason, currentTime);
+        delivery.FailAssigned(agent.Id, reasonCode, note, currentTime);
         agent.MarkAvailable();
     }
 

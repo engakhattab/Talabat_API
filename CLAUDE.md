@@ -16,13 +16,13 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
 
 | Project | Notes |
 |---|---|
-| `Talabat.Domain` | Aggregates `User` (unified identity + customer/agent/admin capabilities), `Restaurant`/`Product`, `Cart`, `Order` (immutable, **no status**), `Delivery` (8-state lifecycle, RowVersion). Repository interfaces live here. |
+| `Talabat.Domain` | Aggregates `User` (unified identity + customer/agent/admin capabilities), `Restaurant`/`Product`, `Cart`, `Order` (immutable, **no status**), `OrderFulfillment` (kitchen lifecycle, one per order, RowVersion), `Delivery` (8-state lifecycle, RowVersion). Repository interfaces live here. |
 | `Talabat.Application` | Plain handler classes (no MediatR) registered in `DependencyInjection.cs`; return `UseCaseResult<T>`. |
 | `Talabat.Infrastructure` | `TalabatDbContext` (Identity DbContext over `User`), repositories, `UnitOfWork`, `UserCapabilityService`, migrations, E2E provisioner. |
 | `Talabat.API` | **Folder name ≠ assembly**: it builds `Talabat.Customer.API`. Routes `/api/me/*`, `/api/catalog/*`. |
 | `Talabat.Delivery.API` | Routes `/api/agent/*`. |
-| `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents only). |
-| `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI for Customer test fixtures. |
+| `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents) and `/api/orders/{id}/*` (act on a restaurant's behalf: accept, reject, start-preparing, mark-ready, cancel, release-agent). |
+| `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent test fixtures and `advance-order`. |
 | `tests/*` | Domain, Application, Architecture, Infrastructure, Identity, Customer.API, Delivery.API, Admin.API. |
 
 ## Architecture rules (enforced by `tests/Talabat.ArchitectureTests`)
@@ -42,8 +42,10 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
   mapping, so exceptions escaping a handler keep their status.
 - **Identity of the caller** always comes from the token `sub` via `ICurrentUser`; `me` routes never accept user IDs.
   Policies = scope + role + persisted-capability check (`CurrentUser` re-reads `UserType` from the DB).
-- **Atomic multi-aggregate writes**: `IUnitOfWork.ExecuteInTransactionAsync`. Checkout saves order + cart + delivery in
-  one transaction (BR-DEL-016 in `docs/delivery/delivery-business-rules.md`).
+- **Atomic multi-aggregate writes**: `IUnitOfWork.ExecuteInTransactionAsync`. Checkout saves order + fulfillment + cart
+  in one transaction (BR-FUL-001); acceptance saves the fulfillment + the new delivery in one (BR-DEL-016); pickup
+  saves the delivery + the hand-over in one (BR-FUL-005). Rules: `docs/fulfillment/fulfillment-business-rules.md`
+  and `docs/delivery/delivery-business-rules.md`.
 - **Paging**: `PageRequest` clamps page ≥ 1 and pageSize 1..50; repositories page in SQL and return real totals.
 - **OpenAPI contracts are committed** (`*/openapi/*-api.json`) and parity-tested against the runtime document. If a
   contract changes intentionally, regenerate it, then byte-copy it to `talabat-frontend/talabat-web/openapi/`
@@ -54,6 +56,9 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
   feature, bug fix, or domain transition; production code only makes those tests pass. Never weaken, skip, or delete
   tests to pass a gate. A test may be rewritten or removed only when an accepted design revises the rule it encodes:
   the commit names the rule ID and the replacement test lands in the same red commit.
+  Coverage-only tickets (no new production code): when new tests pass at once against existing behaviour, prove they
+  catch regressions with temporary mutations (break the target behaviour, see the new tests fail, revert) and record
+  each mutation and its failing tests in the commit message and the walkthrough.
 - **Learning walkthrough (mandatory, permanent):** every change ships `docs/learning/<ticket>-technical-walkthrough.md`
   before its PR opens. It explains the what, how and why of each file touched, for the owner's learning. The format
   and required sections are in `docs/learning/README.md`.
@@ -77,7 +82,8 @@ dotnet ef migrations add <Name> --project src/Talabat/Talabat.Infrastructure --s
 dotnet ef database update --project src/Talabat/Talabat.Infrastructure --startup-project src/Talabat/Talabat.API
 ```
 
-- CI (`.github/workflows/ci.yml`) = Release build + full `dotnet test` (SQL Server container) + the vulnerability gate.
+- CI (`.github/workflows/ci.yml`) = Release build + full `dotnet test` (SQL Server container) + the vulnerability gate,
+  on pushes and pull requests to `main` and `feature/**`.
   The full suite takes ~6 min locally; Infrastructure/Identity tests fall back from Testcontainers to LocalDB (no Docker).
 - Hosts: `.claude/launch.json` (Identity https://localhost:7237, Customer :7056, Delivery :7225, Admin :7310).
   SPA clients: `talabat-customer-spa` (4200), `talabat-delivery-spa` (4300), `talabat-admin-spa` (4400).
@@ -93,23 +99,57 @@ dotnet ef database update --project src/Talabat/Talabat.Infrastructure --startup
   prepended to PATH. The `customer-web` launch entry serves the Angular app on http://localhost:4200.
 - Bash on Windows: escaping `\` in JSON/connection strings is error-prone; prefer the Edit tool or PowerShell literals.
 
+## E2E provisioner and `advance-order` (dev only)
+
+Run from repo root with `ASPNETCORE_ENVIRONMENT=Development` (or `E2E`) and `E2E__Provisioning__Enabled=true`;
+refused in Production. Credentials come only from environment variables (never commit them): `E2E_CUSTOMER_EMAIL`,
+`E2E_CUSTOMER_PASSWORD`, and optionally `E2E_ADMIN_PASSWORD` / `E2E_AGENT_PASSWORD` (without them the test Admin and
+test agent exist but cannot sign in). The Admin/agent emails are `E2E:Provisioning:AdminEmail` /
+`DeliveryAgentEmail` in `Talabat.Identity/appsettings.json`.
+
+```bash
+dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision prepare --output json
+dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision advance-order --order <id> --to <state> --output json
+```
+
+- `prepare` also creates/repairs the test Admin and an approved, online test Delivery Agent (marker-owned; ids and
+  emails in the JSON, never passwords).
+- `<state>` is `Accepted`, `Preparing`, `ReadyForPickup`, `PickedUp`, `OutForDelivery` or `Delivered`. It runs the real
+  use cases step by step (restaurant steps as the Admin on the restaurant's behalf, delivery steps as the test agent),
+  so every rule applies. Re-running a reached target is a no-op; going backwards (`order_past_target`) or advancing an
+  ended order (`order_terminal`) fails. Past `ReadyForPickup` it needs `prepare` to have created the test agent, and
+  the agent must be free (it can hold only one active delivery).
+
 ## Domain & test gotchas
 
 - Seeded catalog: restaurants 1 "Cairo Grill" and 2 "Nile Pizza"; product IDs start at **101** (101, 102, …).
 - `RestaurantSummaryDto.IsActive` actually carries "is open now" (misleading name kept for contract stability).
 - Approving an agent sets status `Offline`; it must `GoOnline` (Available) before claiming deliveries or updating location.
-- Agent "cancel" terminates the delivery (no re-dispatch); a Busy agent cannot be suspended.
+- **Checkout no longer creates the delivery**: an order has only a fulfillment (`AwaitingRestaurant`, customer sees
+  `Placed`) until the restaurant/Admin accepts it; agents' pending queue is therefore empty for unaccepted orders.
+- **There is no agent "cancel"**: an agent *releases* (`/release`, back to the queue for another agent) before pickup,
+  or *fails* (`/fail`, with a reason code) after pickup. Only a restaurant/Admin order cancel cancels a delivery.
+- Pickup needs the fulfillment `ReadyForPickup` (else `409 FulfillmentNotReady`); arrange tests with a ready
+  fulfillment. A Busy agent cannot be suspended (release them first).
+- The customer status is derived by `CustomerOrderStatusMapper` only, never stored; an impossible fulfillment ×
+  delivery pair throws. The mapper test enumerates the whole grid, so a new state needs a row there.
+- End-to-end lifecycle tests (design 35–36) live in `tests/Talabat.Infrastructure.Tests/EndToEnd` and drive the real
+  use cases on SQL Server via `E2ETestHost` (one DI scope per step).
 - Customer API test factory: the default test user (Id 1) **has** a profile — use `CreateUserWithoutProfile()` for
   "profile not created" scenarios.
 - SQL Server `datetime2` loses `DateTimeKind`; `Delivery` restores UTC before ordering checks.
 
-## Current status (2026-10-14)
+## Current status (2026-12-02)
 
 - Position, completed phases and next phase: see "Current position" in `ROADMAP.md` (kept up to date there only).
-- `main` and frontend `master` are green in CI (backend 640/640 + vulnerability scan; frontend all CI stages).
-- Phase 1 order-lifecycle design is **accepted**; Phase 2 implements it on `feature/phase-2-order-lifecycle` (task plan
-  in `ROADMAP.md`). Until Phase 2 lands on `main`, checkout still creates the delivery, agents can still "cancel", and
-  `Order` has no lifecycle. Phase 2 drops and recreates the local `talabat` database (owner approved; no backfill).
+- **Phase 2 (order lifecycle backend) is complete and on `main`**: checkout creates the fulfillment only, acceptance
+  creates the delivery, agents release or fail (never cancel). `feature/phase-2-order-lifecycle` is finished; do not
+  branch from it.
+- **Phase 3 (Customer order tracking) is current and is frontend work** in `D:\link-dev\talabat-frontend`: copy the
+  Customer contract (`npm run api:copy`) and regenerate the client in its own commit, then build the screens. Use
+  `advance-order` to drive orders through every status during the live journey.
+- Phase 2 needs the local `talabat` database dropped and recreated once (`AddOrderFulfillment`, no backfill; owner
+  approved).
 
 ## Agent skills
 
