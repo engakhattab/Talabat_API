@@ -31,6 +31,7 @@ using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.DeliveryAgents.UpdateLocation;
 using Talabat.Application.Fulfillment.AcceptOrder;
 using Talabat.Application.Fulfillment.MarkReady;
+using Talabat.Application.Fulfillment.CancelOrder;
 using Talabat.Application.Fulfillment.RejectOrder;
 using Talabat.Application.Fulfillment.StartPreparing;
 using Talabat.Application.Ordering.CancelOrder;
@@ -109,6 +110,7 @@ public static class DependencyInjection
         services.AddScoped<StartPreparingHandler>();
         services.AddScoped<MarkReadyHandler>();
         services.AddScoped<RejectOrderHandler>();
+        services.AddScoped<CancelFulfillmentHandler>();
 
         // Domain Services
         services.AddScoped<CheckoutDomainService>();

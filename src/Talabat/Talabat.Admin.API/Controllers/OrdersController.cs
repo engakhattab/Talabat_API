@@ -7,6 +7,7 @@ using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.Fulfillment;
 using Talabat.Application.Fulfillment.AcceptOrder;
 using Talabat.Application.Fulfillment.MarkReady;
+using Talabat.Application.Fulfillment.CancelOrder;
 using Talabat.Application.Fulfillment.RejectOrder;
 using Talabat.Application.Fulfillment.StartPreparing;
 using Talabat.Domain.Aggregates.DeliveryManagement;
@@ -27,19 +28,22 @@ public sealed class OrdersController : ControllerBase
     private readonly MarkReadyHandler _markReadyHandler;
     private readonly RejectOrderHandler _rejectHandler;
     private readonly ReleaseDeliveryHandler _releaseDeliveryHandler;
+    private readonly CancelFulfillmentHandler _cancelHandler;
 
     public OrdersController(
         AcceptOrderHandler acceptHandler,
         StartPreparingHandler startPreparingHandler,
         MarkReadyHandler markReadyHandler,
         RejectOrderHandler rejectHandler,
-        ReleaseDeliveryHandler releaseDeliveryHandler)
+        ReleaseDeliveryHandler releaseDeliveryHandler,
+        CancelFulfillmentHandler cancelHandler)
     {
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
         _startPreparingHandler = startPreparingHandler ?? throw new ArgumentNullException(nameof(startPreparingHandler));
         _markReadyHandler = markReadyHandler ?? throw new ArgumentNullException(nameof(markReadyHandler));
         _rejectHandler = rejectHandler ?? throw new ArgumentNullException(nameof(rejectHandler));
         _releaseDeliveryHandler = releaseDeliveryHandler ?? throw new ArgumentNullException(nameof(releaseDeliveryHandler));
+        _cancelHandler = cancelHandler ?? throw new ArgumentNullException(nameof(cancelHandler));
     }
 
     [HttpPost("{orderId:int}/accept", Name = "AcceptOrder")]
@@ -88,6 +92,36 @@ public sealed class OrdersController : ControllerBase
             OrderFulfillmentStatus.Rejected.ToString(),
             rejected.ReasonCode,
             rejected.RejectedAt)));
+    }
+
+    /// <summary>
+    /// Cancels an order before hand-over (design D7). The recorded actor is always Admin, also on a restaurant's
+    /// behalf (Q18); the order's delivery is cancelled and an assigned agent becomes Available in the same transaction.
+    /// </summary>
+    [HttpPost("{orderId:int}/cancel", Name = "CancelOrder")]
+    [ProducesResponseType<CancelOrderResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Cancel(
+        int orderId,
+        CancelOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var result = await _cancelHandler.Handle(
+            new CancelFulfillmentCommand(orderId, new FulfillmentActor.Admin(), request.ReasonCode, request.Note),
+            cancellationToken);
+
+        return result.ToActionResult(cancelled => Ok(new CancelOrderResponse(
+            cancelled.OrderId,
+            OrderFulfillmentStatus.Cancelled.ToString(),
+            cancelled.CancelledBy,
+            cancelled.ReasonCode,
+            cancelled.CancelledAt)));
     }
 
     [HttpPost("{orderId:int}/start-preparing", Name = "StartPreparingOrder")]

@@ -1,3 +1,4 @@
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 
 namespace Talabat.Delivery.API.Contracts.Deliveries;
@@ -12,4 +13,5 @@ public sealed record DeliveryHistoryResponse(
     string BuildingNumber,
     string? Floor,
     DateTime? AssignedAt,
-    DateTime? DeliveredAt);
+    DateTime? DeliveredAt,
+    FulfillmentReasonCode? ReasonCode);

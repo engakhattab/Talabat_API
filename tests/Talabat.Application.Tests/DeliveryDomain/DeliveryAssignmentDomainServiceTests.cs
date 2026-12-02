@@ -48,6 +48,63 @@ public sealed class DeliveryAssignmentDomainServiceTests
         Assert.Equal(DeliveryAgentStatus.Available, agent.DeliveryAgentStatus);
     }
 
+    // Design D7 / Q20: a cancelled order cancels its delivery; the agent keeps it in history and becomes Available.
+    [Fact]
+    public void CancelDelivery_with_assigned_agent_cancels_keeps_agent_on_record_and_frees_them()
+    {
+        var agent = CreateBusyAgent(10);
+        var delivery = CreateAssignedDelivery(1, 10);
+        delivery.MarkArrivedAtRestaurant(agent.Id, Now.AddMinutes(2));
+        var service = new DeliveryAssignmentDomainService();
+
+        service.CancelDelivery(delivery, agent, Now.AddMinutes(5));
+
+        Assert.Equal(DeliveryStatus.Cancelled, delivery.Status);
+        Assert.Equal(Now.AddMinutes(5), delivery.CancelledAt);
+        Assert.Equal(10, delivery.AssignedAgentId);
+        Assert.False(delivery.IsActive());
+        Assert.Equal(DeliveryAgentStatus.Available, agent.DeliveryAgentStatus);
+        Assert.Throws<DeliveryTerminalStateException>(() =>
+            delivery.MarkPickedUp(agent.Id, Now.AddMinutes(6)));
+    }
+
+    [Fact]
+    public void CancelDelivery_without_agent_cancels_the_pending_delivery()
+    {
+        var delivery = CreatePendingDelivery(1);
+        var service = new DeliveryAssignmentDomainService();
+
+        service.CancelDelivery(delivery, agent: null, Now.AddMinutes(5));
+
+        Assert.Equal(DeliveryStatus.Cancelled, delivery.Status);
+        Assert.Null(delivery.AssignedAgentId);
+    }
+
+    [Fact]
+    public void CancelDelivery_after_pickup_is_refused()
+    {
+        var agent = CreateBusyAgent(10);
+        var delivery = CreateOutForDeliveryDelivery(1, 10);
+        var service = new DeliveryAssignmentDomainService();
+
+        Assert.Throws<InvalidDeliveryStatusTransitionException>(() =>
+            service.CancelDelivery(delivery, agent, Now.AddMinutes(5)));
+        Assert.Equal(DeliveryAgentStatus.Busy, agent.DeliveryAgentStatus);
+    }
+
+    [Fact]
+    public void CancelDelivery_with_assigned_delivery_requires_its_agent()
+    {
+        var delivery = CreateAssignedDelivery(1, 10);
+        var service = new DeliveryAssignmentDomainService();
+
+        Assert.Throws<DeliveryAgentMismatchException>(() =>
+            service.CancelDelivery(delivery, CreateBusyAgent(11), Now.AddMinutes(5)));
+        Assert.Throws<DeliveryAgentCoordinationRequiredException>(() =>
+            service.CancelDelivery(delivery, agent: null, Now.AddMinutes(5)));
+        Assert.Equal(DeliveryStatus.Assigned, delivery.Status);
+    }
+
     [Fact]
     public void FailDelivery_Fails_AgentAvailable()
     {

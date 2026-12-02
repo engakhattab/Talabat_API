@@ -22,7 +22,7 @@ public static class CustomerOrderStatusMapper
                     CustomerOrderStatus.Rejected,
                     DeliveryAgentAssigned: false,
                     ReasonCode: fulfillment.ReasonCode),
-            (OrderFulfillmentStatus.Cancelled, null) =>
+            (OrderFulfillmentStatus.Cancelled, null or { Status: DeliveryStatus.Cancelled }) =>
                 new CustomerOrderProgress(
                     CustomerOrderStatus.Cancelled,
                     DeliveryAgentAssigned: false,

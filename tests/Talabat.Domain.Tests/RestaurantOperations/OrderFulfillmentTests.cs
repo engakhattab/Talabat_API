@@ -349,6 +349,162 @@ public sealed class OrderFulfillmentTests
         Assert.Equal(500, rejecting.ReasonNote!.Length);
     }
 
+    // Design §4 test 7 (D7): who may cancel in which fulfillment state.
+    [Theory]
+    [InlineData(CancellationActor.Customer, OrderFulfillmentStatus.AwaitingRestaurant, true)]
+    [InlineData(CancellationActor.Customer, OrderFulfillmentStatus.Accepted, false)]
+    [InlineData(CancellationActor.Customer, OrderFulfillmentStatus.ReadyForPickup, false)]
+    [InlineData(CancellationActor.Restaurant, OrderFulfillmentStatus.AwaitingRestaurant, false)]
+    [InlineData(CancellationActor.Restaurant, OrderFulfillmentStatus.Accepted, true)]
+    [InlineData(CancellationActor.Restaurant, OrderFulfillmentStatus.Preparing, true)]
+    [InlineData(CancellationActor.Restaurant, OrderFulfillmentStatus.ReadyForPickup, true)]
+    [InlineData(CancellationActor.Restaurant, OrderFulfillmentStatus.HandedOver, false)]
+    [InlineData(CancellationActor.Admin, OrderFulfillmentStatus.AwaitingRestaurant, true)]
+    [InlineData(CancellationActor.Admin, OrderFulfillmentStatus.Accepted, true)]
+    [InlineData(CancellationActor.Admin, OrderFulfillmentStatus.Preparing, true)]
+    [InlineData(CancellationActor.Admin, OrderFulfillmentStatus.ReadyForPickup, true)]
+    [InlineData(CancellationActor.Admin, OrderFulfillmentStatus.HandedOver, false)]
+    [InlineData(CancellationActor.Admin, OrderFulfillmentStatus.Rejected, false)]
+    [InlineData(CancellationActor.Admin, OrderFulfillmentStatus.Cancelled, false)]
+    public void Cancel_matrix_allows_only_permitted_actor_and_state_pairs(
+        CancellationActor actor,
+        OrderFulfillmentStatus state,
+        bool allowed)
+    {
+        var fulfillment = FulfillmentIn(state);
+        var cancelledAt = PlacedAt.AddMinutes(20);
+        Action cancel = actor switch
+        {
+            CancellationActor.Customer => () =>
+                fulfillment.CancelByCustomer(FulfillmentReasonCode.ChangedMind, note: null, cancelledAt),
+            CancellationActor.Restaurant => () =>
+                fulfillment.CancelByRestaurant(RestaurantId, FulfillmentReasonCode.KitchenIssue, note: null, cancelledAt),
+            _ => () => fulfillment.CancelByAdmin(FulfillmentReasonCode.RestaurantRequested, note: null, cancelledAt)
+        };
+
+        if (!allowed)
+        {
+            var exception = Record.Exception(cancel);
+            Assert.True(
+                exception is OrderNoLongerCancellableException or InvalidOrderFulfillmentStatusTransitionException,
+                $"Expected a refusal, got {exception?.GetType().Name ?? "none"}.");
+            Assert.Equal(state, fulfillment.Status);
+            return;
+        }
+
+        cancel();
+
+        Assert.Equal(OrderFulfillmentStatus.Cancelled, fulfillment.Status);
+        Assert.Equal(actor, fulfillment.CancelledBy);
+        Assert.Equal(cancelledAt, fulfillment.CancelledAt);
+        Assert.NotNull(fulfillment.ReasonCode);
+    }
+
+    // D7: nobody cancels once the food is with the agent; that is a delivery failure (D8).
+    [Fact]
+    public void Cancel_after_hand_over_is_no_longer_cancellable()
+    {
+        var restaurant = FulfillmentIn(OrderFulfillmentStatus.HandedOver);
+        Assert.Throws<OrderNoLongerCancellableException>(() =>
+            restaurant.CancelByRestaurant(RestaurantId, FulfillmentReasonCode.KitchenIssue, null, PlacedAt.AddMinutes(20)));
+
+        var admin = FulfillmentIn(OrderFulfillmentStatus.HandedOver);
+        Assert.Throws<OrderNoLongerCancellableException>(() =>
+            admin.CancelByAdmin(FulfillmentReasonCode.CustomerRequested, null, PlacedAt.AddMinutes(20)));
+    }
+
+    // D13: restaurant and Admin cancellations each require a code from their own list.
+    [Theory]
+    [InlineData(FulfillmentReasonCode.ItemsUnavailable, true, false)]
+    [InlineData(FulfillmentReasonCode.KitchenIssue, true, false)]
+    [InlineData(FulfillmentReasonCode.RestaurantBusy, false, false)]
+    [InlineData(FulfillmentReasonCode.CustomerRequested, false, true)]
+    [InlineData(FulfillmentReasonCode.RestaurantRequested, false, true)]
+    [InlineData(FulfillmentReasonCode.RestaurantUnresponsive, false, true)]
+    [InlineData(FulfillmentReasonCode.NoDeliveryAgentAvailable, false, true)]
+    [InlineData(FulfillmentReasonCode.SuspectedFraud, false, true)]
+    [InlineData(FulfillmentReasonCode.ChangedMind, false, false)]
+    [InlineData(FulfillmentReasonCode.AcceptanceTimeout, false, false)]
+    public void Restaurant_and_admin_cancel_accept_only_their_own_reason_codes(
+        FulfillmentReasonCode code,
+        bool restaurantAllowed,
+        bool adminAllowed)
+    {
+        var byRestaurant = AcceptedFulfillment();
+        var byAdmin = AcceptedFulfillment();
+        var at = PlacedAt.AddMinutes(5);
+
+        var restaurantError = Record.Exception(() => byRestaurant.CancelByRestaurant(RestaurantId, code, null, at));
+        var adminError = Record.Exception(() => byAdmin.CancelByAdmin(code, null, at));
+
+        Assert.Equal(restaurantAllowed, restaurantError is null);
+        Assert.Equal(adminAllowed, adminError is null);
+        if (!restaurantAllowed)
+        {
+            Assert.IsType<ReasonCodeNotAllowedException>(restaurantError);
+        }
+
+        if (!adminAllowed)
+        {
+            Assert.IsType<ReasonCodeNotAllowedException>(adminError);
+        }
+    }
+
+    [Fact]
+    public void Restaurant_and_admin_cancel_require_a_reason_code_and_restaurant_must_own_the_order()
+    {
+        var fulfillment = AcceptedFulfillment();
+        var at = PlacedAt.AddMinutes(5);
+
+        Assert.Throws<ReasonCodeRequiredException>(() => fulfillment.CancelByRestaurant(RestaurantId, null, null, at));
+        Assert.Throws<ReasonCodeRequiredException>(() => fulfillment.CancelByAdmin(null, null, at));
+        Assert.Throws<OrderFulfillmentRestaurantMismatchException>(() =>
+            fulfillment.CancelByRestaurant(RestaurantId + 1, FulfillmentReasonCode.KitchenIssue, null, at));
+        Assert.Throws<ReasonNoteRequiredException>(() =>
+            fulfillment.CancelByAdmin(FulfillmentReasonCode.Other, null, at));
+        Assert.Equal(OrderFulfillmentStatus.Accepted, fulfillment.Status);
+
+        fulfillment.CancelByAdmin(FulfillmentReasonCode.Other, "  Duplicate order  ", at);
+        Assert.Equal("Duplicate order", fulfillment.ReasonNote);
+    }
+
+    private static OrderFulfillment FulfillmentIn(OrderFulfillmentStatus state)
+    {
+        var fulfillment = NewFulfillment();
+        switch (state)
+        {
+            case OrderFulfillmentStatus.AwaitingRestaurant:
+                return fulfillment;
+            case OrderFulfillmentStatus.Rejected:
+                fulfillment.Reject(RestaurantId, FulfillmentReasonCode.RestaurantBusy, null, PlacedAt.AddMinutes(1));
+                return fulfillment;
+            case OrderFulfillmentStatus.Cancelled:
+                fulfillment.CancelByCustomer(null, null, PlacedAt.AddMinutes(1));
+                return fulfillment;
+        }
+
+        fulfillment.Accept(RestaurantId, PlacedAt.AddMinutes(1));
+        if (state == OrderFulfillmentStatus.Accepted)
+        {
+            return fulfillment;
+        }
+
+        fulfillment.StartPreparing(RestaurantId, PlacedAt.AddMinutes(2));
+        if (state == OrderFulfillmentStatus.Preparing)
+        {
+            return fulfillment;
+        }
+
+        fulfillment.MarkReady(RestaurantId, PlacedAt.AddMinutes(3));
+        if (state == OrderFulfillmentStatus.ReadyForPickup)
+        {
+            return fulfillment;
+        }
+
+        fulfillment.HandOver(RestaurantId, PlacedAt.AddMinutes(4));
+        return fulfillment;
+    }
+
     private static OrderFulfillment NewFulfillment()
     {
         return new OrderFulfillment(OrderId, RestaurantId, PlacedAt, AcceptanceWindow);

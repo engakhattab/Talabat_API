@@ -50,6 +50,28 @@ public sealed class DeliveryAssignmentDomainService
         agent.MarkAvailable();
     }
 
+    /// <summary>
+    /// The order was cancelled (D7): its delivery is cancelled and an assigned agent becomes Available. Pass the
+    /// assigned agent, or null when the delivery is still pending.
+    /// </summary>
+    public void CancelDelivery(
+        Delivery delivery,
+        User? agent,
+        DateTime currentTime)
+    {
+        ArgumentNullException.ThrowIfNull(delivery);
+
+        if (agent is null)
+        {
+            delivery.Cancel(currentTime);
+            return;
+        }
+
+        EnsureAssignedBusyAgent(delivery, agent);
+        delivery.CancelAssigned(agent.Id, currentTime);
+        agent.MarkAvailable();
+    }
+
     public void FailDelivery(
         Delivery delivery,
         User agent,
