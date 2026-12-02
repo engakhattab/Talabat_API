@@ -104,7 +104,7 @@ public sealed class DeliveriesAuthorizationTests : IClassFixture<Infrastructure.
     public async Task FailDelivery_WithoutToken_Returns401()
     {
         var content = new StringContent(
-            System.Text.Json.JsonSerializer.Serialize(new { Reason = "Test" }),
+            System.Text.Json.JsonSerializer.Serialize(new { ReasonCode = "CustomerUnreachable" }),
             System.Text.Encoding.UTF8,
             "application/json");
 

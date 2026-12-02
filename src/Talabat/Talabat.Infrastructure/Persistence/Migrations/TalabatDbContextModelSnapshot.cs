@@ -447,6 +447,9 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int?>("FailureReasonCode")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -502,6 +505,8 @@ namespace Talabat.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Deliveries", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Deliveries_FailureReasonCode", "[FailureReasonCode] IS NULL OR [FailureReasonCode] IN (13, 14, 15, 16)");
+
                             t.HasCheckConstraint("CK_Deliveries_Status", "[Status] IN (1, 2, 3, 4, 5, 6, 7, 8)");
                         });
                 });

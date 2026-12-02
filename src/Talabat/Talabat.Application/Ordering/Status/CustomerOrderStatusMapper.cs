@@ -38,6 +38,11 @@ public static class CustomerOrderStatusMapper
                 new CustomerOrderProgress(CustomerOrderStatus.OnTheWay, DeliveryAgentAssigned: true),
             (OrderFulfillmentStatus.HandedOver, { Status: DeliveryStatus.Delivered }) =>
                 new CustomerOrderProgress(CustomerOrderStatus.Delivered, DeliveryAgentAssigned: true),
+            (OrderFulfillmentStatus.HandedOver, { Status: DeliveryStatus.Failed } failed) =>
+                new CustomerOrderProgress(
+                    CustomerOrderStatus.DeliveryFailed,
+                    DeliveryAgentAssigned: true,
+                    ReasonCode: failed.FailureReasonCode),
             _ => throw new InvalidOperationException(
                 $"Order {fulfillment.OrderId} has fulfillment {fulfillment.Status} with "
                 + $"{(delivery is null ? "no delivery" : $"delivery {delivery.Status}")}, which no lifecycle allows.")

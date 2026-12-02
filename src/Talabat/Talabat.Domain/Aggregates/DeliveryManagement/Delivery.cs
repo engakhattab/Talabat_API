@@ -1,3 +1,4 @@
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Common;
 using Talabat.Domain.Common.Abstractions;
 using Talabat.Domain.Exceptions;
@@ -39,7 +40,10 @@ public sealed class Delivery : AuditableEntity
 
     public DateTime? FailedAt { get; private set; }
 
+    /// <summary>The Delivery Agent's optional note on a failure (design D13); never shown to customers.</summary>
     public string? FailureReason { get; private set; }
+
+    public FulfillmentReasonCode? FailureReasonCode { get; private set; }
 
     public byte[] RowVersion { get; private set; } = [];
 
@@ -196,31 +200,30 @@ public sealed class Delivery : AuditableEntity
         CancelledAt = currentTime;
     }
 
-    public void Fail(string reason, DateTime currentTime)
-    {
-        EnsureNotTerminal();
-
-        if (AssignedAgentId.HasValue)
-        {
-            throw new DeliveryAgentCoordinationRequiredException();
-        }
-
-        FailCore(reason, currentTime);
-    }
-
-    internal void FailAssigned(int agentId, string reason, DateTime currentTime)
+    /// <summary>
+    /// The assigned agent could not complete the drop-off (design D8, BR-DEL-018). Allowed only once the food is
+    /// with the agent; before pickup the agent releases instead. The caller frees the agent.
+    /// </summary>
+    internal void FailAssigned(int agentId, FulfillmentReasonCode? reasonCode, string? note, DateTime currentTime)
     {
         EnsureNotTerminal();
         EnsureAssignedToAgent(agentId);
-        FailCore(reason, currentTime);
-    }
 
-    private void FailCore(string reason, DateTime currentTime)
-    {
-        var validReason = Guard.RequiredText(reason, nameof(reason));
+        if (Status is not (DeliveryStatus.PickedUp or DeliveryStatus.OutForDelivery))
+        {
+            throw new InvalidDeliveryStatusTransitionException();
+        }
+
+        if (reasonCode is null)
+        {
+            throw new ReasonCodeRequiredException();
+        }
+
+        var validNote = FulfillmentReasons.Validate(reasonCode, note, FulfillmentReasons.DeliveryFail);
         EnsureTimeNotBefore(currentTime, GetLastTransitionTime());
 
-        FailureReason = validReason;
+        FailureReasonCode = reasonCode;
+        FailureReason = validNote;
         Status = DeliveryStatus.Failed;
         FailedAt = currentTime;
     }

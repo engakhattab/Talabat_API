@@ -1,4 +1,5 @@
 using Talabat.Domain.Aggregates.DeliveryManagement;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.Exceptions;
 
@@ -75,14 +76,15 @@ public sealed class DeliveryAssignmentDomainService
     public void FailDelivery(
         Delivery delivery,
         User agent,
-        string reason,
+        FulfillmentReasonCode? reasonCode,
+        string? note,
         DateTime currentTime)
     {
         ArgumentNullException.ThrowIfNull(delivery);
         ArgumentNullException.ThrowIfNull(agent);
 
         EnsureAssignedBusyAgent(delivery, agent);
-        delivery.FailAssigned(agent.Id, reason, currentTime);
+        delivery.FailAssigned(agent.Id, reasonCode, note, currentTime);
         agent.MarkAvailable();
     }
 

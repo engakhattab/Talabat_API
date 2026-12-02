@@ -13,9 +13,17 @@ internal sealed class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
     {
         builder.ToTable(
             "Deliveries",
-            table => table.HasCheckConstraint(
-                "CK_Deliveries_Status",
-                "[Status] IN (1, 2, 3, 4, 5, 6, 7, 8)"));
+            table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Deliveries_Status",
+                    "[Status] IN (1, 2, 3, 4, 5, 6, 7, 8)");
+
+                // Delivery-failure reason codes only (design D13).
+                table.HasCheckConstraint(
+                    "CK_Deliveries_FailureReasonCode",
+                    "[FailureReasonCode] IS NULL OR [FailureReasonCode] IN (13, 14, 15, 16)");
+            });
 
         builder.ConfigureIdentityKey();
         builder.ConfigureAuditableEntity();
@@ -65,6 +73,9 @@ internal sealed class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
 
         builder.Property(delivery => delivery.FailureReason)
             .HasMaxLength(1000);
+
+        builder.Property(delivery => delivery.FailureReasonCode)
+            .HasConversion<int?>();
 
         builder.HasOne<Order>()
             .WithMany()

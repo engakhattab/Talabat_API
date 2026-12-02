@@ -174,7 +174,9 @@ public sealed class OrderFulfillmentPersistenceTests
         var applied = (await dbContext.Database.GetAppliedMigrationsAsync()).ToList();
         var pending = await dbContext.Database.GetPendingMigrationsAsync();
 
-        Assert.EndsWith("_AddOrderFulfillment", applied.Last());
+        // Later slices add migrations on top (T7: AddDeliveryFailureReasonCode), so check membership, not position.
+        Assert.Contains(applied, migration => migration.EndsWith("_AddOrderFulfillment", StringComparison.Ordinal));
+        Assert.Contains(applied, migration => migration.EndsWith("_AddDeliveryFailureReasonCode", StringComparison.Ordinal));
         Assert.Empty(pending);
         Assert.False(dbContext.Database.HasPendingModelChanges());
         Assert.Equal(0, await dbContext.Set<OrderFulfillment>().CountAsync());

@@ -98,7 +98,7 @@ public sealed class DeliveryOwnershipTests : IClassFixture<CustomWebApplicationF
     {
         AuthenticateAsAgentB();
         var content = new StringContent(
-            System.Text.Json.JsonSerializer.Serialize(new { Reason = "Test" }),
+            System.Text.Json.JsonSerializer.Serialize(new { ReasonCode = "CustomerUnreachable" }),
             System.Text.Encoding.UTF8,
             "application/json");
 

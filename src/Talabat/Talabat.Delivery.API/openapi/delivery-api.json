@@ -1462,12 +1462,22 @@
       },
       "FailDeliveryBody": {
         "required": [
-          "reason"
+          "reasonCode",
+          "note"
         ],
         "type": "object",
         "properties": {
-          "reason": {
-            "type": "string"
+          "reasonCode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfillmentReasonCode"
+              }
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -1486,6 +1496,9 @@
           "SuspectedFraud",
           "AcceptanceTimeout",
           "Other",
+          "CustomerUnreachable",
+          "WrongAddress",
+          "CustomerRefused",
           null
         ]
       },

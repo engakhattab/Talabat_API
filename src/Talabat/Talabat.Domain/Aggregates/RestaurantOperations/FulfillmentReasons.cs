@@ -42,6 +42,14 @@ internal static class FulfillmentReasons
         FulfillmentReasonCode.Other
     };
 
+    public static readonly IReadOnlySet<FulfillmentReasonCode> DeliveryFail = new HashSet<FulfillmentReasonCode>
+    {
+        FulfillmentReasonCode.CustomerUnreachable,
+        FulfillmentReasonCode.WrongAddress,
+        FulfillmentReasonCode.CustomerRefused,
+        FulfillmentReasonCode.Other
+    };
+
     /// <summary>Checks the code against its action's list and returns the trimmed note (null when blank).</summary>
     public static string? Validate(
         FulfillmentReasonCode? reasonCode,
