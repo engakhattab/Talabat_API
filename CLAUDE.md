@@ -142,9 +142,14 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision advance-ord
 ## Current status (2026-12-02)
 
 - Position, completed phases and next phase: see "Current position" in `ROADMAP.md` (kept up to date there only).
-- All Phase 2 tickets (T0–T9) are on `feature/phase-2-order-lifecycle`; the phase is complete only once its gate
-  passes and the gate PR into `main` merges (see `ROADMAP.md`). Until it merges, `main` still has the pre-lifecycle behaviour (checkout creates the delivery, agent
-  cancel). Phase 2 drops and recreates the local `talabat` database (owner approved; no backfill).
+- **Phase 2 (order lifecycle backend) is complete and on `main`**: checkout creates the fulfillment only, acceptance
+  creates the delivery, agents release or fail (never cancel). `feature/phase-2-order-lifecycle` is finished; do not
+  branch from it.
+- **Phase 3 (Customer order tracking) is current and is frontend work** in `D:\link-dev\talabat-frontend`: copy the
+  Customer contract (`npm run api:copy`) and regenerate the client in its own commit, then build the screens. Use
+  `advance-order` to drive orders through every status during the live journey.
+- Phase 2 needs the local `talabat` database dropped and recreated once (`AddOrderFulfillment`, no backfill; owner
+  approved).
 
 ## Agent skills
 

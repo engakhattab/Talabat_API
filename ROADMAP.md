@@ -13,9 +13,9 @@ disagree with this file, this file wins. Domain language: [`CONTEXT.md`](CONTEXT
 | | |
 |---|---|
 | **Current milestone** | M1 — Order Lifecycle Spine |
-| **Current phase** | **Phase 2 — Lifecycle backend** (test-first), on `feature/phase-2-order-lifecycle`; see [Phase 2 plan](#phase-2-plan) |
-| **Completed** | Phase 0, Phase 1 |
-| **Next** | Phase 3 — Customer order tracking (frontend) |
+| **Current phase** | **Phase 3 — Customer order tracking** (frontend, `engakhattab/talabat-frontend`) |
+| **Completed** | Phase 0, Phase 1, Phase 2 |
+| **Next** | Phase 4 — Delivery app test & contract readiness (backend) |
 
 ## Working rules (apply to every phase)
 
@@ -40,8 +40,8 @@ disagree with this file, this file wins. Domain language: [`CONTEXT.md`](CONTEXT
 |---|---|---|---|---|---|---|---|
 | **0** | M0 Foundation | BE + FE | Trustworthy baseline | — | Local DB + migrations, green CI both repos, tooling (Node 24, JDK 21, `gh`), audit (`PROJECT_STATUS_REPORT.md`) | Backend 640/640 + vuln scan green; frontend CI all stages green; full stack runs locally | ✅ Complete |
 | **1** | M1 Lifecycle Spine | Design | Freeze the cross-role order state model | 0 | Design document (Q1–Q21 answered), ADR-0001/0002, `CONTEXT.md` glossary | Document + ADRs *Accepted*; PR merged | ✅ Complete |
-| **2** | M1 | BE | Implement the spine | 1 | See [Phase 2 plan](#phase-2-plan) | Design §4 test catalogue written first and green (incl. §4.1 retirements); backend E2E 35–36 pass; Customer, Delivery and Admin contracts committed and parity-tested | 🔄 In progress |
-| **3** | M1 | FE | Customer order tracking | 2 | Copy contract + regenerate client (separate commit); status timeline on order list/details (polling); customer cancel while `Placed`; reason-code display | Customer unit tests + `api:verify` + prod build green; live journey (driven with `advance-order`) shows every status | ⏳ |
+| **2** | M1 | BE | Implement the spine | 1 | See [Phase 2 plan](#phase-2-plan) | Design §4 test catalogue written first and green (incl. §4.1 retirements); backend E2E 35–36 pass; Customer, Delivery and Admin contracts committed and parity-tested | ✅ Complete |
+| **3** | M1 | FE | Customer order tracking | 2 | Copy contract + regenerate client (separate commit); status timeline on order list/details (polling); customer cancel while `Placed`; reason-code display | Customer unit tests + `api:verify` + prod build green; live journey (driven with `advance-order`) shows every status | 🔄 Current |
 | **4** | M2 Delivery Agent | BE | Delivery app test & contract readiness ([readiness plan](docs/delivery-backend-readiness-plan.md) Phase 5, revised) | 3 | Fixtures for the Delivery app: orders at `ReadyForPickup` (and before it), restore operation; Delivery/Admin contracts reproducible | Idempotent on SQL Server; contracts reproducible from a clean DB | ⏳ |
 | **5** | M2 | FE | Delivery Agent app | 4 | [Delivery frontend roadmap](../talabat-frontend/docs/talabat-delivery-frontend-roadmap.md) Phases 1–9 on port 4300; frontend constitution Scope Guard amended at phase start | Agent E2E: online → claim → arrive → pickup blocked until ready (`fulfillmentStatus` shown) → deliver; release; fail after pickup | ⏳ |
 | **6** | M3 Restaurant Owner | BE | Owner capability and API | 5 | [Owner/Admin plan](docs/restaurant-owner-and-admin-api-implementation-plan.md) Phases 1–4, 6: `Talabat.Api.Shared`, `Restaurant.OwnerUserId`, RestaurantOwner capability/scope/client, Owner API wrapping the Phase 2 fulfillment use cases (incl. restaurant cancel after acceptance), catalog editing, open/closed | Ownership tests (foreign resources → 404); owner real-token tests; contract committed | ⏳ |
@@ -93,6 +93,7 @@ copy + client regeneration (own commit), then frontend screens.
 | 2026-10-14 | Frontend CI fixed (frontend PR #3) — **Phase 0 complete**; Phase 1 design opened for review |
 | 2026-10-14 | Phase 1 design grilled (two rounds, Q1–Q21) and **accepted**; roadmap made strictly sequential |
 | 2026-10-14 | PR #5 merged — **Phase 1 complete**; agent skills committed (PR #6); Phase 2 re-cut into vertical slices T0–T9 and started |
+| 2026-12-02 | T0–T9 merged into `feature/phase-2-order-lifecycle` (PRs #19–#36), all ten issues (#9–#18) closed, CI green on the branch tip; Phase 2 gate PR into `main` merged — **Phase 2 complete**; Phase 3 is current |
 
 ## Superseded / reference documents
 
