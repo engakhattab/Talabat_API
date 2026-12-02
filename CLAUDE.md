@@ -16,12 +16,12 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
 
 | Project | Notes |
 |---|---|
-| `Talabat.Domain` | Aggregates `User` (unified identity + customer/agent/admin capabilities), `Restaurant`/`Product`, `Cart`, `Order` (immutable, **no status**), `Delivery` (8-state lifecycle, RowVersion). Repository interfaces live here. |
+| `Talabat.Domain` | Aggregates `User` (unified identity + customer/agent/admin capabilities), `Restaurant`/`Product`, `Cart`, `Order` (immutable, **no status**), `OrderFulfillment` (kitchen lifecycle, one per order, RowVersion), `Delivery` (8-state lifecycle, RowVersion). Repository interfaces live here. |
 | `Talabat.Application` | Plain handler classes (no MediatR) registered in `DependencyInjection.cs`; return `UseCaseResult<T>`. |
 | `Talabat.Infrastructure` | `TalabatDbContext` (Identity DbContext over `User`), repositories, `UnitOfWork`, `UserCapabilityService`, migrations, E2E provisioner. |
 | `Talabat.API` | **Folder name ≠ assembly**: it builds `Talabat.Customer.API`. Routes `/api/me/*`, `/api/catalog/*`. |
 | `Talabat.Delivery.API` | Routes `/api/agent/*`. |
-| `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents only). |
+| `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents) and `/api/orders/{id}/*` (act on a restaurant's behalf: accept, reject, start-preparing, mark-ready, cancel, release-agent). |
 | `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent test fixtures and `advance-order`. |
 | `tests/*` | Domain, Application, Architecture, Infrastructure, Identity, Customer.API, Delivery.API, Admin.API. |
 
@@ -42,8 +42,10 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
   mapping, so exceptions escaping a handler keep their status.
 - **Identity of the caller** always comes from the token `sub` via `ICurrentUser`; `me` routes never accept user IDs.
   Policies = scope + role + persisted-capability check (`CurrentUser` re-reads `UserType` from the DB).
-- **Atomic multi-aggregate writes**: `IUnitOfWork.ExecuteInTransactionAsync`. Checkout saves order + cart + delivery in
-  one transaction (BR-DEL-016 in `docs/delivery/delivery-business-rules.md`).
+- **Atomic multi-aggregate writes**: `IUnitOfWork.ExecuteInTransactionAsync`. Checkout saves order + fulfillment + cart
+  in one transaction (BR-FUL-001); acceptance saves the fulfillment + the new delivery in one (BR-DEL-016); pickup
+  saves the delivery + the hand-over in one (BR-FUL-005). Rules: `docs/fulfillment/fulfillment-business-rules.md`
+  and `docs/delivery/delivery-business-rules.md`.
 - **Paging**: `PageRequest` clamps page ≥ 1 and pageSize 1..50; repositories page in SQL and return real totals.
 - **OpenAPI contracts are committed** (`*/openapi/*-api.json`) and parity-tested against the runtime document. If a
   contract changes intentionally, regenerate it, then byte-copy it to `talabat-frontend/talabat-web/openapi/`
@@ -120,18 +122,26 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision advance-ord
 - Seeded catalog: restaurants 1 "Cairo Grill" and 2 "Nile Pizza"; product IDs start at **101** (101, 102, …).
 - `RestaurantSummaryDto.IsActive` actually carries "is open now" (misleading name kept for contract stability).
 - Approving an agent sets status `Offline`; it must `GoOnline` (Available) before claiming deliveries or updating location.
-- Agent "cancel" terminates the delivery (no re-dispatch); a Busy agent cannot be suspended.
+- **Checkout no longer creates the delivery**: an order has only a fulfillment (`AwaitingRestaurant`, customer sees
+  `Placed`) until the restaurant/Admin accepts it; agents' pending queue is therefore empty for unaccepted orders.
+- **There is no agent "cancel"**: an agent *releases* (`/release`, back to the queue for another agent) before pickup,
+  or *fails* (`/fail`, with a reason code) after pickup. Only a restaurant/Admin order cancel cancels a delivery.
+- Pickup needs the fulfillment `ReadyForPickup` (else `409 FulfillmentNotReady`); arrange tests with a ready
+  fulfillment. A Busy agent cannot be suspended (release them first).
+- The customer status is derived by `CustomerOrderStatusMapper` only, never stored; an impossible fulfillment ×
+  delivery pair throws. The mapper test enumerates the whole grid, so a new state needs a row there.
+- End-to-end lifecycle tests (design 35–36) live in `tests/Talabat.Infrastructure.Tests/EndToEnd` and drive the real
+  use cases on SQL Server via `E2ETestHost` (one DI scope per step).
 - Customer API test factory: the default test user (Id 1) **has** a profile — use `CreateUserWithoutProfile()` for
   "profile not created" scenarios.
 - SQL Server `datetime2` loses `DateTimeKind`; `Delivery` restores UTC before ordering checks.
 
-## Current status (2026-10-14)
+## Current status (2026-12-02)
 
 - Position, completed phases and next phase: see "Current position" in `ROADMAP.md` (kept up to date there only).
-- `main` and frontend `master` are green in CI (backend 640/640 + vulnerability scan; frontend all CI stages).
-- Phase 1 order-lifecycle design is **accepted**; Phase 2 implements it on `feature/phase-2-order-lifecycle` (task plan
-  in `ROADMAP.md`). Until Phase 2 lands on `main`, checkout still creates the delivery, agents can still "cancel", and
-  `Order` has no lifecycle. Phase 2 drops and recreates the local `talabat` database (owner approved; no backfill).
+- Phase 2 (order lifecycle, T0–T9) is complete on `feature/phase-2-order-lifecycle`; the gate PR into `main` is the
+  next step. Until it merges, `main` still has the pre-lifecycle behaviour (checkout creates the delivery, agent
+  cancel). Phase 2 drops and recreates the local `talabat` database (owner approved; no backfill).
 
 ## Agent skills
 
