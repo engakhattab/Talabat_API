@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Talabat.Domain.Aggregates.Users;
+using Talabat.Application;
 using Talabat.Identity;
 using Talabat.Infrastructure;
 using Talabat.Infrastructure.Identity;
@@ -21,6 +22,7 @@ if (e2eCommand.IsRequested)
     builder.Logging.ClearProviders();
 }
 
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddIdentity<User, IdentityRole<int>>()
@@ -114,9 +116,7 @@ var app = builder.Build();
 
 if (e2eCommand.Operation is not null)
 {
-    Environment.ExitCode = await E2EProvisioningCommand.RunAsync(
-        app.Services,
-        e2eCommand.Operation.Value);
+    Environment.ExitCode = await e2eCommand.RunAsync(app.Services);
     return;
 }
 

@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.Configure<E2EProvisioningOptions>(
             configuration.GetSection(E2EProvisioningOptions.SectionName));
         services.AddScoped<IE2EProvisioner, E2EProvisioner>();
+        services.AddScoped<IE2EOrderAdvancer, E2EOrderAdvancer>();
 
         return services;
     }

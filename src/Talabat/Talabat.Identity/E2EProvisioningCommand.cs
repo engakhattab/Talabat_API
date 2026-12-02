@@ -1,3 +1,4 @@
+using System.Globalization;
 using Talabat.Infrastructure.Development.E2E;
 
 namespace Talabat.Identity;
@@ -5,20 +6,18 @@ namespace Talabat.Identity;
 internal sealed record E2EProvisioningCommand(
     bool IsRequested,
     E2EProvisioningOperation? Operation,
-    string? Error)
+    string? Error,
+    int? AdvanceOrderId = null,
+    E2EAdvanceTarget? AdvanceTarget = null)
 {
+    private const string AdvanceTargets =
+        "Accepted, Preparing, ReadyForPickup, PickedUp, OutForDelivery or Delivered";
+
     public static E2EProvisioningCommand Parse(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
 
-        var commandIndexes = args
-            .Select((value, index) => (value, index))
-            .Where(item => string.Equals(
-                item.value,
-                "--e2e-provision",
-                StringComparison.OrdinalIgnoreCase))
-            .Select(item => item.index)
-            .ToList();
+        var commandIndexes = IndexesOf(args, "--e2e-provision");
 
         if (commandIndexes.Count == 0)
         {
@@ -30,16 +29,8 @@ internal sealed record E2EProvisioningCommand(
             return Invalid("Use --e2e-provision <operation> --output json.");
         }
 
-        var outputIndexes = args
-            .Select((value, index) => (value, index))
-            .Where(item => string.Equals(item.value, "--output", StringComparison.OrdinalIgnoreCase))
-            .Select(item => item.index)
-            .ToList();
-
-        if (outputIndexes.Count != 1
-            || outputIndexes[0] + 1 >= args.Length
-            || !string.Equals(args[outputIndexes[0] + 1], "json", StringComparison.OrdinalIgnoreCase)
-            || args.Length != 4)
+        var output = SingleValue(args, "--output");
+        if (!string.Equals(output, "json", StringComparison.OrdinalIgnoreCase))
         {
             return Invalid("Provisioning requires exactly --output json.");
         }
@@ -50,25 +41,70 @@ internal sealed record E2EProvisioningCommand(
             "make-negative-product-unavailable" =>
                 E2EProvisioningOperation.MakeNegativeProductUnavailable,
             "restore" => E2EProvisioningOperation.Restore,
+            "advance-order" => E2EProvisioningOperation.AdvanceOrder,
             _ => (E2EProvisioningOperation?)null
         };
 
-        return operation is null
-            ? Invalid("The requested E2E provisioning operation is not supported.")
-            : new E2EProvisioningCommand(true, operation, null);
+        if (operation is null)
+        {
+            return Invalid("The requested E2E provisioning operation is not supported.");
+        }
+
+        if (operation != E2EProvisioningOperation.AdvanceOrder)
+        {
+            return args.Length == 4
+                ? new E2EProvisioningCommand(true, operation, null)
+                : Invalid("Provisioning requires exactly --output json.");
+        }
+
+        return ParseAdvanceOrder(args);
     }
 
-    public static async Task<int> RunAsync(
-        IServiceProvider services,
-        E2EProvisioningOperation operation)
+    private static E2EProvisioningCommand ParseAdvanceOrder(string[] args)
+    {
+        const string usage =
+            "Use --e2e-provision advance-order --order <id> --to <state> --output json.";
+
+        if (args.Length != 8)
+        {
+            return Invalid(usage);
+        }
+
+        var order = SingleValue(args, "--order");
+        if (!int.TryParse(order, NumberStyles.None, CultureInfo.InvariantCulture, out var orderId) || orderId <= 0)
+        {
+            return Invalid($"{usage} The order id must be a positive whole number.");
+        }
+
+        var to = SingleValue(args, "--to");
+        if (to is null
+            || to.Any(char.IsDigit)
+            || !Enum.TryParse<E2EAdvanceTarget>(to, ignoreCase: true, out var target))
+        {
+            return Invalid($"{usage} The target state must be one of {AdvanceTargets}.");
+        }
+
+        return new E2EProvisioningCommand(true, E2EProvisioningOperation.AdvanceOrder, null, orderId, target);
+    }
+
+    public async Task<int> RunAsync(IServiceProvider services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         try
         {
             await using var scope = services.CreateAsyncScope();
+
+            if (Operation == E2EProvisioningOperation.AdvanceOrder)
+            {
+                var advancer = scope.ServiceProvider.GetRequiredService<IE2EOrderAdvancer>();
+                var advanced = await advancer.AdvanceAsync(AdvanceOrderId!.Value, AdvanceTarget!.Value);
+                Console.Out.WriteLine(E2EProvisioningJson.Serialize(advanced));
+                return 0;
+            }
+
             var provisioner = scope.ServiceProvider.GetRequiredService<IE2EProvisioner>();
-            var result = await provisioner.ExecuteAsync(operation);
+            var result = await provisioner.ExecuteAsync(Operation!.Value);
             Console.Out.WriteLine(E2EProvisioningJson.Serialize(result));
             return 0;
         }
@@ -89,6 +125,22 @@ internal sealed record E2EProvisioningCommand(
                 "E2E provisioning failed [unexpected_failure]. No fixture changes were committed.");
             return 1;
         }
+    }
+
+    private static List<int> IndexesOf(string[] args, string flag)
+    {
+        return args
+            .Select((value, index) => (value, index))
+            .Where(item => string.Equals(item.value, flag, StringComparison.OrdinalIgnoreCase))
+            .Select(item => item.index)
+            .ToList();
+    }
+
+    /// <summary>The value after <paramref name="flag"/>, or null when it is missing, repeated or has no value.</summary>
+    private static string? SingleValue(string[] args, string flag)
+    {
+        var indexes = IndexesOf(args, flag);
+        return indexes.Count == 1 && indexes[0] + 1 < args.Length ? args[indexes[0] + 1] : null;
     }
 
     private static E2EProvisioningCommand Invalid(string error)
