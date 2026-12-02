@@ -56,6 +56,9 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
   feature, bug fix, or domain transition; production code only makes those tests pass. Never weaken, skip, or delete
   tests to pass a gate. A test may be rewritten or removed only when an accepted design revises the rule it encodes:
   the commit names the rule ID and the replacement test lands in the same red commit.
+  Coverage-only tickets (no new production code): when new tests pass at once against existing behaviour, prove they
+  catch regressions with temporary mutations (break the target behaviour, see the new tests fail, revert) and record
+  each mutation and its failing tests in the commit message and the walkthrough.
 - **Learning walkthrough (mandatory, permanent):** every change ships `docs/learning/<ticket>-technical-walkthrough.md`
   before its PR opens. It explains the what, how and why of each file touched, for the owner's learning. The format
   and required sections are in `docs/learning/README.md`.
