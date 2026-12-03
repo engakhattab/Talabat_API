@@ -9,6 +9,7 @@ using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.ValueObjects;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Infrastructure.Persistence.Configurations;
 
 namespace Talabat.Infrastructure.Development.E2E;
 
@@ -428,7 +429,7 @@ public sealed class E2EProvisioner : IE2EProvisioner
             restaurant = new Restaurant(
                 _options.Catalog.RestaurantName,
                 restaurantOwnership,
-                imageUrl: null,
+                CatalogImages.CairoGrill,
                 new TimeRange(TimeOnly.MinValue, TimeOnly.MaxValue),
                 new Address("1 E2E Pickup Street", "Cairo", "1"));
             _dbContext.Restaurants.Add(restaurant);
@@ -443,7 +444,7 @@ public sealed class E2EProvisioner : IE2EProvisioner
                 _options.Catalog.RestaurantName;
             _dbContext.Entry(restaurant).Property(item => item.Description).CurrentValue =
                 restaurantOwnership;
-            _dbContext.Entry(restaurant).Property(item => item.ImageUrl).CurrentValue = null;
+            _dbContext.Entry(restaurant).Property(item => item.ImageUrl).CurrentValue = CatalogImages.CairoGrill;
             _dbContext.Entry(restaurant).Reference(item => item.OpeningHours).CurrentValue =
                 new TimeRange(TimeOnly.MinValue, TimeOnly.MaxValue);
         }
@@ -452,12 +453,14 @@ public sealed class E2EProvisioner : IE2EProvisioner
             restaurant,
             _options.Catalog.HappyProductName,
             "happy-product",
-            _options.Catalog.HappyProductPrice);
+            _options.Catalog.HappyProductPrice,
+            CatalogImages.MixedGrillPlate);
         var negativeProduct = EnsureProduct(
             restaurant,
             _options.Catalog.NegativeProductName,
             "negative-product",
-            _options.Catalog.NegativeProductPrice);
+            _options.Catalog.NegativeProductPrice,
+            CatalogImages.ChickenShawarma);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
         restaurant.MarkProductAvailable(happyProduct.Id);
@@ -471,7 +474,8 @@ public sealed class E2EProvisioner : IE2EProvisioner
         Restaurant restaurant,
         string configuredName,
         string fixtureKind,
-        decimal configuredPrice)
+        decimal configuredPrice,
+        string imageUrl)
     {
         var ownership = OwnershipDescription(fixtureKind);
         var matches = restaurant.Products
@@ -494,7 +498,7 @@ public sealed class E2EProvisioner : IE2EProvisioner
                 configuredName,
                 ownership,
                 new Money(configuredPrice),
-                imageUrl: null);
+                imageUrl);
         }
         else
         {
@@ -502,7 +506,7 @@ public sealed class E2EProvisioner : IE2EProvisioner
             product.Restore(DateTime.UtcNow, _options.Marker);
             _dbContext.Entry(product).Property(item => item.Name).CurrentValue = configuredName;
             _dbContext.Entry(product).Property(item => item.Description).CurrentValue = ownership;
-            _dbContext.Entry(product).Property(item => item.ImageUrl).CurrentValue = null;
+            _dbContext.Entry(product).Property(item => item.ImageUrl).CurrentValue = imageUrl;
             restaurant.UpdateProductPrice(product.Id, new Money(configuredPrice));
         }
 

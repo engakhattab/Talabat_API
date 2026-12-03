@@ -15,11 +15,14 @@ public sealed class CatalogController : ControllerBase
 {
     private readonly BrowseRestaurantsHandler _browseRestaurantsHandler;
     private readonly GetRestaurantMenuHandler _getRestaurantMenuHandler;
+    private readonly CatalogImageUrls _imageUrls;
 
     public CatalogController(
         BrowseRestaurantsHandler browseRestaurantsHandler,
-        GetRestaurantMenuHandler getRestaurantMenuHandler)
+        GetRestaurantMenuHandler getRestaurantMenuHandler,
+        CatalogImageUrls imageUrls)
     {
+        _imageUrls = imageUrls;
         _browseRestaurantsHandler = browseRestaurantsHandler;
         _getRestaurantMenuHandler = getRestaurantMenuHandler;
     }
@@ -38,7 +41,7 @@ public sealed class CatalogController : ControllerBase
         return result.ToActionResult(restaurants =>
         {
             var items = restaurants.Items.Select(r => new RestaurantSummaryDto(
-                r.Id, r.Name, r.Description, r.ImageUrl, r.IsOpen)).ToList();
+                r.Id, r.Name, r.Description, _imageUrls.ToAbsolute(r.ImageUrl), r.IsOpen)).ToList();
 
             return Ok(new RestaurantListResponse(
                 items, restaurants.Page, restaurants.PageSize, restaurants.TotalCount));
@@ -59,7 +62,7 @@ public sealed class CatalogController : ControllerBase
         return result.ToActionResult(menu =>
         {
             var products = menu.Products.Select(p => new MenuProductDto(
-                p.Id, p.Name, p.Description,
+                p.Id, p.Name, p.Description, _imageUrls.ToAbsolute(p.ImageUrl),
                 new Contracts.Common.MoneyDto(p.CurrentPrice.Amount),
                 p.IsAvailable)).ToList();
 

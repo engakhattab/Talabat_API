@@ -9,6 +9,7 @@ using Microsoft.OpenApi;
 using Talabat.Application;
 using Talabat.Application.Abstractions;
 using Talabat.Customer.API.Auth;
+using Talabat.Customer.API.Extensions;
 using Talabat.Customer.API.Middleware;
 using Talabat.Infrastructure;
 using Talabat.Infrastructure.Identity;
@@ -88,6 +89,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddUnifiedUserIdentityCore();
 
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddSingleton<CatalogImageUrls>();
 
 builder.Services.AddSingleton<IAuthorizationHandler, ScopeHandler>();
 builder.Services.AddAuthorizationBuilder()
@@ -164,6 +166,9 @@ if (app.Environment.IsDevelopment())
 app.UseExceptionHandler(_ => {});
 
 app.UseHttpsRedirection();
+
+// Catalog photos (wwwroot/images/catalog), credited in IMAGE-CREDITS.md (design D6).
+app.UseStaticFiles();
 
 app.UseCors("SpaCorsPolicy");
 
