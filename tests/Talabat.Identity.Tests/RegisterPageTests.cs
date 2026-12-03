@@ -95,6 +95,49 @@ public sealed class RegisterPageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Register_page_renders_every_input_with_the_shared_input_style()
+    {
+        using var factory = CreateFactory();
+        using var client = CreateNoRedirectClient(factory);
+
+        foreach (var clientId in new[] { "talabat-customer-spa", "talabat-delivery-spa" })
+        {
+            var returnUrl = await GetAuthorizeReturnUrlAsync(client, clientId);
+            var body = await (await client.GetAsync(
+                $"/auth/register?ReturnUrl={Uri.EscapeDataString(returnUrl)}")).Content.ReadAsStringAsync();
+
+            var fields = FormFieldTags(body);
+            Assert.NotEmpty(fields);
+            foreach (var field in fields)
+            {
+                Assert.True(HasClass(field, "form-control"), $"[{clientId}] field without form-control: {field}");
+            }
+
+            var rule = CssRule(body, ".form-control");
+            Assert.Contains("width: 100%", rule);
+            Assert.Contains("padding: 8px", rule);
+            Assert.Contains("border: 1px solid #ccc", rule);
+            Assert.Contains("box-sizing: border-box", rule);
+        }
+    }
+
+    [Fact]
+    public async Task Register_page_submit_button_is_full_width_and_on_its_own_row()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var body = await (await client.GetAsync("/auth/register")).Content.ReadAsStringAsync();
+
+        var submit = System.Text.RegularExpressions.Regex.Match(body, "<button\\b[^>]*type=\"submit\"[^>]*>").Value;
+        Assert.True(HasClass(submit, "btn-block"), $"submit button without btn-block: {submit}");
+
+        var rule = CssRule(body, ".btn-block");
+        Assert.Contains("display: block", rule);
+        Assert.Contains("width: 100%", rule);
+    }
+
+    [Fact]
     public async Task Post_valid_customer_registration_creates_user_with_customer_flag_and_role()
     {
         using var factory = CreateFactory();
@@ -454,6 +497,37 @@ public sealed class RegisterPageTests : IAsyncLifetime
         }
 
         return location;
+    }
+
+    // Every visible <input> and every <select> inside the register <form>.
+    private static IReadOnlyList<string> FormFieldTags(string html)
+    {
+        var form = System.Text.RegularExpressions.Regex.Match(
+            html, "<form[^>]*>(.*?)</form>", System.Text.RegularExpressions.RegexOptions.Singleline).Groups[1].Value;
+        return System.Text.RegularExpressions.Regex.Matches(form, "<(input|select)\\b[^>]*>")
+            .Select(m => m.Value)
+            .Where(tag => !tag.Contains("type=\"hidden\""))
+            .ToList();
+    }
+
+    private static bool HasClass(string tag, string className)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(tag, "class=\"([^\"]*)\"");
+        return match.Success && match.Groups[1].Value.Split(' ').Contains(className);
+    }
+
+    // The declarations of the first rule in the page's <style> whose selector list contains this selector.
+    private static string CssRule(string html, string selector)
+    {
+        foreach (System.Text.RegularExpressions.Match rule in System.Text.RegularExpressions.Regex.Matches(html, "([^{}<>]+)\\{([^}]*)\\}"))
+        {
+            if (rule.Groups[1].Value.Split(',').Any(s => s.Trim() == selector))
+            {
+                return rule.Groups[2].Value;
+            }
+        }
+
+        return string.Empty;
     }
 
     private static string GenerateCodeVerifier()
