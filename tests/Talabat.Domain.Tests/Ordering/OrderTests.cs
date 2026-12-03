@@ -25,6 +25,14 @@ public sealed class OrderTests
         Assert.Equal("Cairo Grill", order.RestaurantName);
     }
 
+    // Design §3: max length equal to Restaurants.Name's (200).
+    [Fact]
+    public void Order_restaurant_name_longer_than_200_characters_is_rejected()
+    {
+        Assert.Equal(200, CreateOrder(new string('a', 200)).RestaurantName.Length);
+        Assert.Throws<ArgumentException>(() => CreateOrder(new string('a', 201)));
+    }
+
     private static Order CreateOrder(string restaurantName) =>
         Order.CreateFromCheckout(
             customerId: 7,
