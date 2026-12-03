@@ -95,7 +95,11 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         });
 
         builder.UseEnvironment("Development");
+        builder.UseSetting("PublicOrigin", PublicOrigin);
     }
+
+    /// <summary>The public origin the API composes absolute catalog image URLs from in tests.</summary>
+    public const string PublicOrigin = "https://customer.test";
 
     protected override IHost CreateHost(IHostBuilder builder)
     {
