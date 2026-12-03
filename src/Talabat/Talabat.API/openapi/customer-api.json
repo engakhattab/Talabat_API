@@ -1540,6 +1540,7 @@
           "id",
           "customerId",
           "restaurantId",
+          "restaurantName",
           "status",
           "items",
           "total"
@@ -1564,6 +1565,10 @@
             "format": "int32",
             "nullable": true,
             "x-nullable": true
+          },
+          "restaurantName": {
+            "type": "string",
+            "nullable": true
           },
           "status": {
             "type": "string"
@@ -1686,6 +1691,7 @@
           "id",
           "name",
           "description",
+          "imageUrl",
           "price",
           "isAvailable"
         ],
@@ -1701,6 +1707,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
           },
           "price": {
             "$ref": "#/components/schemas/MoneyDto"
@@ -1780,6 +1790,7 @@
           "id",
           "customerId",
           "restaurantId",
+          "restaurantName",
           "deliveryAddress",
           "items",
           "total",
@@ -1805,6 +1816,9 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
             "format": "int32"
+          },
+          "restaurantName": {
+            "type": "string"
           },
           "deliveryAddress": {
             "$ref": "#/components/schemas/OrderDeliveryAddressDto"
@@ -1907,6 +1921,7 @@
         "required": [
           "id",
           "restaurantId",
+          "restaurantName",
           "total",
           "placedAt",
           "itemCount",
@@ -1924,6 +1939,9 @@
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": "integer",
             "format": "int32"
+          },
+          "restaurantName": {
+            "type": "string"
           },
           "total": {
             "$ref": "#/components/schemas/MoneyDto"
