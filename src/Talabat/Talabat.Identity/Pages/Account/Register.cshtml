@@ -55,7 +55,7 @@
         <span asp-validation-for="Input.VehicleType" class="field-validation-error"></span>
     }
 
-    <button type="submit">@(Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.DeliveryAgent ? "Submit Application" : "Create Account")</button>
+    <button type="submit" class="btn-block">@(Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.DeliveryAgent ? "Submit Application" : "Create Account")</button>
 </form>
 
 <p>
