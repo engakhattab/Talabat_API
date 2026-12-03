@@ -122,6 +122,22 @@ public sealed class RegisterPageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Register_page_submit_button_is_full_width_and_on_its_own_row()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var body = await (await client.GetAsync("/auth/register")).Content.ReadAsStringAsync();
+
+        var submit = System.Text.RegularExpressions.Regex.Match(body, "<button\\b[^>]*type=\"submit\"[^>]*>").Value;
+        Assert.True(HasClass(submit, "btn-block"), $"submit button without btn-block: {submit}");
+
+        var rule = CssRule(body, ".btn-block");
+        Assert.Contains("display: block", rule);
+        Assert.Contains("width: 100%", rule);
+    }
+
+    [Fact]
     public async Task Post_valid_customer_registration_creates_user_with_customer_flag_and_role()
     {
         using var factory = CreateFactory();
