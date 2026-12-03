@@ -13,8 +13,7 @@ public sealed class CatalogImageUrls
     public CatalogImageUrls(IConfiguration configuration)
     {
         var configured = configuration[PublicOriginKey];
-        if (!Uri.TryCreate(configured, UriKind.Absolute, out var origin)
-            || (origin.Scheme != Uri.UriSchemeHttps && origin.Scheme != Uri.UriSchemeHttp))
+        if (!TryParseHttpUrl(configured, out var origin))
         {
             throw new InvalidOperationException(
                 $"Configuration '{PublicOriginKey}' must be the Customer API's absolute http(s) origin; got '{configured}'.");
@@ -31,12 +30,15 @@ public sealed class CatalogImageUrls
             return null;
         }
 
-        if (Uri.TryCreate(storedPath, UriKind.Absolute, out var absolute)
-            && (absolute.Scheme == Uri.UriSchemeHttps || absolute.Scheme == Uri.UriSchemeHttp))
+        if (TryParseHttpUrl(storedPath, out var absolute))
         {
             return absolute.ToString();
         }
 
         return new Uri(_publicOrigin, storedPath).ToString();
     }
+
+    private static bool TryParseHttpUrl(string? value, out Uri url) =>
+        Uri.TryCreate(value, UriKind.Absolute, out url!)
+        && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp);
 }
