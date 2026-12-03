@@ -19,36 +19,36 @@
     <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
 
     <label asp-for="Input.FullName">Full Name</label>
-    <input asp-for="Input.FullName" type="text" />
+    <input asp-for="Input.FullName" type="text" class="form-control" />
     <span asp-validation-for="Input.FullName" class="field-validation-error"></span>
 
     <label asp-for="Input.Email">Email</label>
-    <input asp-for="Input.Email" type="email" autocomplete="username" />
+    <input asp-for="Input.Email" type="email" class="form-control" autocomplete="username" />
     <span asp-validation-for="Input.Email" class="field-validation-error"></span>
 
     <label asp-for="Input.Password">Password</label>
-    <input asp-for="Input.Password" type="password" autocomplete="new-password" />
+    <input asp-for="Input.Password" type="password" class="form-control" autocomplete="new-password" />
     <span asp-validation-for="Input.Password" class="field-validation-error"></span>
 
     <label asp-for="Input.ConfirmPassword">Confirm Password</label>
-    <input asp-for="Input.ConfirmPassword" type="password" autocomplete="new-password" />
+    <input asp-for="Input.ConfirmPassword" type="password" class="form-control" autocomplete="new-password" />
     <span asp-validation-for="Input.ConfirmPassword" class="field-validation-error"></span>
 
     <label asp-for="Input.PhoneNumber">Phone Number (optional)</label>
-    <input asp-for="Input.PhoneNumber" type="tel" />
+    <input asp-for="Input.PhoneNumber" type="tel" class="form-control" />
     <span asp-validation-for="Input.PhoneNumber" class="field-validation-error"></span>
 
     @if (Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.Customer)
     {
         <label asp-for="Input.Age">Age</label>
-        <input asp-for="Input.Age" type="number" min="1" />
+        <input asp-for="Input.Age" type="number" class="form-control" min="1" />
         <span asp-validation-for="Input.Age" class="field-validation-error"></span>
     }
 
     @if (Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.DeliveryAgent)
     {
         <label asp-for="Input.VehicleType">Vehicle Type</label>
-        <select asp-for="Input.VehicleType"
+        <select asp-for="Input.VehicleType" class="form-control"
                 asp-items="Html.GetEnumSelectList<Talabat.Domain.Aggregates.Users.VehicleType>()">
             <option value="">-- Select Vehicle --</option>
         </select>
