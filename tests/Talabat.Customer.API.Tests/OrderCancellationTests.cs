@@ -186,6 +186,7 @@ public sealed class OrderCancellationTests : IClassFixture<CustomWebApplicationF
         var order = Order.CreateFromCheckout(
             customer.Id,
             product.RestaurantId,
+            restaurantName: "Ownership Restaurant",
             [new CheckoutItemSnapshot(product.Id, product.Name, new Money(10m), 1)],
             new DeliveryAddressSnapshot("1 Cancel Street", "Cairo", "1"),
             placedAt);

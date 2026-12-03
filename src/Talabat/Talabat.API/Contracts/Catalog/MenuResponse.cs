@@ -11,5 +11,6 @@ public sealed record MenuProductDto(
     int Id,
     string Name,
     string Description,
+    string? ImageUrl,
     MoneyDto Price,
     bool IsAvailable);

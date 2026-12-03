@@ -35,6 +35,7 @@ public sealed class CheckoutPersistenceTests
         var order = Order.CreateFromCheckout(
             customer.Id,
             activeCart.RestaurantId,
+            restaurantName: "Cairo Grill",
             [PersistenceTestData.SeedCheckoutItem101],
             PersistenceTestData.DeliveryAddress,
             PersistenceTestData.Now);
@@ -76,6 +77,7 @@ public sealed class CheckoutPersistenceTests
                 Order.CreateFromCheckout(
                     customer.Id,
                     activeCart.RestaurantId,
+                    restaurantName: "Cairo Grill",
                     [PersistenceTestData.SeedCheckoutItem101],
                     PersistenceTestData.DeliveryAddress,
                     PersistenceTestData.Now),
@@ -111,6 +113,7 @@ public sealed class CheckoutPersistenceTests
         var order = Order.CreateFromCheckout(
             customer.Id,
             cart.RestaurantId,
+            restaurantName: "Cairo Grill",
             [PersistenceTestData.SeedCheckoutItem101],
             PersistenceTestData.DeliveryAddress,
             PersistenceTestData.Now);

@@ -6,6 +6,7 @@ public sealed record CartResponse(
     int? Id,
     int CustomerId,
     int? RestaurantId,
+    string? RestaurantName,
     string Status,
     IReadOnlyCollection<CartLineItemDto> Items,
     MoneyDto Total);

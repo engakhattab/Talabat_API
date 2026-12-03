@@ -153,6 +153,7 @@ public sealed class CartController : ControllerBase
             cart.Id,
             cart.CustomerId,
             cart.RestaurantId,
+            cart.RestaurantName,
             cart.Status,
             items,
             new MoneyDto(cart.CalculatedCurrentTotal.Amount));

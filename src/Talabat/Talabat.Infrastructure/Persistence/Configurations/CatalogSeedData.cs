@@ -16,7 +16,7 @@ internal static class CatalogSeedData
                 Id = 1,
                 Name = "Cairo Grill",
                 Description = "Charcoal grilled meals and sides.",
-                ImageUrl = (string?)null,
+                ImageUrl = CatalogImages.CairoGrill,
                 IsActive = true,
                 CreatedAt = SeedCreatedAt,
                 IsDeleted = false
@@ -26,7 +26,7 @@ internal static class CatalogSeedData
                 Id = 2,
                 Name = "Nile Pizza",
                 Description = "Fresh pizza and baked pasta.",
-                ImageUrl = (string?)null,
+                ImageUrl = CatalogImages.NilePizza,
                 IsActive = true,
                 CreatedAt = SeedCreatedAt,
                 IsDeleted = false
@@ -76,7 +76,7 @@ internal static class CatalogSeedData
                 RestaurantId = 1,
                 Name = "Mixed Grill Plate",
                 Description = "Chicken, kofta, rice, and salad.",
-                ImageUrl = (string?)null,
+                ImageUrl = CatalogImages.MixedGrillPlate,
                 IsAvailable = true,
                 CreatedAt = SeedCreatedAt,
                 IsDeleted = false
@@ -87,7 +87,7 @@ internal static class CatalogSeedData
                 RestaurantId = 1,
                 Name = "Chicken Shawarma",
                 Description = "Grilled chicken wrap with garlic sauce.",
-                ImageUrl = (string?)null,
+                ImageUrl = CatalogImages.ChickenShawarma,
                 IsAvailable = true,
                 CreatedAt = SeedCreatedAt,
                 IsDeleted = false
@@ -98,7 +98,7 @@ internal static class CatalogSeedData
                 RestaurantId = 2,
                 Name = "Margherita Pizza",
                 Description = "Tomato, mozzarella, and basil.",
-                ImageUrl = (string?)null,
+                ImageUrl = CatalogImages.MargheritaPizza,
                 IsAvailable = true,
                 CreatedAt = SeedCreatedAt,
                 IsDeleted = false
@@ -109,7 +109,7 @@ internal static class CatalogSeedData
                 RestaurantId = 2,
                 Name = "Baked Penne",
                 Description = "Penne pasta with tomato sauce and cheese.",
-                ImageUrl = (string?)null,
+                ImageUrl = CatalogImages.BakedPenne,
                 IsAvailable = true,
                 CreatedAt = SeedCreatedAt,
                 IsDeleted = false

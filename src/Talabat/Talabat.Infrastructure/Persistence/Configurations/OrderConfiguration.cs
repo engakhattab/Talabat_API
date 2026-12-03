@@ -26,6 +26,11 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.RestaurantId)
             .IsRequired();
 
+        // Snapshot of Restaurants.Name at checkout (design D7); same length as the catalog column.
+        builder.Property(order => order.RestaurantName)
+            .HasMaxLength(Order.RestaurantNameMaxLength)
+            .IsRequired();
+
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(order => order.CustomerId)

@@ -13,6 +13,7 @@ public sealed record OrderListResponse(
 public sealed record OrderSummaryDto(
     int Id,
     int RestaurantId,
+    string RestaurantName,
     MoneyDto Total,
     DateTime PlacedAt,
     int ItemCount,
@@ -23,6 +24,7 @@ public sealed record OrderDetailResponse(
     int Id,
     int CustomerId,
     int RestaurantId,
+    string RestaurantName,
     OrderDeliveryAddressDto DeliveryAddress,
     IReadOnlyCollection<OrderLineItemDto> Items,
     MoneyDto Total,

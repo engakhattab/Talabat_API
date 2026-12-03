@@ -43,6 +43,7 @@ public static class CartMapper
             cart.Id,
             cart.CustomerId,
             cart.RestaurantId,
+            restaurant.Name,
             cart.Status.ToString(),
             lineItems,
             total,

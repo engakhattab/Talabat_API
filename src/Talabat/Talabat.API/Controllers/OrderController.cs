@@ -59,6 +59,7 @@ public sealed class OrderController : ControllerBase
             var items = orders.Items.Select(o => new OrderSummaryDto(
                 o.Id,
                 o.RestaurantId,
+                o.RestaurantName,
                 new MoneyDto(o.TotalAmount.Amount),
                 o.CreatedAtUtc,
                 o.ItemCount,
@@ -102,6 +103,7 @@ public sealed class OrderController : ControllerBase
                 order.Id,
                 order.CustomerId,
                 order.RestaurantId,
+                order.RestaurantName,
                 deliveryAddress,
                 items,
                 new MoneyDto(order.TotalAmount.Amount),

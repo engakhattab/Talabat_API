@@ -88,6 +88,7 @@ public static class TestData
         var order = Order.CreateFromCheckout(
             customerId,
             restaurantId,
+            restaurantName: $"Restaurant {restaurantId}",
             new[]
             {
                 new CheckoutItemSnapshot(11, "Koshary", new Money(50m), 2)

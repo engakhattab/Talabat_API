@@ -74,6 +74,38 @@ public sealed class E2EProvisionerTests
         Assert.DoesNotContain("stackTrace", json, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task Provisioned_e2e_catalog_has_images()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = CreateProvider(
+            database.ConnectionString,
+            Environments.Development,
+            enabled: true);
+
+        var fixture = await ExecuteAsync(provider, E2EProvisioningOperation.Prepare);
+
+        await using var scope = provider.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var restaurantImage = await dbContext.Restaurants
+            .Where(restaurant => restaurant.Id == fixture.Catalog.Restaurant.Id)
+            .Select(restaurant => restaurant.ImageUrl)
+            .SingleAsync();
+        var productImages = await dbContext.Products
+            .Where(product => product.Id == fixture.Catalog.HappyProduct.Id
+                || product.Id == fixture.Catalog.NegativeProduct.Id)
+            .Select(product => product.ImageUrl)
+            .ToListAsync();
+
+        Assert.Equal(2, productImages.Count);
+        foreach (var imageUrl in productImages.Prepend(restaurantImage))
+        {
+            Assert.False(string.IsNullOrWhiteSpace(imageUrl), "A provisioned catalog item has no image.");
+            Assert.StartsWith(CatalogImageFiles.UrlPrefix, imageUrl, StringComparison.Ordinal);
+            Assert.True(File.Exists(CatalogImageFiles.PathOf(imageUrl!)), $"{imageUrl} does not exist under wwwroot.");
+        }
+    }
+
     [Theory]
     [InlineData("Production", true, "unsupported_environment")]
     [InlineData("Development", false, "provisioning_disabled")]

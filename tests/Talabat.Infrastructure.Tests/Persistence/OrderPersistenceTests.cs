@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Talabat.Domain.Aggregates.Ordering;
 using Talabat.Domain.Interfaces;
 
@@ -25,6 +26,7 @@ public sealed class OrderPersistenceTests
         var order = Order.CreateFromCheckout(
             customer.Id,
             restaurantId: 1,
+            restaurantName: "Cairo Grill",
             [PersistenceTestData.SeedCheckoutItem101, PersistenceTestData.SeedCheckoutItem102],
             PersistenceTestData.DeliveryAddress,
             PersistenceTestData.Now);
@@ -46,4 +48,54 @@ public sealed class OrderPersistenceTests
             && item.LineTotal.Amount == 370m);
         Assert.Contains(history, item => item.Id == order.Id);
     }
+
+    // Phase 3 design D7 / §4 B1 test 12: the restaurant-name snapshot is stored with the order.
+    [Fact]
+    public async Task Order_restaurant_name_round_trips()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = InfrastructureTestServices.CreateServiceProvider(database.ConnectionString);
+        var dbContext = provider.GetRequiredService<TalabatDbContext>();
+        var customer = await PersistenceTestData.AddCustomerAsync(dbContext);
+        var repository = provider.GetRequiredService<IOrderRepository>();
+
+        var order = Order.CreateFromCheckout(
+            customer.Id,
+            restaurantId: 1,
+            restaurantName: "Cairo Grill",
+            [PersistenceTestData.SeedCheckoutItem101],
+            PersistenceTestData.DeliveryAddress,
+            PersistenceTestData.Now);
+        await repository.AddAsync(order);
+        await provider.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+        dbContext.ChangeTracker.Clear();
+
+        var saved = await repository.GetByIdForCustomerAsync(order.Id, customer.Id);
+
+        Assert.NotNull(saved);
+        Assert.Equal("Cairo Grill", saved.RestaurantName);
+    }
+
+    // Phase 3 design §3 / §4 B1 test 12: AddOrderRestaurantNameSnapshot adds a required column sized like
+    // Restaurants.Name (no backfill: databases with orders are dropped and recreated).
+    [Fact]
+    public async Task Add_order_restaurant_name_snapshot_migration_applies_on_an_empty_database()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var dbContext = database.CreateContext();
+
+        var applied = await dbContext.Database.GetAppliedMigrationsAsync();
+        Assert.Contains(applied, migration => migration.EndsWith("_AddOrderRestaurantNameSnapshot", StringComparison.Ordinal));
+
+        var column = await dbContext.Database.SqlQueryRaw<ColumnShape>("""
+            SELECT IS_NULLABLE AS IsNullable, CHARACTER_MAXIMUM_LENGTH AS MaxLength
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_NAME = 'Orders' AND COLUMN_NAME = 'RestaurantName'
+            """).ToListAsync();
+        var shape = Assert.Single(column);
+        Assert.Equal("NO", shape.IsNullable);
+        Assert.Equal(200, shape.MaxLength);
+    }
+
+    private sealed record ColumnShape(string IsNullable, int? MaxLength);
 }

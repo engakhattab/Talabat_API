@@ -284,6 +284,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             Id = 101,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Chicken, kofta, rice, and salad.",
+                            ImageUrl = "/images/catalog/products/mixed-grill-plate.webp",
                             IsAvailable = true,
                             IsDeleted = false,
                             Name = "Mixed Grill Plate",
@@ -294,6 +295,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             Id = 102,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Grilled chicken wrap with garlic sauce.",
+                            ImageUrl = "/images/catalog/products/chicken-shawarma.webp",
                             IsAvailable = true,
                             IsDeleted = false,
                             Name = "Chicken Shawarma",
@@ -304,6 +306,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             Id = 201,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Tomato, mozzarella, and basil.",
+                            ImageUrl = "/images/catalog/products/margherita-pizza.webp",
                             IsAvailable = true,
                             IsDeleted = false,
                             Name = "Margherita Pizza",
@@ -314,6 +317,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             Id = 202,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Penne pasta with tomato sauce and cheese.",
+                            ImageUrl = "/images/catalog/products/baked-penne.webp",
                             IsAvailable = true,
                             IsDeleted = false,
                             Name = "Baked Penne",
@@ -385,6 +389,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             Id = 1,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Charcoal grilled meals and sides.",
+                            ImageUrl = "/images/catalog/restaurants/cairo-grill.webp",
                             IsActive = true,
                             IsDeleted = false,
                             Name = "Cairo Grill"
@@ -394,6 +399,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             Id = 2,
                             CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Fresh pizza and baked pasta.",
+                            ImageUrl = "/images/catalog/restaurants/nile-pizza.webp",
                             IsActive = true,
                             IsDeleted = false,
                             Name = "Nile Pizza"
@@ -550,6 +556,11 @@ namespace Talabat.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("RestaurantId")
                         .HasColumnType("int");
+
+                    b.Property<string>("RestaurantName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
 

@@ -103,6 +103,7 @@ public sealed class OrderHistoryPagingTests : IClassFixture<CustomWebApplication
             orders.Add(Order.CreateFromCheckout(
                 customer.Id,
                 product.RestaurantId,
+                restaurantName: "Ownership Restaurant",
                 [new CheckoutItemSnapshot(product.Id, product.Name, new Money(10m), quantityPerOrder)],
                 new DeliveryAddressSnapshot("1 History Street", "Cairo", "1"),
                 DateTime.UtcNow.AddMinutes(i)));

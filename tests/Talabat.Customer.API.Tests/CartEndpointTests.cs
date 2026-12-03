@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Customer.API.Tests.Infrastructure;
@@ -96,6 +97,46 @@ public sealed class CartEndpointTests : IClassFixture<CustomWebApplicationFactor
     }
 
     private sealed record CartResponse(int? Id, int CustomerId, int? RestaurantId, string Status);
+
+    // Phase 3 design D7 / §4 B1 test 11: the cart shows the restaurant's current name.
+    [Fact]
+    public async Task Cart_returns_live_restaurant_name()
+    {
+        var (customerId, _) = _factory.CreateCustomerWithAddress();
+        var (restaurantId, _) = _factory.CreateRestaurantAndCart(customerId, "Falafel Stop");
+        _factory.RenameRestaurant(restaurantId, "Falafel House");
+
+        var cart = await GetCartJsonAsync(customerId);
+
+        Assert.Equal(restaurantId, cart.GetProperty("restaurantId").GetInt32());
+        Assert.Equal("Falafel House", cart.GetProperty("restaurantName").GetString());
+    }
+
+    [Fact]
+    public async Task Empty_cart_restaurant_name_is_null()
+    {
+        var (customerId, _) = _factory.CreateCustomerWithAddress();
+
+        var cart = await GetCartJsonAsync(customerId);
+
+        Assert.Equal(JsonValueKind.Null, cart.GetProperty("restaurantId").ValueKind);
+        Assert.True(cart.TryGetProperty("restaurantName", out var restaurantName), "restaurantName must be present.");
+        Assert.Equal(JsonValueKind.Null, restaurantName.ValueKind);
+    }
+
+    private async Task<JsonElement> GetCartJsonAsync(int customerId)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "test-token");
+        client.DefaultRequestHeaders.Add(TestAuthHandler.RolesHeader, "Customer");
+        client.DefaultRequestHeaders.Add(TestAuthHandler.ScopeHeader, "customer.api");
+        client.DefaultRequestHeaders.Add(TestAuthHandler.SubjectHeader, customerId.ToString());
+
+        var response = await client.GetAsync("/api/me/cart");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return document.RootElement.Clone();
+    }
 
     [Fact]
     public async Task ClearCart_Authenticated_ReturnsOkOrNotFound()

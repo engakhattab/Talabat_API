@@ -77,6 +77,29 @@ public sealed class CheckoutHandlerSuccessTests
         Assert.Equal(1, unitOfWork.TransactionCount);
     }
 
+    // Phase 3 design D7 / §4 B1 test 9: the order keeps the name of the restaurant it was placed with.
+    [Fact]
+    public async Task Checkout_snapshots_the_restaurant_name_on_the_order()
+    {
+        var restaurant = TestData.CreateRestaurant();
+        var cart = TestData.CreateCart(restaurant: restaurant);
+        var carts = new FakeCartRepository { CartToReturn = cart };
+        carts.Carts.Add(cart);
+        var users = new FakeUserRepository();
+        users.Users.Add(TestData.CreateCustomer());
+        var restaurants = new FakeRestaurantRepository();
+        restaurants.Restaurants.Add(restaurant);
+        var orders = new FakeOrderRepository();
+        var unitOfWork = new FakeUnitOfWork(orders, _deliveries, _fulfillments);
+        var handler = CreateHandler(carts, users, restaurants, orders, unitOfWork);
+
+        var result = await handler.Handle(new CheckoutCommand(1, 1));
+
+        Assert.True(result.IsSuccess);
+        var order = Assert.Single(orders.Orders);
+        Assert.Equal("Restaurant 1", order.RestaurantName);
+    }
+
     private CheckoutHandler CreateHandler(
         FakeCartRepository carts,
         FakeUserRepository users,
