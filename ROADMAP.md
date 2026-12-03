@@ -41,14 +41,15 @@ disagree with this file, this file wins. Domain language: [`CONTEXT.md`](CONTEXT
 | **0** | M0 Foundation | BE + FE | Trustworthy baseline | — | Local DB + migrations, green CI both repos, tooling (Node 24, JDK 21, `gh`), audit (`PROJECT_STATUS_REPORT.md`) | Backend 640/640 + vuln scan green; frontend CI all stages green; full stack runs locally | ✅ Complete |
 | **1** | M1 Lifecycle Spine | Design | Freeze the cross-role order state model | 0 | Design document (Q1–Q21 answered), ADR-0001/0002, `CONTEXT.md` glossary | Document + ADRs *Accepted*; PR merged | ✅ Complete |
 | **2** | M1 | BE | Implement the spine | 1 | See [Phase 2 plan](#phase-2-plan) | Design §4 test catalogue written first and green (incl. §4.1 retirements); backend E2E 35–36 pass; Customer, Delivery and Admin contracts committed and parity-tested | ✅ Complete |
-| **3** | M1 | FE | Customer order tracking | 2 | Copy contract + regenerate client (separate commit); status timeline on order list/details (polling); customer cancel while `Placed`; reason-code display | Customer unit tests + `api:verify` + prod build green; live journey (driven with `advance-order`) shows every status | 🔄 Current |
+| **3** | M1 | FE (+ 2 BE tickets) | Customer order tracking ([Phase 3 design](../talabat-frontend/specs/006-customer-order-tracking/design.md), accepted) | 2 | See [Phase 3 plan](#phase-3-plan): backend prerequisites first (catalog photos + `restaurantName` snapshot in the Customer contract; Identity register layout fix); frontend constitution 2.0.0 + learning walkthroughs; copy contract + regenerate client (separate commit); **design system** (`talabat-web/DESIGN.md`, direction A) and shell; session restore on public pages; restaurants/menu with photos; status timeline on order list/details (polling); customer cancel while `Placed`; reason-code display; cart/checkout polish | Customer unit tests + `api:verify` + prod build green; live journey (driven with `advance-order`) shows every status; RTL smoke screenshots of every touched screen | 🔄 Current |
 | **4** | M2 Delivery Agent | BE | Delivery app test & contract readiness ([readiness plan](docs/delivery-backend-readiness-plan.md) Phase 5, revised) | 3 | Fixtures for the Delivery app: orders at `ReadyForPickup` (and before it), restore operation; Delivery/Admin contracts reproducible | Idempotent on SQL Server; contracts reproducible from a clean DB | ⏳ |
-| **5** | M2 | FE | Delivery Agent app | 4 | [Delivery frontend roadmap](../talabat-frontend/docs/talabat-delivery-frontend-roadmap.md) Phases 1–9 on port 4300; frontend constitution Scope Guard amended at phase start | Agent E2E: online → claim → arrive → pickup blocked until ready (`fulfillmentStatus` shown) → deliver; release; fail after pickup | ⏳ |
+| **5** | M2 | FE | Delivery Agent app | 4 | [Delivery frontend roadmap](../talabat-frontend/docs/talabat-delivery-frontend-roadmap.md) Phases 1–9 on port 4300; frontend constitution Scope Guard amended at phase start; builds on `talabat-web/DESIGN.md` from day one | Agent E2E: online → claim → arrive → pickup blocked until ready (`fulfillmentStatus` shown) → deliver; release; fail after pickup | ⏳ |
 | **6** | M3 Restaurant Owner | BE | Owner capability and API | 5 | [Owner/Admin plan](docs/restaurant-owner-and-admin-api-implementation-plan.md) Phases 1–4, 6: `Talabat.Api.Shared`, `Restaurant.OwnerUserId`, RestaurantOwner capability/scope/client, Owner API wrapping the Phase 2 fulfillment use cases (incl. restaurant cancel after acceptance), catalog editing, open/closed | Ownership tests (foreign resources → 404); owner real-token tests; contract committed | ⏳ |
-| **7** | M3 | FE | Restaurant Owner app | 6 | New Angular app + `api-owner` client; **reason-code picker** for reject/cancel; review and extend the reason-code lists (additive); frontend constitution amended | Owner E2E: receive → accept → preparing → ready; reject and cancel with reason codes | ⏳ |
+| **7** | M3 | FE | Restaurant Owner app | 6 | New Angular app + `api-owner` client; **reason-code picker** for reject/cancel; review and extend the reason-code lists (additive); frontend constitution amended; builds on `talabat-web/DESIGN.md` from day one | Owner E2E: receive → accept → preparing → ready; reject and cancel with reason codes | ⏳ |
 | **8** | M4 Admin | BE | Admin operations | 7 | Owner/Admin plan Phase 7: read models, restaurant onboarding/ownership, order and delivery oversight, failed-delivery resolution, audit log (incl. who-did-what and release history); **`--bootstrap-admin <email>` operator CLI** replacing the manual-SQL procedure in `docs/admin-first-user-bootstrap.md`; retire Identity dev-only approval routes | Admin authz matrix + workflow tests; contract committed | ⏳ |
-| **9** | M4 | FE | Admin app | 8 | New Angular app (port 4400) + `api-admin` client | Admin E2E: approve agent, onboard restaurant, act on behalf, resolve failure | ⏳ |
-| **10** | M5 Production | BE + FE | Hardening | 9 | Identity production signing key, config-driven URLs/CORS, JSON login lockout; rate limiting; checkout idempotency; async capability lookup; structured logging + OpenTelemetry; health checks on all hosts | Security tests; `Production` start with no localhost config | ⏳ |
+| **9** | M4 | FE | Admin app | 8 | New Angular app (port 4400) + `api-admin` client; builds on `talabat-web/DESIGN.md` from day one | Admin E2E: approve agent, onboard restaurant, act on behalf, resolve failure | ⏳ |
+| **9b** | M4 | FE + Identity | UI/UX polish (all apps) | 9 | Unify and polish all apps on `talabat-web/DESIGN.md` (not a redesign: Phases 5, 7, 9 already build on it): customer profile/addresses and onboarding, empty/error states on screens Phase 3 did not touch, `Talabat.Identity` login/register restyled to direction A, micro-interactions; i18n / Arabic / RTL here or as its own phase (frontend Scope Guard amended at its start; Readex Pro Arabic subset loaded then) | Every app screen follows `DESIGN.md` at 320/768/1280px and 200% zoom; Identity pages match the apps | ⏳ |
+| **10** | M5 Production | BE + FE | Hardening | 9b | Identity production signing key, config-driven URLs/CORS, JSON login lockout; rate limiting; checkout idempotency; async capability lookup; structured logging + OpenTelemetry; health checks on all hosts | Security tests; `Production` start with no localhost config | ⏳ |
 | **11** | M5 | BE + FE | Events and notifications | 10 | Domain events + transactional outbox; **acceptance-deadline job** (`System`, `AcceptanceTimeout`) and **dispatch-timeout job** for accepted orders no agent claims; in-app notifications (SignalR optional) | Outbox delivery tests; both timeout jobs tested | ⏳ |
 | **12** | M5 | Ops | Deployment | 11 | Dockerfiles + compose for 4 hosts and SPAs; staging environment; CI image builds | Staging over HTTPS serves all apps | ⏳ |
 | **13** | M6 Release | BE + FE | Integrated release | 12 | Cross-role E2E in CI; release runbook | Customer → Owner → Delivery Agent → Customer journey green on staging | ⏳ |
@@ -74,12 +75,37 @@ into the integration branch. Tickets are worked blockers-first; one `/implement`
 | T8 | Provisioner: test Admin, test agent, `advance-order` | T3 | 31 |
 | T9 | Backend E2E, full mapper/terminal-state coverage, business-rule docs (BR-FUL-001…009, BR-DEL revisions), `CLAUDE.md` gotchas | T3–T8 | 8, 25 (all combinations), 35, 36 |
 
+## Phase 3 plan
+
+Design: frontend [`specs/006-customer-order-tracking/design.md`](../talabat-frontend/specs/006-customer-order-tracking/design.md)
+(accepted 2026-12-03). Two backend tickets come first (backend before frontend: every Phase 3 contract change is in B1,
+so the frontend copies the contract and regenerates its client once); each is its own branch off `main` and its own PR
+into `main`. Frontend tickets T1–T8 each get a branch and a PR into the integration branch
+`feature/phase-3-customer-tracking` off `master`; one final PR into `master` after the gate. Every PR merges with a merge
+commit (never squash) so the red commits stay visible. Every ticket ships a learning walkthrough.
+
+Work order (strictly sequential): **B1 → B2 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → Gate.**
+
+| Ticket | Repo | Issue | Slice | Blocked by | Tests (design §4) |
+|---|---|---|---|---|---|
+| B1 | BE | [#42](https://github.com/engakhattab/Talabat_API/issues/42) | Catalog photos (CC0, served by the Customer API, `IMAGE-CREDITS.md`; `MenuProductDto.imageUrl`) and `restaurantName` (snapshot on `Order` + migration; live on the cart); one contract regeneration | — | 1–13 |
+| B2 | BE | [#43](https://github.com/engakhattab/Talabat_API/issues/43) | Identity register page layout fix with the existing style | — (ordered after B1) | 14, 15 |
+| T1 | FE | [frontend #6](https://github.com/engakhattab/talabat-frontend/issues/6) | Frontend constitution 2.0.0, frontend ADR-0001 (direction A replaces FoodDash), learning-walkthrough rule, stale references (docs only) | — | — |
+| T2 | FE | [frontend #7](https://github.com/engakhattab/talabat-frontend/issues/7) | Copy the Customer contract + regenerate the client (own commit) | B1, T1 | 16, 17 |
+| T3 | FE | [frontend #8](https://github.com/engakhattab/talabat-frontend/issues/8) | `talabat-web/DESIGN.md` (direction A), tokens and fonts, shell (mobile menu; cart button never covers actions) | T2 | 18–23 |
+| T4 | FE | [frontend #9](https://github.com/engakhattab/talabat-frontend/issues/9) | Session restore on public pages — starts with a silent sign-in spike; on failure the owner picks the fallback (design D12, R1) | T3 | 24–27 |
+| T5 | FE | [frontend #10](https://github.com/engakhattab/talabat-frontend/issues/10) | Restaurants and menu with photos | T3 | 28–31 |
+| T6 | FE | [frontend #11](https://github.com/engakhattab/talabat-frontend/issues/11) | Order details page, status stepper/cards/chip, restaurant name, polling | T3 | 32–52 |
+| T7 | FE | [frontend #12](https://github.com/engakhattab/talabat-frontend/issues/12) | Customer cancel while `Placed`, reason codes, 409 handling | T6 | 53–63 |
+| T8 | FE | [frontend #13](https://github.com/engakhattab/talabat-frontend/issues/13) | Cart/checkout polish | T3 | 64–69 |
+| Gate | — | — | Unit tests + `api:verify` + prod build; live journey with `advance-order` showing every status; RTL smoke screenshots; signed-in refresh on a public page | T4–T8 | 70–75 |
+
 ## Dependency flow (strictly sequential)
 
 ```text
 0 baseline ─► 1 design ─► 2 spine BE ─► 3 customer tracking FE
   ─► 4 agent BE ─► 5 agent FE ─► 6 owner BE ─► 7 owner FE ─► 8 admin BE ─► 9 admin FE
-  ─► 10 hardening ─► 11 events ─► 12 deployment ─► 13 release ─► 14+ enhancements
+  ─► 9b UI/UX polish ─► 10 hardening ─► 11 events ─► 12 deployment ─► 13 release ─► 14+ enhancements
 ```
 
 Within every phase that touches both repos: backend domain + use cases + contract **verified first**, then contract
@@ -94,6 +120,7 @@ copy + client regeneration (own commit), then frontend screens.
 | 2026-10-14 | Phase 1 design grilled (two rounds, Q1–Q21) and **accepted**; roadmap made strictly sequential |
 | 2026-10-14 | PR #5 merged — **Phase 1 complete**; agent skills committed (PR #6); Phase 2 re-cut into vertical slices T0–T9 and started |
 | 2026-12-02 | T0–T9 merged into `feature/phase-2-order-lifecycle` (PRs #19–#36), all ten issues (#9–#18) closed, CI green on the branch tip; Phase 2 gate PR into `main` merged — **Phase 2 complete**; Phase 3 is current |
+| 2026-12-03 | Phase 3 grilled and its design accepted (frontend PR #4); agent skills set up in the frontend (frontend PR #5); Phase 3 cut into B1, B2, T1–T8 (backend #42–#43, frontend #6–#13); integration branch `feature/phase-3-customer-tracking` created; Phase 9b (UI/UX polish) added |
 
 ## Superseded / reference documents
 
