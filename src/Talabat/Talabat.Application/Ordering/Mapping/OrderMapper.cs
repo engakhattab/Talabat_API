@@ -14,6 +14,7 @@ public static class OrderMapper
         return new OrderSummary(
             order.Id,
             order.RestaurantId,
+            order.RestaurantName,
             order.CreatedAt,
             order.TotalAmount,
             order.Items.Sum(item => item.Quantity),
@@ -46,6 +47,7 @@ public static class OrderMapper
             order.Id,
             order.CustomerId,
             order.RestaurantId,
+            order.RestaurantName,
             order.CreatedAt,
             address,
             items,

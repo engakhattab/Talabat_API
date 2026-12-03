@@ -8,6 +8,7 @@ public sealed record OrderDetails(
     int Id,
     int CustomerId,
     int RestaurantId,
+    string RestaurantName,
     DateTime CreatedAtUtc,
     OrderDeliveryAddress DeliveryAddress,
     IReadOnlyCollection<OrderLineItem> Items,

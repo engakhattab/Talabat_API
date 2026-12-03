@@ -15,8 +15,8 @@ public sealed class Order : AuditableEntity
 
     public int RestaurantId { get; private set; }
 
-    // B1 red stub: the snapshot is not stored yet.
-    public string RestaurantName { get; private set; } = string.Empty;
+    /// <summary>The restaurant's name when the order was placed (snapshot, design D7); never changes.</summary>
+    public string RestaurantName { get; private set; }
 
     public DeliveryAddressSnapshot DeliveryAddress { get; private set; }
 
@@ -32,11 +32,13 @@ public sealed class Order : AuditableEntity
             "Materialization",
             "0");
         TotalAmount = Money.Zero;
+        RestaurantName = string.Empty;
     }
 
     private Order(
         int customerId,
         int restaurantId,
+        string restaurantName,
         List<OrderItem> items,
         DeliveryAddressSnapshot deliveryAddress,
         DateTime createdAt,
@@ -44,6 +46,7 @@ public sealed class Order : AuditableEntity
     {
         CustomerId = customerId;
         RestaurantId = restaurantId;
+        RestaurantName = restaurantName;
         _items = items;
         DeliveryAddress = deliveryAddress;
         CreatedAt = createdAt;
@@ -60,6 +63,7 @@ public sealed class Order : AuditableEntity
     {
         Guard.Positive(customerId, nameof(customerId));
         Guard.Positive(restaurantId, nameof(restaurantId));
+        restaurantName = Guard.RequiredText(restaurantName, nameof(restaurantName));
         currentTime = Guard.Utc(currentTime, nameof(currentTime));
         ArgumentNullException.ThrowIfNull(checkoutItems);
 
@@ -95,6 +99,7 @@ public sealed class Order : AuditableEntity
         return new Order(
             customerId,
             restaurantId,
+            restaurantName,
             items,
             deliveryAddress,
             currentTime,

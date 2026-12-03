@@ -19,12 +19,16 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.ConfigureIdentityKey();
         builder.ConfigureAuditableEntity();
         builder.Ignore(order => order.Items);
-        builder.Ignore(order => order.RestaurantName); // B1 red stub: not mapped yet.
 
         builder.Property(order => order.CustomerId)
             .IsRequired();
 
         builder.Property(order => order.RestaurantId)
+            .IsRequired();
+
+        // Snapshot of Restaurants.Name at checkout (design D7); same length as the catalog column.
+        builder.Property(order => order.RestaurantName)
+            .HasMaxLength(200)
             .IsRequired();
 
         builder.HasOne<User>()

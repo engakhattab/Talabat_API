@@ -8,6 +8,10 @@ namespace Talabat.Infrastructure.Tests.Persistence;
 public sealed class DeliveryOperationalMigrationTests
 {
     private const string PreviousMigration = "20260807105019_AddCartExpiredStatus";
+
+    // Phase 3 design D7: AddOrderRestaurantNameSnapshot has no backfill, so a database that holds orders cannot
+    // migrate past it. This backfill test therefore stops at the last migration before it.
+    private const string LastMigrationBeforeRestaurantNameSnapshot = "20261202174903_AddDeliveryFailureReasonCode";
     private readonly SqlServerDatabaseFixture _fixture;
 
     public DeliveryOperationalMigrationTests(SqlServerDatabaseFixture fixture)
@@ -21,7 +25,16 @@ public sealed class DeliveryOperationalMigrationTests
         await using var database = await _fixture.CreateDatabaseAsync(PreviousMigration);
         await using var dbContext = database.CreateContext();
         var customer = await PersistenceTestData.AddCustomerAsync(dbContext);
-        var order = await PersistenceTestData.AddOrderAsync(dbContext, customer.Id);
+        // Inserted with SQL in the old schema: the current Order model has columns this schema does not have yet.
+        var orderId = (await dbContext.Database.SqlQuery<int>($"""
+            INSERT INTO [Orders]
+                ([CustomerId], [RestaurantId], [DeliveryStreet], [DeliveryCity], [DeliveryBuildingNumber],
+                 [DeliveryFloor], [TotalAmount], [CreatedAt], [IsDeleted])
+            OUTPUT INSERTED.[Id] AS [Value]
+            VALUES
+                ({customer.Id}, 1, N'Tahrir Street', N'Cairo', N'10', N'2', 185.00,
+                 {PersistenceTestData.Now}, CAST(0 AS bit));
+            """).ToListAsync()).Single();
 
         await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO [Deliveries]
@@ -29,15 +42,15 @@ public sealed class DeliveryOperationalMigrationTests
                  [DeliveryStreet], [DeliveryCity], [DeliveryBuildingNumber], [DeliveryFloor],
                  [CreatedAt], [IsDeleted])
             VALUES
-                ({order.Id}, {customer.Id}, 1, 1,
+                ({orderId}, {customer.Id}, 1, 1,
                  N'Old Dropoff Street', N'Giza', N'20', N'3',
                  {PersistenceTestData.Now}, CAST(0 AS bit));
             """);
 
-        await dbContext.GetService<IMigrator>().MigrateAsync();
+        await dbContext.GetService<IMigrator>().MigrateAsync(LastMigrationBeforeRestaurantNameSnapshot);
         dbContext.ChangeTracker.Clear();
 
-        var delivery = await dbContext.Deliveries.SingleAsync(item => item.OrderId == order.Id);
+        var delivery = await dbContext.Deliveries.SingleAsync(item => item.OrderId == orderId);
 
         Assert.Equal("Cairo Grill", delivery.RestaurantName);
         Assert.Equal("1 Demo Grill Street", delivery.RestaurantPickupAddress.Street);
