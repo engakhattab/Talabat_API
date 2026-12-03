@@ -101,6 +101,7 @@ public sealed class CheckoutHandler
             var order = Order.CreateFromCheckout(
                 command.CustomerId,
                 cart.RestaurantId,
+                restaurantName: restaurant.Name,
                 checkoutSucceeded.Items,
                 deliveryAddress,
                 now);

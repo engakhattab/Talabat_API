@@ -34,6 +34,7 @@ public sealed class AssignmentConcurrencyTests : IAsyncLifetime
         var order = Order.CreateFromCheckout(
             customer.Id,
             restaurant.Id,
+            restaurantName: restaurant.Name,
             [new CheckoutItemSnapshot(101, "Item", new Money(10m), 1)],
             new DeliveryAddressSnapshot("1 Test Street", "Cairo", "1"),
             DateTime.UtcNow);

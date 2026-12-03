@@ -67,6 +67,7 @@ public sealed class PendingQueueTests : IClassFixture<CustomWebApplicationFactor
         var order = Order.CreateFromCheckout(
             customerId,
             restaurantId: 1,
+            restaurantName: "Cairo Grill",
             [new CheckoutItemSnapshot(101, "Seeded item", new Money(50m), 1)],
             new DeliveryAddressSnapshot("Street", "Cairo", "10"),
             placedAt);

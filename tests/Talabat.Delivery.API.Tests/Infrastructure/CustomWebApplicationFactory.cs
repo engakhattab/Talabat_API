@@ -170,6 +170,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             var order = Order.CreateFromCheckout(
                 customer.Id,
                 restaurant.Id,
+                restaurantName: restaurant.Name,
                 [new CheckoutItemSnapshot(product.Id, product.Name, product.CurrentPrice, 1)],
                 new DeliveryAddressSnapshot("1 Test Street", "Cairo", "1"),
                 DateTime.UtcNow);
@@ -199,6 +200,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             var pendingOrder = Order.CreateFromCheckout(
                 customer.Id,
                 restaurant.Id,
+                restaurantName: restaurant.Name,
                 [new CheckoutItemSnapshot(product.Id, product.Name, new Money(product.CurrentPrice.Amount), 1)],
                 new DeliveryAddressSnapshot("99 Private Destination", "Giza", "99", "8"),
                 DateTime.UtcNow);

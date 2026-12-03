@@ -150,6 +150,7 @@ public sealed class AgentReleaseTests : IClassFixture<AdminWebApplicationFactory
             var order = Order.CreateFromCheckout(
                 _factory.NonAdminUserId,
                 restaurantId: 1,
+                restaurantName: "Cairo Grill",
                 [new CheckoutItemSnapshot(101, "Seeded item", new Money(50m), 1)],
                 new DeliveryAddressSnapshot("Street", "Cairo", "10"),
                 placedAt);

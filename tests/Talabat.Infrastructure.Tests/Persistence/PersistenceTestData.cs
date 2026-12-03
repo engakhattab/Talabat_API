@@ -72,6 +72,7 @@ internal static class PersistenceTestData
         var order = Order.CreateFromCheckout(
             customerId,
             restaurantId: 1,
+            restaurantName: "Cairo Grill",
             items ?? [SeedCheckoutItem101],
             DeliveryAddress,
             Now);

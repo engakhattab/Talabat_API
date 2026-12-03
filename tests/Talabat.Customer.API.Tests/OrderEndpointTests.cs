@@ -9,10 +9,12 @@ namespace Talabat.Customer.API.Tests;
 
 public sealed class OrderEndpointTests : IClassFixture<CustomWebApplicationFactory>
 {
+    private readonly CustomWebApplicationFactory _factory;
     private readonly HttpClient _client;
 
     public OrderEndpointTests(CustomWebApplicationFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
         _client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", "test-token");
@@ -63,6 +65,44 @@ public sealed class OrderEndpointTests : IClassFixture<CustomWebApplicationFacto
             .Single(item => item.GetProperty("id").GetInt32() == orderId);
         Assert.Equal("Placed", summary.GetProperty("status").GetString());
         Assert.False(summary.GetProperty("deliveryAgentAssigned").GetBoolean());
+    }
+
+    // Phase 3 design D7 / §4 B1 test 10: orders keep the restaurant name they were placed with.
+    [Fact]
+    public async Task Order_list_and_details_return_the_snapshot_name_after_the_restaurant_is_renamed()
+    {
+        var (customerId, addressId) = _factory.CreateCustomerWithAddress();
+        var (restaurantId, _) = _factory.CreateRestaurantAndCart(customerId, "Koshary Corner");
+        var client = CreateCustomerClient(customerId);
+
+        var checkout = await client.PostAsJsonAsync("/api/me/checkout", new { DeliveryAddressId = addressId });
+        Assert.Equal(HttpStatusCode.Created, checkout.StatusCode);
+        using var checkoutDocument = JsonDocument.Parse(await checkout.Content.ReadAsStringAsync());
+        var orderId = checkoutDocument.RootElement.GetProperty("orderId").GetInt32();
+
+        _factory.RenameRestaurant(restaurantId, "Koshary Palace");
+
+        var details = await client.GetAsync($"/api/me/orders/{orderId}");
+        Assert.Equal(HttpStatusCode.OK, details.StatusCode);
+        using var detailsDocument = JsonDocument.Parse(await details.Content.ReadAsStringAsync());
+        Assert.Equal("Koshary Corner", detailsDocument.RootElement.GetProperty("restaurantName").GetString());
+
+        var list = await client.GetAsync("/api/me/orders");
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        using var listDocument = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        var summary = listDocument.RootElement.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetInt32() == orderId);
+        Assert.Equal("Koshary Corner", summary.GetProperty("restaurantName").GetString());
+    }
+
+    private HttpClient CreateCustomerClient(int customerId)
+    {
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "test-token");
+        client.DefaultRequestHeaders.Add(TestAuthHandler.RolesHeader, "Customer");
+        client.DefaultRequestHeaders.Add(TestAuthHandler.ScopeHeader, "customer.api");
+        client.DefaultRequestHeaders.Add(TestAuthHandler.SubjectHeader, customerId.ToString());
+        return client;
     }
 
     [Fact]

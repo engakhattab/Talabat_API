@@ -49,6 +49,68 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         return user.Id;
     }
 
+    /// <summary>
+    /// Creates a fresh Customer with a profile and a default address, so a test can own its cart and orders
+    /// without sharing the default test user's seeded cart.
+    /// </summary>
+    public (int CustomerId, int AddressId) CreateCustomerWithAddress()
+    {
+        using var scope = Services.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var suffix = Guid.NewGuid().ToString("N");
+        var user = User.Register($"customer-{suffix}", $"customer-{suffix}@test.com", "Fresh Customer");
+        user.InitializeCustomerProfile("Fresh Customer", 30, null);
+        user.AddAddress(new Address("9 Fresh Street", "Cairo", "9"), makeDefault: true);
+
+        var result = userManager.CreateAsync(user, "Password1!").GetAwaiter().GetResult();
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"Failed to create test customer: {string.Join(", ", result.Errors.Select(e => e.Code))}");
+        }
+
+        userManager.AddToRoleAsync(user, "Customer").GetAwaiter().GetResult();
+        return (user.Id, user.Addresses.Single().Id);
+    }
+
+    /// <summary>Creates an always-open restaurant with one available product and gives the customer a cart with it.</summary>
+    public (int RestaurantId, int ProductId) CreateRestaurantAndCart(int customerId, string restaurantName)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+
+        var restaurant = new Restaurant(
+            restaurantName,
+            "Restaurant-name test fixture",
+            null,
+            new TimeRange(TimeOnly.MinValue, TimeOnly.MaxValue),
+            new Address("7 Pickup Street", "Cairo", "7"));
+        db.Restaurants.Add(restaurant);
+        db.SaveChanges();
+
+        var product = restaurant.AddProduct("Fixture Meal", "Restaurant-name test product", new Money(60m), null);
+        db.SaveChanges();
+
+        db.Carts.Add(Cart.Create(
+            customerId,
+            new CatalogProductSnapshot(product.Id, restaurant.Id, product.Name, product.IsAvailable),
+            quantity: 1,
+            createdAt: DateTime.UtcNow));
+        db.SaveChanges();
+
+        return (restaurant.Id, product.Id);
+    }
+
+    /// <summary>Renames a restaurant directly in the catalog (no owner API exists yet).</summary>
+    public void RenameRestaurant(int restaurantId, string newName)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var restaurant = db.Restaurants.Single(item => item.Id == restaurantId);
+        restaurant.UpdatePickupDetails(newName, restaurant.PickupAddress);
+        db.SaveChanges();
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
@@ -178,6 +240,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
             var foreignOrder = Order.CreateFromCheckout(
                 foreignUser.Id,
                 restaurant.Id,
+                restaurantName: restaurant.Name,
                 [new CheckoutItemSnapshot(product.Id, product.Name, product.CurrentPrice, 1)],
                 foreignUser.CreateDeliveryAddressSnapshot(foreignUser.Addresses.Single().Id),
                 DateTime.UtcNow);

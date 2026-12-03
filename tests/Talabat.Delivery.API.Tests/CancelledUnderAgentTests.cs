@@ -90,6 +90,7 @@ public sealed class CancelledUnderAgentTests : IClassFixture<CustomWebApplicatio
         var order = Order.CreateFromCheckout(
             existing.CustomerId,
             restaurant.Id,
+            restaurantName: restaurant.Name,
             [new CheckoutItemSnapshot(existing.Items.First().ProductId, "Item", new Money(10m), 1)],
             new DeliveryAddressSnapshot("1 Test Street", "Cairo", "1"),
             placedAt);

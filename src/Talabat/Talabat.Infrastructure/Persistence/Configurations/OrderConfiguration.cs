@@ -19,6 +19,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.ConfigureIdentityKey();
         builder.ConfigureAuditableEntity();
         builder.Ignore(order => order.Items);
+        builder.Ignore(order => order.RestaurantName); // B1 red stub: not mapped yet.
 
         builder.Property(order => order.CustomerId)
             .IsRequired();

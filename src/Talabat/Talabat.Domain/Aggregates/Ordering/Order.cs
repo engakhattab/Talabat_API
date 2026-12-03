@@ -15,6 +15,9 @@ public sealed class Order : AuditableEntity
 
     public int RestaurantId { get; private set; }
 
+    // B1 red stub: the snapshot is not stored yet.
+    public string RestaurantName { get; private set; } = string.Empty;
+
     public DeliveryAddressSnapshot DeliveryAddress { get; private set; }
 
     public IReadOnlyCollection<OrderItem> Items => _items.AsReadOnly();
@@ -50,6 +53,7 @@ public sealed class Order : AuditableEntity
     public static Order CreateFromCheckout(
         int customerId,
         int restaurantId,
+        string restaurantName,
         IEnumerable<CheckoutItemSnapshot> checkoutItems,
         DeliveryAddressSnapshot deliveryAddress,
         DateTime currentTime)
