@@ -7,6 +7,9 @@ namespace Talabat.Domain.Aggregates.Ordering;
 
 public sealed class Order : AuditableEntity
 {
+    /// <summary>Same limit as <c>Restaurants.Name</c> (design §3).</summary>
+    public const int RestaurantNameMaxLength = 200;
+
     private readonly List<OrderItem> _items;
 
     public int Id { get; private set; }
@@ -64,6 +67,12 @@ public sealed class Order : AuditableEntity
         Guard.Positive(customerId, nameof(customerId));
         Guard.Positive(restaurantId, nameof(restaurantId));
         restaurantName = Guard.RequiredText(restaurantName, nameof(restaurantName));
+        if (restaurantName.Length > RestaurantNameMaxLength)
+        {
+            throw new ArgumentException(
+                $"{nameof(restaurantName)} cannot exceed {RestaurantNameMaxLength} characters.",
+                nameof(restaurantName));
+        }
         currentTime = Guard.Utc(currentTime, nameof(currentTime));
         ArgumentNullException.ThrowIfNull(checkoutItems);
 

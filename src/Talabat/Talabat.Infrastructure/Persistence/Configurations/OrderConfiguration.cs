@@ -28,7 +28,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         // Snapshot of Restaurants.Name at checkout (design D7); same length as the catalog column.
         builder.Property(order => order.RestaurantName)
-            .HasMaxLength(200)
+            .HasMaxLength(Order.RestaurantNameMaxLength)
             .IsRequired();
 
         builder.HasOne<User>()
