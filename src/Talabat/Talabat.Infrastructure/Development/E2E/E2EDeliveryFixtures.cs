@@ -90,6 +90,11 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
         return Result(prerequisites, pristine.Value.NotReady, pristine.Value.Ready);
     }
 
+    public Task<E2EDeliveryRestoreResult> RestoreAsync(CancellationToken cancellationToken = default)
+    {
+        throw new NotImplementedException();
+    }
+
     private void ValidateConfiguration()
     {
         if (string.IsNullOrWhiteSpace(_options.Marker)
