@@ -142,15 +142,14 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision advance-ord
   "profile not created" scenarios.
 - SQL Server `datetime2` loses `DateTimeKind`; `Delivery` restores UTC before ordering checks.
 
-## Current status (2026-12-02)
+## Current status (2026-12-09)
 
 - Position, completed phases and next phase: see "Current position" in `ROADMAP.md` (kept up to date there only).
 - **Phase 2 (order lifecycle backend) is complete and on `main`**: checkout creates the fulfillment only, acceptance
   creates the delivery, agents release or fail (never cancel). `feature/phase-2-order-lifecycle` is finished; do not
   branch from it.
-- **Phase 3 (Customer order tracking) is current and is frontend work** in `D:\link-dev\talabat-frontend`: copy the
-  Customer contract (`npm run api:copy`) and regenerate the client in its own commit, then build the screens. Use
-  `advance-order` to drive orders through every status during the live journey.
+- **Phase 3 (Customer order tracking) is complete** (frontend `master` at `88368dd`, 2026-12-09), which completes M1.
+- **Phase 4 (Delivery app test & contract readiness, backend) is current**: see the Phase 4 row in `ROADMAP.md`.
 - Phase 2 needs the local `talabat` database dropped and recreated once (`AddOrderFulfillment`, no backfill; owner
   approved).
 
