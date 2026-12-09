@@ -36,6 +36,36 @@ public sealed class E2EProvisioningCommandTests
     }
 
     [Fact]
+    public void Prepare_delivery_is_recognised()
+    {
+        var command = E2EProvisioningCommand.Parse(["--e2e-provision", "prepare-delivery", "--output", "json"]);
+
+        Assert.True(command.IsRequested);
+        Assert.Equal(E2EProvisioningOperation.PrepareDelivery, command.Operation);
+        Assert.Null(command.Error);
+    }
+
+    [Fact]
+    public void Prepare_delivery_with_extra_arguments_is_refused()
+    {
+        var command = E2EProvisioningCommand.Parse(
+            ["--e2e-provision", "prepare-delivery", "--order", "1", "--output", "json"]);
+
+        Assert.Null(command.Operation);
+        Assert.False(string.IsNullOrWhiteSpace(command.Error));
+    }
+
+    [Fact]
+    public void Usage_for_an_unknown_operation_lists_prepare_delivery()
+    {
+        var command = E2EProvisioningCommand.Parse(["--e2e-provision", "nope", "--output", "json"]);
+
+        Assert.Null(command.Operation);
+        Assert.Contains("prepare-delivery", command.Error);
+        Assert.Contains("advance-order", command.Error);
+    }
+
+    [Fact]
     public void Existing_operations_still_parse()
     {
         var command = E2EProvisioningCommand.Parse(["--e2e-provision", "prepare", "--output", "json"]);

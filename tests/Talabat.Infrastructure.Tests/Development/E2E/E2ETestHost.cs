@@ -24,6 +24,9 @@ internal sealed record E2ETestAccounts(
 /// </summary>
 internal static class E2ETestHost
 {
+    /// <summary>The marker-owned fixture Customer that owns the Delivery fixture orders (prepare-delivery).</summary>
+    public const string DeliveryCustomerEmail = "e2e.delivery.customer@talabat.test";
+
     public static ServiceProvider CreateProvider(
         string connectionString,
         string environment,
@@ -45,6 +48,7 @@ internal static class E2ETestHost
                 ["E2E:Provisioning:Age"] = "30",
                 ["E2E:Provisioning:AdminEmail"] = accounts.AdminEmail,
                 ["E2E:Provisioning:DeliveryAgentEmail"] = accounts.AgentEmail,
+                ["E2E:Provisioning:DeliveryFixtureCustomerEmail"] = DeliveryCustomerEmail,
                 ["E2E:Provisioning:DefaultAddress:Label"] = $"E2E Default Address [{marker}]",
                 ["E2E:Provisioning:DefaultAddress:City"] = "Cairo",
                 ["E2E:Provisioning:DefaultAddress:BuildingNumber"] = "TEST-A",

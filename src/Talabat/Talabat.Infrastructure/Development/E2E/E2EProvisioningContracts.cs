@@ -8,7 +8,8 @@ public enum E2EProvisioningOperation
     Prepare,
     MakeNegativeProductUnavailable,
     Restore,
-    AdvanceOrder
+    AdvanceOrder,
+    PrepareDelivery
 }
 
 public interface IE2EProvisioner
@@ -94,6 +95,12 @@ public static class E2EProvisioningJson
         ArgumentNullException.ThrowIfNull(result);
         return JsonSerializer.Serialize(result, SerializerOptions);
     }
+
+    public static string Serialize(E2EDeliveryFixturesResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return JsonSerializer.Serialize(result, SerializerOptions);
+    }
 }
 
 public sealed class E2EProvisioningException : Exception
@@ -106,3 +113,25 @@ public sealed class E2EProvisioningException : Exception
 
     public string Code { get; }
 }
+
+/// <summary>
+/// <c>prepare-delivery</c> (design 012): two named, unassigned orders for the Delivery E2E suite, owned by a dedicated
+/// marker-owned fixture Customer and created through the real use cases.
+/// </summary>
+public interface IE2EDeliveryFixtures
+{
+    Task<E2EDeliveryFixturesResult> PrepareAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>Versioned output of the Delivery fixture operations: ids only, never credentials or Customer PII.</summary>
+public sealed record E2EDeliveryFixturesResult(
+    int SchemaVersion,
+    string Operation,
+    bool Healed,
+    E2EStaffResult Agent,
+    E2ERestaurantResult Restaurant,
+    E2EDeliveryFixtureOrders Orders);
+
+public sealed record E2EDeliveryFixtureOrders(E2EDeliveryFixtureOrder NotReady, E2EDeliveryFixtureOrder ReadyForPickup);
+
+public sealed record E2EDeliveryFixtureOrder(int OrderId, int DeliveryId);
