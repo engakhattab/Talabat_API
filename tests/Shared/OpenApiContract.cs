@@ -58,8 +58,114 @@ internal static class OpenApiContract
     /// </summary>
     public static IReadOnlyList<string> FindDifferences(JsonElement expected, JsonElement actual)
     {
-        throw new NotImplementedException();
+        var differences = new List<string>();
+        Compare(expected, actual, "$", differences);
+        return differences;
     }
+
+    private static void Compare(JsonElement expected, JsonElement actual, string path, List<string> differences)
+    {
+        if (differences.Count >= MaxReportedDifferences)
+        {
+            return;
+        }
+
+        if (expected.ValueKind != actual.ValueKind)
+        {
+            differences.Add($"{path}: committed {Describe(expected)}, runtime {Describe(actual)}");
+            return;
+        }
+
+        switch (expected.ValueKind)
+        {
+            case JsonValueKind.Object:
+                CompareObjects(expected, actual, path, differences);
+                break;
+
+            case JsonValueKind.Array:
+                CompareArrays(expected, actual, path, differences);
+                break;
+
+            case JsonValueKind.String:
+                if (!string.Equals(expected.GetString(), actual.GetString(), StringComparison.Ordinal))
+                {
+                    differences.Add($"{path}: committed {Describe(expected)}, runtime {Describe(actual)}");
+                }
+                break;
+
+            case JsonValueKind.Number:
+                var sameNumber = expected.TryGetDecimal(out var expectedNumber) && actual.TryGetDecimal(out var actualNumber)
+                    ? expectedNumber == actualNumber
+                    : expected.GetRawText() == actual.GetRawText();
+                if (!sameNumber)
+                {
+                    differences.Add($"{path}: committed {Describe(expected)}, runtime {Describe(actual)}");
+                }
+                break;
+
+            // True, False and Null carry no value beyond their kind, which already matched.
+        }
+    }
+
+    private static void CompareObjects(JsonElement expected, JsonElement actual, string path, List<string> differences)
+    {
+        var actualProperties = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in actual.EnumerateObject())
+        {
+            actualProperties[property.Name] = property.Value;
+        }
+
+        foreach (var property in expected.EnumerateObject())
+        {
+            var propertyPath = AppendProperty(path, property.Name);
+            if (actualProperties.Remove(property.Name, out var actualValue))
+            {
+                Compare(property.Value, actualValue, propertyPath, differences);
+            }
+            else if (differences.Count < MaxReportedDifferences)
+            {
+                differences.Add($"{propertyPath}: missing from the runtime document");
+            }
+        }
+
+        foreach (var name in actualProperties.Keys)
+        {
+            if (differences.Count >= MaxReportedDifferences)
+            {
+                return;
+            }
+
+            differences.Add($"{AppendProperty(path, name)}: missing from the committed contract");
+        }
+    }
+
+    private static void CompareArrays(JsonElement expected, JsonElement actual, string path, List<string> differences)
+    {
+        var expectedLength = expected.GetArrayLength();
+        var actualLength = actual.GetArrayLength();
+        if (expectedLength != actualLength)
+        {
+            differences.Add($"{path}: committed has {expectedLength} item(s), runtime has {actualLength}");
+        }
+
+        for (var index = 0; index < Math.Min(expectedLength, actualLength); index++)
+        {
+            Compare(expected[index], actual[index], $"{path}[{index}]", differences);
+        }
+    }
+
+    private static string AppendProperty(string path, string name) =>
+        name.Length > 0 && name.All(c => char.IsLetterOrDigit(c) || c is '_' or '$')
+            ? $"{path}.{name}"
+            : $"{path}['{name}']";
+
+    private static string Describe(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => "an object",
+        JsonValueKind.Array => $"an array of {element.GetArrayLength()}",
+        JsonValueKind.String => JsonSerializer.Serialize(element.GetString()),
+        _ => element.GetRawText(),
+    };
 
     private static string RegenerateHint(string committedPath, string hostProjectFolder, string writtenRuntimePath) =>
         $"To regenerate it, run the {hostProjectFolder} host in Development and save GET /openapi/v1.json to " +
