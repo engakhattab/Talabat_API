@@ -22,7 +22,7 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
 | `Talabat.API` | **Folder name ≠ assembly**: it builds `Talabat.Customer.API`. Routes `/api/me/*`, `/api/catalog/*`. |
 | `Talabat.Delivery.API` | Routes `/api/agent/*`. |
 | `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents) and `/api/orders/{id}/*` (act on a restaurant's behalf: accept, reject, start-preparing, mark-ready, cancel, release-agent). |
-| `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent test fixtures and `advance-order`. |
+| `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent test fixtures, `advance-order`, Delivery fixtures (`prepare-delivery` / `restore-delivery`). |
 | `tests/*` | Domain, Application, Architecture, Infrastructure, Identity, Customer.API, Delivery.API, Admin.API. |
 
 ## Architecture rules (enforced by `tests/Talabat.ArchitectureTests`)
@@ -102,7 +102,7 @@ dotnet ef database update --project src/Talabat/Talabat.Infrastructure --startup
   environment; use a launch profile or `-e ASPNETCORE_ENVIRONMENT=Development`. Check the "Hosting environment" log
   line: only Development validates every DI registration at startup.
 
-## E2E provisioner and `advance-order` (dev only)
+## E2E provisioner, `advance-order` and Delivery fixtures (dev only)
 
 Run from repo root with `ASPNETCORE_ENVIRONMENT=Development` (or `E2E`) and `E2E__Provisioning__Enabled=true`;
 refused in Production. Credentials come only from environment variables (never commit them): `E2E_CUSTOMER_EMAIL`,
@@ -113,6 +113,8 @@ test agent exist but cannot sign in). The Admin/agent emails are `E2E:Provisioni
 ```bash
 dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision prepare --output json
 dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision advance-order --order <id> --to <state> --output json
+dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision prepare-delivery --output json
+dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision restore-delivery --output json
 ```
 
 - `prepare` also creates/repairs the test Admin and an approved, online test Delivery Agent (marker-owned; ids and
@@ -122,6 +124,14 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision advance-ord
   so every rule applies. Re-running a reached target is a no-op; going backwards (`order_past_target`) or advancing an
   ended order (`order_terminal`) fails. Past `ReadyForPickup` it needs `prepare` to have created the test agent, and
   the agent must be free (it can hold only one active delivery).
+- `prepare-delivery` (Phase 4, spec `specs/012-delivery-test-readiness/design.md`) needs `prepare` first (else
+  `delivery_prerequisites_missing`). It gives the Delivery E2E suite two orders of a dedicated, password-less fixture
+  Customer (`E2E:Provisioning:DeliveryFixtureCustomerEmail`), both with an unassigned `Pending` delivery:
+  `orders.notReady` (accepted; pickup refused with `FulfillmentNotReady`) and `orders.readyForPickup`. Untouched
+  fixtures → same ids, `healed: false`; anything else → restore + recreate, `healed: true`.
+- `restore-delivery` ends the fixture Customer's open orders through the real use cases (Admin cancel before the
+  Hand-over, delivery failure after it), then sets the test agent Available/online with no location. It deletes
+  nothing, never touches the Phase 3 E2E Customer, and is a no-op on a clean state.
 
 ## Domain & test gotchas
 
