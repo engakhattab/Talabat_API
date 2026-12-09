@@ -62,7 +62,28 @@ public sealed class E2EProvisioningCommandTests
 
         Assert.Null(command.Operation);
         Assert.Contains("prepare-delivery", command.Error);
+        Assert.Contains("restore-delivery", command.Error);
         Assert.Contains("advance-order", command.Error);
+    }
+
+    [Fact]
+    public void Restore_delivery_is_recognised()
+    {
+        var command = E2EProvisioningCommand.Parse(["--e2e-provision", "restore-delivery", "--output", "json"]);
+
+        Assert.True(command.IsRequested);
+        Assert.Equal(E2EProvisioningOperation.RestoreDelivery, command.Operation);
+        Assert.Null(command.Error);
+    }
+
+    [Fact]
+    public void Restore_delivery_with_extra_arguments_is_refused()
+    {
+        var command = E2EProvisioningCommand.Parse(
+            ["--e2e-provision", "restore-delivery", "--order", "1", "--output", "json"]);
+
+        Assert.Null(command.Operation);
+        Assert.False(string.IsNullOrWhiteSpace(command.Error));
     }
 
     [Fact]

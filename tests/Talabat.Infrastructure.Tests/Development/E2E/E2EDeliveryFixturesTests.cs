@@ -8,6 +8,9 @@ using Talabat.Application.Common.Results;
 using Talabat.Application.DeliveryAgents.AssignDelivery;
 using Talabat.Application.DeliveryAgents.ProgressArrive;
 using Talabat.Application.DeliveryAgents.ProgressPickup;
+using Talabat.Application.DeliveryAgents.UpdateLocation;
+using Talabat.Application.Fulfillment;
+using Talabat.Application.Fulfillment.CancelOrder;
 using Talabat.Application.Ordering.Checkout;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.RestaurantOperations;
@@ -117,9 +120,9 @@ public sealed class E2EDeliveryFixturesTests
         Assert.Equal(ApplicationErrorCodes.FulfillmentNotReady, pickup.Error!.Code);
     }
 
-    // 4 (interim until T3 heals instead)
+    // 11 (replaces T2's interim Non_pristine_fixtures_are_refused_as_dirty; rule: spec #49 self-heal decision)
     [Fact]
-    public async Task Non_pristine_fixtures_are_refused_as_dirty()
+    public async Task Claimed_fixtures_are_healed_with_new_pristine_orders()
     {
         await using var database = await _fixture.CreateDatabaseAsync();
         await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, Accounts);
@@ -133,8 +136,184 @@ public sealed class E2EDeliveryFixturesTests
             Assert.True(claim.IsSuccess);
         }
 
-        var dirty = await Assert.ThrowsAsync<E2EProvisioningException>(() => PrepareDeliveryAsync(provider));
-        Assert.Equal("delivery_fixtures_dirty", dirty.Code);
+        var healed = await PrepareDeliveryAsync(provider);
+
+        Assert.True(healed.Healed);
+        await AssertPristineAsync(provider, healed);
+        Assert.DoesNotContain(healed.Orders.NotReady.OrderId, new[] { result.Orders.NotReady.OrderId, result.Orders.ReadyForPickup.OrderId });
+        Assert.DoesNotContain(healed.Orders.ReadyForPickup.OrderId, new[] { result.Orders.NotReady.OrderId, result.Orders.ReadyForPickup.OrderId });
+        await AssertDeliveryStatusAsync(provider, result.Orders.NotReady.OrderId, DeliveryStatus.Cancelled);
+        await AssertDeliveryStatusAsync(provider, result.Orders.ReadyForPickup.OrderId, DeliveryStatus.Cancelled);
+    }
+
+    // 10
+    [Fact]
+    public async Task Gate_sequence_prepare_mutate_restore_prepare()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, Accounts);
+        await E2ETestHost.PrepareAsync(provider);
+
+        var first = await PrepareDeliveryAsync(provider);
+        var second = await PrepareDeliveryAsync(provider);
+        Assert.Equal(first.Orders, second.Orders);
+
+        var agentId = first.Agent.Id;
+        await PickUpAsync(provider, first.Orders.ReadyForPickup.DeliveryId, agentId);
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var located = await scope.ServiceProvider.GetRequiredService<UpdateLocationHandler>()
+                .Handle(new UpdateLocationCommand(agentId, 30.0444m, 31.2357m));
+            Assert.True(located.IsSuccess);
+        }
+
+        var restored = await RestoreDeliveryAsync(provider);
+        Assert.Equal(1, restored.SchemaVersion);
+        Assert.Equal("restore-delivery", restored.Operation);
+        Assert.Equal(agentId, restored.Agent.Id);
+
+        // Before the Hand-over → Admin cancel; after it → failed by the agent. Nothing is deleted.
+        await AssertFulfillmentStatusAsync(provider, first.Orders.NotReady.OrderId, OrderFulfillmentStatus.Cancelled);
+        await AssertDeliveryStatusAsync(provider, first.Orders.NotReady.OrderId, DeliveryStatus.Cancelled);
+        await AssertFulfillmentStatusAsync(provider, first.Orders.ReadyForPickup.OrderId, OrderFulfillmentStatus.HandedOver);
+        await AssertDeliveryStatusAsync(provider, first.Orders.ReadyForPickup.OrderId, DeliveryStatus.Failed);
+        await AssertAgentFreeAsync(provider, agentId);
+        var ordersAfterRestore = await CountOrdersAsync(provider);
+        Assert.Equal(2, ordersAfterRestore);
+
+        var restoredAgain = await RestoreDeliveryAsync(provider);
+        Assert.Equal(restored, restoredAgain);
+        Assert.Equal(ordersAfterRestore, await CountOrdersAsync(provider));
+        await AssertDeliveryStatusAsync(provider, first.Orders.NotReady.OrderId, DeliveryStatus.Cancelled);
+        await AssertDeliveryStatusAsync(provider, first.Orders.ReadyForPickup.OrderId, DeliveryStatus.Failed);
+        await AssertAgentFreeAsync(provider, agentId);
+
+        var fresh = await PrepareDeliveryAsync(provider);
+        Assert.False(fresh.Healed);
+        await AssertPristineAsync(provider, fresh);
+        Assert.Equal(4, await CountOrdersAsync(provider));
+    }
+
+    // 12
+    [Fact]
+    public async Task An_interrupted_run_is_healed()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, Accounts);
+        await E2ETestHost.PrepareAsync(provider);
+        var result = await PrepareDeliveryAsync(provider);
+
+        // Simulate a run interrupted after the first order: only one fixture order is left active.
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var cancelled = await scope.ServiceProvider.GetRequiredService<CancelFulfillmentHandler>().Handle(
+                new CancelFulfillmentCommand(
+                    result.Orders.ReadyForPickup.OrderId,
+                    new FulfillmentActor.Admin(),
+                    FulfillmentReasonCode.Other,
+                    "simulated interruption"));
+            Assert.True(cancelled.IsSuccess);
+        }
+
+        var healed = await PrepareDeliveryAsync(provider);
+
+        Assert.True(healed.Healed);
+        await AssertPristineAsync(provider, healed);
+        await AssertDeliveryStatusAsync(provider, result.Orders.NotReady.OrderId, DeliveryStatus.Cancelled);
+    }
+
+    // 13
+    [Fact]
+    public async Task A_busy_agent_is_healed()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, Accounts);
+        await E2ETestHost.PrepareAsync(provider);
+        var result = await PrepareDeliveryAsync(provider);
+        await PickUpAsync(provider, result.Orders.ReadyForPickup.DeliveryId, result.Agent.Id);
+
+        var healed = await PrepareDeliveryAsync(provider);
+
+        Assert.True(healed.Healed);
+        await AssertPristineAsync(provider, healed);
+        await AssertDeliveryStatusAsync(provider, result.Orders.ReadyForPickup.OrderId, DeliveryStatus.Failed);
+        await AssertAgentFreeAsync(provider, result.Agent.Id);
+    }
+
+    // 14
+    [Fact]
+    public async Task Restore_never_touches_the_phase_3_e2e_customer_orders()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, Accounts);
+        var prepared = await E2ETestHost.PrepareAsync(provider);
+        var phase3OrderId = await PlacePhase3CustomerOrderAsync(provider, prepared);
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IE2EOrderAdvancer>()
+                .AdvanceAsync(phase3OrderId, E2EAdvanceTarget.Accepted);
+        }
+
+        await PrepareDeliveryAsync(provider);
+        await RestoreDeliveryAsync(provider);
+
+        await AssertFulfillmentStatusAsync(provider, phase3OrderId, OrderFulfillmentStatus.Accepted);
+        await AssertDeliveryStatusAsync(provider, phase3OrderId, DeliveryStatus.PendingAssignment);
+    }
+
+    // 15a
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public async Task Restore_refuses_an_unsafe_environment_before_database_access(string environment)
+    {
+        const string unreachableConnection =
+            "Server=127.0.0.1,1;Database=NeverContacted;User Id=none;Password=none;Connect Timeout=1;TrustServerCertificate=True";
+        await using var provider = E2ETestHost.CreateProvider(unreachableConnection, environment, Accounts);
+
+        var refused = await Assert.ThrowsAsync<E2EProvisioningException>(() => RestoreDeliveryAsync(provider));
+
+        Assert.Equal("unsupported_environment", refused.Code);
+    }
+
+    // 15b
+    [Fact]
+    public async Task Restore_refuses_a_fixture_customer_that_is_not_marker_owned()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, Accounts);
+        await E2ETestHost.PrepareAsync(provider);
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            var stranger = User.Register(E2ETestHost.DeliveryCustomerEmail, E2ETestHost.DeliveryCustomerEmail, "Real person");
+            stranger.InitializeCustomerProfile("Real person", 40, null);
+            Assert.True((await userManager.CreateAsync(stranger)).Succeeded);
+        }
+
+        var refused = await Assert.ThrowsAsync<E2EProvisioningException>(() => RestoreDeliveryAsync(provider));
+
+        Assert.Equal("delivery_customer_fixture_not_owned", refused.Code);
+    }
+
+    // 16
+    [Fact]
+    public async Task Restore_output_has_the_agent_and_no_orders_credentials_or_pii()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, Accounts);
+        await E2ETestHost.PrepareAsync(provider);
+        await PrepareDeliveryAsync(provider);
+
+        var json = E2EProvisioningJson.Serialize(await RestoreDeliveryAsync(provider));
+
+        var root = JsonDocument.Parse(json).RootElement;
+        Assert.Equal(["schemaVersion", "operation", "agent"], root.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["id", "email"], root.GetProperty("agent").EnumerateObject().Select(p => p.Name));
+        Assert.DoesNotContain(Password, json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("password", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Server=", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(E2ETestHost.DeliveryCustomerEmail, json, StringComparison.OrdinalIgnoreCase);
     }
 
     // 5
@@ -246,6 +425,55 @@ public sealed class E2EDeliveryFixturesTests
     {
         await using var scope = provider.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IE2EDeliveryFixtures>().PrepareAsync();
+    }
+
+    private static async Task<E2EDeliveryRestoreResult> RestoreDeliveryAsync(ServiceProvider provider)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IE2EDeliveryFixtures>().RestoreAsync();
+    }
+
+    private static async Task PickUpAsync(ServiceProvider provider, int deliveryId, int agentId)
+    {
+        await ClaimAndArriveAsync(provider, deliveryId, agentId);
+        await using var scope = provider.CreateAsyncScope();
+        var pickup = await scope.ServiceProvider.GetRequiredService<PickUpOrderHandler>()
+            .Handle(new PickUpOrderCommand(deliveryId, agentId));
+        Assert.True(pickup.IsSuccess);
+    }
+
+    private static async Task AssertPristineAsync(ServiceProvider provider, E2EDeliveryFixturesResult result)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var fixtureCustomer = await db.Users.SingleAsync(user => user.Email == E2ETestHost.DeliveryCustomerEmail);
+        await AssertFixtureOrderAsync(db, result.Orders.NotReady, fixtureCustomer.Id, OrderFulfillmentStatus.Accepted);
+        await AssertFixtureOrderAsync(db, result.Orders.ReadyForPickup, fixtureCustomer.Id, OrderFulfillmentStatus.ReadyForPickup);
+        var agent = await db.Users.SingleAsync(user => user.Id == result.Agent.Id);
+        Assert.Equal(DeliveryAgentStatus.Available, agent.DeliveryAgentStatus);
+    }
+
+    private static async Task AssertDeliveryStatusAsync(ServiceProvider provider, int orderId, DeliveryStatus expected)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        Assert.Equal(expected, (await db.Deliveries.SingleAsync(d => d.OrderId == orderId)).Status);
+    }
+
+    private static async Task AssertFulfillmentStatusAsync(ServiceProvider provider, int orderId, OrderFulfillmentStatus expected)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        Assert.Equal(expected, (await db.OrderFulfillments.SingleAsync(f => f.OrderId == orderId)).Status);
+    }
+
+    private static async Task AssertAgentFreeAsync(ServiceProvider provider, int agentId)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var agent = await db.Users.SingleAsync(user => user.Id == agentId);
+        Assert.Equal(DeliveryAgentStatus.Available, agent.DeliveryAgentStatus);
+        Assert.Null(agent.CurrentLocation);
     }
 
     private static async Task AssertFixtureOrderAsync(
