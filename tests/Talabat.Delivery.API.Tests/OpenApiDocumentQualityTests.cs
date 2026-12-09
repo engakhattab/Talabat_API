@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Talabat.Delivery.API.Tests.Infrastructure;
+using Talabat.Tests.Shared;
 using Xunit;
 
 namespace Talabat.Delivery.API.Tests;
@@ -199,23 +200,7 @@ public sealed class OpenApiDocumentQualityTests : IClassFixture<CustomWebApplica
     {
         var runtimeJson = await _client.GetStringAsync("/openapi/v1.json");
 
-        var projectDir = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Talabat", "Talabat.Delivery.API"));
-        var sourcePath = Path.Combine(projectDir, "openapi", "delivery-api.json");
-
-        if (!File.Exists(sourcePath))
-        {
-            return;
-        }
-
-        var sourceJson = await File.ReadAllTextAsync(sourcePath);
-        var runtimeDoc = JsonDocument.Parse(runtimeJson);
-        var sourceDoc = JsonDocument.Parse(sourceJson);
-
-        var runtimePaths = runtimeDoc.RootElement.GetProperty("paths");
-        var sourcePaths = sourceDoc.RootElement.GetProperty("paths");
-
-        Assert.Equal(sourcePaths.GetRawText(), runtimePaths.GetRawText());
+        OpenApiContract.AssertMatchesCommitted(runtimeJson, "Talabat.Delivery.API", "delivery-api.json");
     }
 
     private async Task<JsonDocument> FetchDocument()

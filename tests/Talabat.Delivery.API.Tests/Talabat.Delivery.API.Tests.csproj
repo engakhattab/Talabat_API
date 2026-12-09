@@ -23,4 +23,7 @@
     <ProjectReference Include="..\..\src\Talabat\Talabat.Infrastructure\Talabat.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/OpenApiContract.cs" Link="Shared/OpenApiContract.cs" />
+  </ItemGroup>
 </Project>
