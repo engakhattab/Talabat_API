@@ -22,6 +22,9 @@ public sealed class E2EProvisioningOptions
     /// <summary>Email of the test delivery agent; must contain <see cref="CustomerEmailMarker"/>.</summary>
     public string DeliveryAgentEmail { get; set; } = string.Empty;
 
+    /// <summary>Email of the prepare-delivery fixture Customer (no password, never signs in); must contain <see cref="CustomerEmailMarker"/>.</summary>
+    public string DeliveryFixtureCustomerEmail { get; set; } = string.Empty;
+
     public E2EAddressOptions DefaultAddress { get; set; } = new();
 
     public E2EAddressOptions AlternateAddress { get; set; } = new();

@@ -8,7 +8,9 @@ public enum E2EProvisioningOperation
     Prepare,
     MakeNegativeProductUnavailable,
     Restore,
-    AdvanceOrder
+    AdvanceOrder,
+    PrepareDelivery,
+    RestoreDelivery
 }
 
 public interface IE2EProvisioner
@@ -94,6 +96,18 @@ public static class E2EProvisioningJson
         ArgumentNullException.ThrowIfNull(result);
         return JsonSerializer.Serialize(result, SerializerOptions);
     }
+
+    public static string Serialize(E2EDeliveryFixturesResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return JsonSerializer.Serialize(result, SerializerOptions);
+    }
+
+    public static string Serialize(E2EDeliveryRestoreResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return JsonSerializer.Serialize(result, SerializerOptions);
+    }
 }
 
 public sealed class E2EProvisioningException : Exception
@@ -106,3 +120,31 @@ public sealed class E2EProvisioningException : Exception
 
     public string Code { get; }
 }
+
+/// <summary>
+/// <c>prepare-delivery</c> (design 012): two named, unassigned orders for the Delivery E2E suite, owned by a dedicated
+/// marker-owned fixture Customer and created through the real use cases.
+/// </summary>
+public interface IE2EDeliveryFixtures
+{
+    Task<E2EDeliveryFixturesResult> PrepareAsync(CancellationToken cancellationToken = default);
+
+    /// <summary><c>restore-delivery</c>: ends every non-terminal fixture-Customer order and frees the test agent.</summary>
+    Task<E2EDeliveryRestoreResult> RestoreAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>Versioned output of the Delivery fixture operations: ids only, never credentials or Customer PII.</summary>
+public sealed record E2EDeliveryFixturesResult(
+    int SchemaVersion,
+    string Operation,
+    bool Healed,
+    E2EStaffResult Agent,
+    E2ERestaurantResult Restaurant,
+    E2EDeliveryFixtureOrders Orders);
+
+public sealed record E2EDeliveryFixtureOrders(E2EDeliveryFixtureOrder NotReady, E2EDeliveryFixtureOrder ReadyForPickup);
+
+public sealed record E2EDeliveryFixtureOrder(int OrderId, int DeliveryId);
+
+/// <summary>Versioned output of <c>restore-delivery</c>: the test agent only.</summary>
+public sealed record E2EDeliveryRestoreResult(int SchemaVersion, string Operation, E2EStaffResult Agent);

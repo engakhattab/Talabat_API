@@ -10,6 +10,9 @@ internal sealed record E2EProvisioningCommand(
     int? AdvanceOrderId = null,
     E2EAdvanceTarget? AdvanceTarget = null)
 {
+    private const string SupportedOperations =
+        "prepare, make-negative-product-unavailable, restore, advance-order, prepare-delivery, restore-delivery";
+
     private const string AdvanceTargets =
         "Accepted, Preparing, ReadyForPickup, PickedUp, OutForDelivery or Delivered";
 
@@ -42,12 +45,14 @@ internal sealed record E2EProvisioningCommand(
                 E2EProvisioningOperation.MakeNegativeProductUnavailable,
             "restore" => E2EProvisioningOperation.Restore,
             "advance-order" => E2EProvisioningOperation.AdvanceOrder,
+            "prepare-delivery" => E2EProvisioningOperation.PrepareDelivery,
+            "restore-delivery" => E2EProvisioningOperation.RestoreDelivery,
             _ => (E2EProvisioningOperation?)null
         };
 
         if (operation is null)
         {
-            return Invalid("The requested E2E provisioning operation is not supported.");
+            return Invalid($"The requested E2E provisioning operation is not supported. Operations: {SupportedOperations}.");
         }
 
         if (operation != E2EProvisioningOperation.AdvanceOrder)
@@ -100,6 +105,22 @@ internal sealed record E2EProvisioningCommand(
                 var advancer = scope.ServiceProvider.GetRequiredService<IE2EOrderAdvancer>();
                 var advanced = await advancer.AdvanceAsync(AdvanceOrderId!.Value, AdvanceTarget!.Value);
                 Console.Out.WriteLine(E2EProvisioningJson.Serialize(advanced));
+                return 0;
+            }
+
+            if (Operation == E2EProvisioningOperation.PrepareDelivery)
+            {
+                var fixtures = scope.ServiceProvider.GetRequiredService<IE2EDeliveryFixtures>();
+                var prepared = await fixtures.PrepareAsync();
+                Console.Out.WriteLine(E2EProvisioningJson.Serialize(prepared));
+                return 0;
+            }
+
+            if (Operation == E2EProvisioningOperation.RestoreDelivery)
+            {
+                var fixtures = scope.ServiceProvider.GetRequiredService<IE2EDeliveryFixtures>();
+                var restored = await fixtures.RestoreAsync();
+                Console.Out.WriteLine(E2EProvisioningJson.Serialize(restored));
                 return 0;
             }
 

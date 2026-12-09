@@ -50,6 +50,11 @@ public sealed class E2EProvisioner : IE2EProvisioner
             throw Failure("unsupported_operation", "advance-order is run by the E2E order advancer.");
         }
 
+        if (operation is E2EProvisioningOperation.PrepareDelivery or E2EProvisioningOperation.RestoreDelivery)
+        {
+            throw Failure("unsupported_operation", "prepare-delivery and restore-delivery are run by the E2E Delivery fixtures.");
+        }
+
         var credentials = ValidateAndGetCredentials();
         await VerifyDatabaseAsync(cancellationToken);
 
