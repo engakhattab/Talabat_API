@@ -12,6 +12,12 @@ internal static class OpenApiContract
     private const int MaxReportedDifferences = 20;
 
     /// <summary>
+    /// Top-level members that describe where the document was served from, not the API surface: ASP.NET Core builds
+    /// <c>servers</c> from the incoming request's scheme and host (<c>http://localhost/</c> under the test host).
+    /// </summary>
+    private static readonly string[] RequestDependentRootMembers = ["servers"];
+
+    /// <summary>
     /// Fails unless the committed contract <c>src/Talabat/{hostProjectFolder}/openapi/{fileName}</c> exists and is
     /// semantically equal to <paramref name="runtimeJson"/>.
     /// </summary>
@@ -39,7 +45,9 @@ internal static class OpenApiContract
 
         using var committed = JsonDocument.Parse(File.ReadAllText(committedPath));
         using var runtime = JsonDocument.Parse(runtimeJson);
-        var differences = FindDifferences(committed.RootElement, runtime.RootElement);
+        var differences = FindDifferences(
+            WithoutRootMembers(committed.RootElement, RequestDependentRootMembers),
+            WithoutRootMembers(runtime.RootElement, RequestDependentRootMembers));
 
         if (differences.Count > 0)
         {
@@ -166,6 +174,28 @@ internal static class OpenApiContract
         JsonValueKind.String => JsonSerializer.Serialize(element.GetString()),
         _ => element.GetRawText(),
     };
+
+    private static JsonElement WithoutRootMembers(JsonElement root, IReadOnlyCollection<string> names)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.EnumerateObject().Any(p => names.Contains(p.Name)))
+        {
+            return root;
+        }
+
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var property in root.EnumerateObject().Where(p => !names.Contains(p.Name)))
+            {
+                property.WriteTo(writer);
+            }
+            writer.WriteEndObject();
+        }
+
+        using var filtered = JsonDocument.Parse(buffer.WrittenMemory);
+        return filtered.RootElement.Clone();
+    }
 
     private static string RegenerateHint(string committedPath, string hostProjectFolder, string writtenRuntimePath) =>
         $"To regenerate it, run the {hostProjectFolder} host in Development and save GET /openapi/v1.json to " +
