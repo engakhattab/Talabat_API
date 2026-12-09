@@ -198,10 +198,12 @@ internal static class OpenApiContract
     }
 
     private static string RegenerateHint(string committedPath, string hostProjectFolder, string writtenRuntimePath) =>
-        $"To regenerate it, run the {hostProjectFolder} host in Development and save GET /openapi/v1.json to " +
-        $"{committedPath} (this test wrote the runtime document to {writtenRuntimePath}; copying that file over the " +
-        "contract is equivalent). Commit the regenerated contract on its own, then run `npm run api:copy` in the " +
-        "frontend and regenerate its client.";
+        $"To regenerate it, run `dotnet build src/Talabat/{hostProjectFolder} -c Release " +
+        "-p:OpenApiGenerateDocumentsOnBuild=true -p:OpenApiDocumentsDirectory=<temp folder>` from the repository root " +
+        $"and copy the generated <assembly name>.json to {committedPath}. Commit the regenerated contract on its own, " +
+        "then run `npm run api:copy` in the frontend and regenerate its client. " +
+        $"(For inspection only, this test wrote the runtime document to {writtenRuntimePath}; do not commit that copy: " +
+        "it carries the request-dependent `servers` entry.)";
 
     private static string WriteRuntimeDocument(string runtimeJson, string fileName)
     {
