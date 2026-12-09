@@ -12,10 +12,10 @@ disagree with this file, this file wins. Domain language: [`CONTEXT.md`](CONTEXT
 
 | | |
 |---|---|
-| **Current milestone** | M1 — Order Lifecycle Spine |
-| **Current phase** | **Phase 3 — Customer order tracking** (frontend, `engakhattab/talabat-frontend`) |
-| **Completed** | Phase 0, Phase 1, Phase 2 |
-| **Next** | Phase 4 — Delivery app test & contract readiness (backend) |
+| **Current milestone** | M2 — Delivery Agent |
+| **Current phase** | **Phase 4 — Delivery app test & contract readiness** (backend) |
+| **Completed** | Phase 0, Phase 1, Phase 2, Phase 3 (M1 complete) |
+| **Next** | Phase 5 — Delivery Agent app (frontend) |
 
 ## Working rules (apply to every phase)
 
@@ -41,8 +41,8 @@ disagree with this file, this file wins. Domain language: [`CONTEXT.md`](CONTEXT
 | **0** | M0 Foundation | BE + FE | Trustworthy baseline | — | Local DB + migrations, green CI both repos, tooling (Node 24, JDK 21, `gh`), audit (`PROJECT_STATUS_REPORT.md`) | Backend 640/640 + vuln scan green; frontend CI all stages green; full stack runs locally | ✅ Complete |
 | **1** | M1 Lifecycle Spine | Design | Freeze the cross-role order state model | 0 | Design document (Q1–Q21 answered), ADR-0001/0002, `CONTEXT.md` glossary | Document + ADRs *Accepted*; PR merged | ✅ Complete |
 | **2** | M1 | BE | Implement the spine | 1 | See [Phase 2 plan](#phase-2-plan) | Design §4 test catalogue written first and green (incl. §4.1 retirements); backend E2E 35–36 pass; Customer, Delivery and Admin contracts committed and parity-tested | ✅ Complete |
-| **3** | M1 | FE (+ 2 BE tickets) | Customer order tracking ([Phase 3 design](../talabat-frontend/specs/006-customer-order-tracking/design.md), accepted) | 2 | See [Phase 3 plan](#phase-3-plan): backend prerequisites first (catalog photos + `restaurantName` snapshot in the Customer contract; Identity register layout fix); frontend constitution 2.0.0 + learning walkthroughs; copy contract + regenerate client (separate commit); **design system** (`talabat-web/DESIGN.md`, direction A) and shell; session restore on public pages; restaurants/menu with photos; status timeline on order list/details (polling); customer cancel while `Placed`; reason-code display; cart/checkout polish | Customer unit tests + `api:verify` + prod build green; live journey (driven with `advance-order`) shows every status; RTL smoke screenshots of every touched screen | 🔄 Current |
-| **4** | M2 Delivery Agent | BE | Delivery app test & contract readiness ([readiness plan](docs/delivery-backend-readiness-plan.md) Phase 5, revised) | 3 | Fixtures for the Delivery app: orders at `ReadyForPickup` (and before it), restore operation; Delivery/Admin contracts reproducible | Idempotent on SQL Server; contracts reproducible from a clean DB | ⏳ |
+| **3** | M1 | FE (+ 2 BE tickets) | Customer order tracking ([Phase 3 design](../talabat-frontend/specs/006-customer-order-tracking/design.md), accepted) | 2 | See [Phase 3 plan](#phase-3-plan): backend prerequisites first (catalog photos + `restaurantName` snapshot in the Customer contract; Identity register layout fix); frontend constitution 2.0.0 + learning walkthroughs; copy contract + regenerate client (separate commit); **design system** (`talabat-web/DESIGN.md`, direction A) and shell; session restore on public pages; restaurants/menu with photos; status timeline on order list/details (polling); customer cancel while `Placed`; reason-code display; cart/checkout polish | Customer unit tests + `api:verify` + prod build green; live journey (driven with `advance-order`) shows every status; RTL smoke screenshots of every touched screen | ✅ Complete |
+| **4** | M2 Delivery Agent | BE | Delivery app test & contract readiness ([readiness plan](docs/delivery-backend-readiness-plan.md) Phase 5, revised) | 3 | Fixtures for the Delivery app: orders at `ReadyForPickup` (and before it), restore operation; Delivery/Admin contracts reproducible | Idempotent on SQL Server; contracts reproducible from a clean DB | 🔄 Current |
 | **5** | M2 | FE | Delivery Agent app | 4 | [Delivery frontend roadmap](../talabat-frontend/docs/talabat-delivery-frontend-roadmap.md) Phases 1–9 on port 4300; frontend constitution Scope Guard amended at phase start; builds on `talabat-web/DESIGN.md` from day one | Agent E2E: online → claim → arrive → pickup blocked until ready (`fulfillmentStatus` shown) → deliver; release; fail after pickup | ⏳ |
 | **6** | M3 Restaurant Owner | BE | Owner capability and API | 5 | [Owner/Admin plan](docs/restaurant-owner-and-admin-api-implementation-plan.md) Phases 1–4, 6: `Talabat.Api.Shared`, `Restaurant.OwnerUserId`, RestaurantOwner capability/scope/client, Owner API wrapping the Phase 2 fulfillment use cases (incl. restaurant cancel after acceptance), catalog editing, open/closed | Ownership tests (foreign resources → 404); owner real-token tests; contract committed | ⏳ |
 | **7** | M3 | FE | Restaurant Owner app | 6 | New Angular app + `api-owner` client; **reason-code picker** for reject/cancel; review and extend the reason-code lists (additive); frontend constitution amended; builds on `talabat-web/DESIGN.md` from day one | Owner E2E: receive → accept → preparing → ready; reject and cancel with reason codes | ⏳ |
@@ -121,6 +121,7 @@ copy + client regeneration (own commit), then frontend screens.
 | 2026-10-14 | PR #5 merged — **Phase 1 complete**; agent skills committed (PR #6); Phase 2 re-cut into vertical slices T0–T9 and started |
 | 2026-12-02 | T0–T9 merged into `feature/phase-2-order-lifecycle` (PRs #19–#36), all ten issues (#9–#18) closed, CI green on the branch tip; Phase 2 gate PR into `main` merged — **Phase 2 complete**; Phase 3 is current |
 | 2026-12-03 | Phase 3 grilled and its design accepted (frontend PR #4); agent skills set up in the frontend (frontend PR #5); Phase 3 cut into B1, B2, T1–T8 (backend #42–#43, frontend #6–#13); integration branch `feature/phase-3-customer-tracking` created; Phase 9b (UI/UX polish) added |
+| 2026-12-09 | B1 and B2 merged (backend PRs #45, #47); T1–T8 merged into `feature/phase-3-customer-tracking` (frontend PRs #14, #16–#21); gate findings G1–G5 fixed (frontend PRs #22, #23); gate evidence for checks 70–75 merged (frontend PR #24); Phase 3 PR into `master` merged (frontend PR #25, `88368dd`) — **Phase 3 complete, M1 complete**; Phase 4 is current |
 
 ## Superseded / reference documents
 
