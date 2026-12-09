@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Admin.API.Tests;
 
@@ -180,19 +181,12 @@ public sealed class DeliveryAgentApplicationsTests : IClassFixture<AdminWebAppli
     }
 
     [Fact]
-    public async Task Runtime_openapi_matches_committed_document()
+    public async Task CommittedOpenApi_MatchesRuntimeDocument()
     {
         using var client = _factory.CreateClient();
         var runtimeJson = await client.GetStringAsync("/openapi/v1.json");
-        var projectDirectory = Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "Talabat", "Talabat.Admin.API"));
-        var committedJson = await File.ReadAllTextAsync(Path.Combine(projectDirectory, "openapi", "admin-api.json"));
 
-        using var runtime = JsonDocument.Parse(runtimeJson);
-        using var committed = JsonDocument.Parse(committedJson);
-        Assert.Equal(
-            committed.RootElement.GetProperty("paths").GetRawText(),
-            runtime.RootElement.GetProperty("paths").GetRawText());
+        OpenApiContract.AssertMatchesCommitted(runtimeJson, "Talabat.Admin.API", "admin-api.json");
     }
 
     [Fact]
