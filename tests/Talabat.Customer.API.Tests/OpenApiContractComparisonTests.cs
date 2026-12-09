@@ -119,6 +119,30 @@ public sealed class OpenApiContractComparisonTests
     }
 
     [Fact]
+    public void The_request_dependent_top_level_servers_list_is_ignored()
+    {
+        var path = WriteTempContract("""{ "openapi": "3.0.4", "paths": {} }""");
+
+        OpenApiContract.AssertMatchesFile(
+            """{ "openapi": "3.0.4", "servers": [ { "url": "http://localhost/" } ], "paths": {} }""",
+            path,
+            "Talabat.Sample.API");
+    }
+
+    [Fact]
+    public void A_servers_member_below_the_root_still_counts()
+    {
+        var path = WriteTempContract("""{ "paths": { "/a": { "get": {} } } }""");
+
+        var failure = Assert.Throws<FailException>(() => OpenApiContract.AssertMatchesFile(
+            """{ "paths": { "/a": { "get": { "servers": [ { "url": "https://other/" } ] } } } }""",
+            path,
+            "Talabat.Sample.API"));
+
+        Assert.Contains("$.paths['/a'].get.servers", failure.Message);
+    }
+
+    [Fact]
     public void A_matching_committed_file_passes()
     {
         var path = WriteTempContract("""{ "info": { "version": "1.0.0", "title": "T" }, "openapi": "3.0.4" }""");
