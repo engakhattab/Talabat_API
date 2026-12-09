@@ -100,6 +100,23 @@ Work order (strictly sequential): **B1 → B2 → T1 → T2 → T3 → T4 → T5
 | T8 | FE | [frontend #13](https://github.com/engakhattab/talabat-frontend/issues/13) | Cart/checkout polish | T3 | 64–69 |
 | Gate | — | — | Unit tests + `api:verify` + prod build; live journey with `advance-order` showing every status; RTL smoke screenshots; signed-in refresh on a public page | T4–T8 | 70–75 |
 
+## Phase 4 plan
+
+Design: [`specs/012-delivery-test-readiness/design.md`](specs/012-delivery-test-readiness/design.md) (spec issue
+[#49](https://github.com/engakhattab/Talabat_API/issues/49)). Each ticket is its own branch and PR into the integration
+branch `feature/phase-4-delivery-readiness` off `main`; one final PR into `main` after the gate. Merge commits only
+(never squash), CI green. Every ticket ships a learning walkthrough. No frontend work unless a ticket changes a contract
+(then `npm run api:copy` is a noted follow-up).
+
+Work order (strictly sequential): **T1 → T2 → T3 → Gate.**
+
+| Ticket | Issue | Slice | Blocked by |
+|---|---|---|---|
+| T1 | [#46](https://github.com/engakhattab/Talabat_API/issues/46) | Semantic whole-document contract parity for Customer, Delivery and Admin; missing committed file fails (coverage-only, proven by mutations) | — |
+| T2 | [#50](https://github.com/engakhattab/Talabat_API/issues/50) | `prepare-delivery`: fixture Customer, `notReady` + `readyForPickup` orders via the real use cases, pristine no-op, versioned JSON; interim `delivery_fixtures_dirty` | — (ordered after T1) |
+| T3 | [#51](https://github.com/engakhattab/Talabat_API/issues/51) | `restore-delivery` (Admin cancel / delivery failure, agent reset) and self-heal in `prepare-delivery` | T2 |
+| Gate | — | Provisioner idempotency sequence and parity tests green in CI on SQL Server; ROADMAP updated | T1–T3 |
+
 ## Dependency flow (strictly sequential)
 
 ```text
