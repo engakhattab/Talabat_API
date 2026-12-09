@@ -7,6 +7,9 @@ using Microsoft.Extensions.Options;
 using Talabat.Application.Basket.AddItem;
 using Talabat.Application.Basket.ClearCart;
 using Talabat.Application.Common.Results;
+using Talabat.Application.DeliveryAgents.ProgressFail;
+using Talabat.Application.Fulfillment;
+using Talabat.Application.Fulfillment.CancelOrder;
 using Talabat.Application.Ordering.Checkout;
 using Talabat.Domain.Aggregates.Catalog;
 using Talabat.Domain.Aggregates.DeliveryManagement;
@@ -29,6 +32,7 @@ namespace Talabat.Infrastructure.Development.E2E;
 public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
 {
     private const string Operation = "prepare-delivery";
+    private const string RestoreNote = "E2E restore-delivery: Delivery fixture reset";
 
     private readonly IServiceProvider _services;
     private readonly TalabatDbContext _dbContext;
@@ -71,28 +75,109 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
         var customer = await EnsureFixtureCustomerAsync(cancellationToken);
 
         var active = await LoadActiveOrdersAsync(customer.Id, cancellationToken);
-        if (active.Count == 0 && prerequisites.Agent.DeliveryAgentStatus == DeliveryAgentStatus.Available)
-        {
-            var notReady = await CreateOrderAsync(customer, prerequisites, E2EAdvanceTarget.Accepted, cancellationToken);
-            var ready = await CreateOrderAsync(customer, prerequisites, E2EAdvanceTarget.ReadyForPickup, cancellationToken);
-            return Result(prerequisites, notReady, ready);
-        }
-
         var pristine = FindPristine(active, prerequisites.Agent);
-        if (pristine is null)
+        if (pristine is not null)
         {
-            throw new E2EProvisioningException(
-                "delivery_fixtures_dirty",
-                "The Delivery fixtures were changed (claimed, progressed, extra or missing order, or the test agent is not " +
-                "Available). Restore them before preparing again.");
+            return Result(prerequisites, pristine.Value.NotReady, pristine.Value.Ready, healed: false);
         }
 
-        return Result(prerequisites, pristine.Value.NotReady, pristine.Value.Ready);
+        // Self-heal (spec #49): anything but a clean slate is restored first, then both orders are created anew.
+        var healed = active.Count > 0 || prerequisites.Agent.DeliveryAgentStatus != DeliveryAgentStatus.Available;
+        if (healed)
+        {
+            await EndOrdersAsync(active, cancellationToken);
+            await FreeAgentAsync(prerequisites.Agent, cancellationToken);
+        }
+
+        var notReady = await CreateOrderAsync(customer, prerequisites, E2EAdvanceTarget.Accepted, cancellationToken);
+        var ready = await CreateOrderAsync(customer, prerequisites, E2EAdvanceTarget.ReadyForPickup, cancellationToken);
+        return Result(prerequisites, notReady, ready, healed);
     }
 
-    public Task<E2EDeliveryRestoreResult> RestoreAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// <c>restore-delivery</c> (design 012 "Restore"): ends every non-terminal fixture-Customer order through the real use
+    /// cases with a Reason Code, then makes the test agent Available and online with no location. Ended orders stay as
+    /// history; nothing is deleted. On a clean state it changes nothing.
+    /// </summary>
+    public async Task<E2EDeliveryRestoreResult> RestoreAsync(CancellationToken cancellationToken = default)
     {
-        throw new NotImplementedException();
+        E2EEnvironmentGuard.EnsureAllowed(_environment, _options);
+        ValidateConfiguration();
+
+        var prerequisites = await LoadPrerequisitesAsync(cancellationToken);
+        var customer = await FindFixtureCustomerAsync(cancellationToken);
+        if (customer is not null)
+        {
+            await EndOrdersAsync(await LoadActiveOrdersAsync(customer.Id, cancellationToken), cancellationToken);
+        }
+
+        await FreeAgentAsync(prerequisites.Agent, cancellationToken);
+
+        return new E2EDeliveryRestoreResult(
+            SchemaVersion: 1,
+            Operation: "restore-delivery",
+            Agent: new E2EStaffResult(prerequisites.Agent.Id, prerequisites.Agent.Email!));
+    }
+
+    /// <summary>
+    /// Ends each order on its legal path, in its own DI scope: before the Hand-over the Admin cancels on the restaurant's
+    /// behalf (cancels the Delivery and frees its agent, BR-FUL-006); after it (PickedUp / OutForDelivery) the assigned
+    /// agent fails the delivery (BR-DEL-018, which frees the agent per BR-DEL-015).
+    /// </summary>
+    private async Task EndOrdersAsync(IEnumerable<ActiveOrder> active, CancellationToken cancellationToken)
+    {
+        foreach (var order in active)
+        {
+            await using var scope = _services.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+
+            if (order.DeliveryStatus is DeliveryStatus.PickedUp or DeliveryStatus.OutForDelivery)
+            {
+                Ensure("fail", await scope.ServiceProvider.GetRequiredService<FailDeliveryHandler>().Handle(
+                    new FailDeliveryCommand(
+                        order.DeliveryId!.Value,
+                        order.AssignedAgentId!.Value,
+                        FulfillmentReasonCode.Other,
+                        RestoreNote),
+                    cancellationToken));
+            }
+            else
+            {
+                Ensure("cancel", await scope.ServiceProvider.GetRequiredService<CancelFulfillmentHandler>().Handle(
+                    new CancelFulfillmentCommand(
+                        order.OrderId,
+                        new FulfillmentActor.Admin(),
+                        FulfillmentReasonCode.Other,
+                        RestoreNote),
+                    cancellationToken));
+            }
+        }
+    }
+
+    /// <summary>The test agent ends Available and online with no location (re-read: the use cases ran in other scopes).</summary>
+    private async Task FreeAgentAsync(User agent, CancellationToken cancellationToken)
+    {
+        await _dbContext.Entry(agent).ReloadAsync(cancellationToken);
+
+        if (agent.DeliveryAgentStatus == DeliveryAgentStatus.Busy)
+        {
+            throw new E2EProvisioningException(
+                "delivery_agent_busy_elsewhere",
+                "The test Delivery Agent is busy with a delivery that is not a Delivery fixture; end it first.");
+        }
+
+        if (agent.DeliveryAgentStatus != DeliveryAgentStatus.Available)
+        {
+            agent.GoOnline();
+        }
+
+        // There is no domain operation that clears a location; this dev-only fixture resets its own marker-owned agent,
+        // as E2EStaffFixtures does for the Admin flag.
+        if (agent.CurrentLocation is not null)
+        {
+            _dbContext.Entry(agent).Reference(user => user.CurrentLocation).CurrentValue = null;
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private void ValidateConfiguration()
@@ -143,6 +228,32 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
         }
 
         return new Prerequisites(restaurant, product, staff.Agent);
+    }
+
+    /// <summary>The existing fixture Customer, or null. A user at that email that is not marker-owned is refused.</summary>
+    private async Task<User?> FindFixtureCustomerAsync(CancellationToken cancellationToken)
+    {
+        var normalizedEmail = _userManager.NormalizeEmail(CustomerEmail);
+        var matches = await _dbContext.Users
+            .IgnoreQueryFilters()
+            .Where(user => user.NormalizedEmail == normalizedEmail)
+            .ToListAsync(cancellationToken);
+
+        if (matches.Count > 1)
+        {
+            throw new E2EProvisioningException(
+                "ambiguous_delivery_customer_fixture",
+                "More than one user matches the Delivery fixture Customer email.");
+        }
+
+        if (matches.Count == 1 && !string.Equals(matches[0].FullName, CustomerDisplayName, StringComparison.Ordinal))
+        {
+            throw new E2EProvisioningException(
+                "delivery_customer_fixture_not_owned",
+                "The user at the Delivery fixture Customer email is not an owned synthetic fixture.");
+        }
+
+        return matches.SingleOrDefault();
     }
 
     /// <summary>Creates or repairs the fixture Customer. A user at that email that is not marker-owned is never taken over.</summary>
@@ -284,12 +395,13 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
     private E2EDeliveryFixturesResult Result(
         Prerequisites prerequisites,
         E2EDeliveryFixtureOrder notReady,
-        E2EDeliveryFixtureOrder ready)
+        E2EDeliveryFixtureOrder ready,
+        bool healed)
     {
         return new E2EDeliveryFixturesResult(
             SchemaVersion: 1,
             Operation: Operation,
-            Healed: false,
+            Healed: healed,
             Agent: new E2EStaffResult(prerequisites.Agent.Id, prerequisites.Agent.Email!),
             Restaurant: new E2ERestaurantResult(prerequisites.Restaurant.Id, prerequisites.Restaurant.Name),
             Orders: new E2EDeliveryFixtureOrders(notReady, ready));
