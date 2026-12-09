@@ -103,7 +103,9 @@ public sealed class OpenApiContractComparisonTests
         Assert.Contains("sample-api.json", failure.Message);
         Assert.Contains("missing", failure.Message);
         Assert.Contains("regenerate", failure.Message);
-        Assert.Contains("/openapi/v1.json", failure.Message);
+        Assert.Contains("dotnet build src/Talabat/Talabat.Sample.API", failure.Message);
+        Assert.Contains("-p:OpenApiGenerateDocumentsOnBuild=true", failure.Message);
+        Assert.Contains("npm run api:copy", failure.Message);
     }
 
     [Fact]
