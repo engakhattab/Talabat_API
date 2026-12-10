@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.Interfaces;
 
@@ -60,5 +61,31 @@ public sealed class AuditAndSoftDeleteTests
         var found = await repository.GetByIdAsync(user.Id);
 
         Assert.Null(found);
+    }
+
+    // Phase 5 B1 test 6 (frontend preflight F1): a stored timestamp must come back as UTC, or the API sends it
+    // without a time zone and a browser reads it as local time.
+    [Fact]
+    public async Task Timestamps_read_back_from_the_database_are_utc()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = InfrastructureTestServices.CreateServiceProvider(database.ConnectionString);
+        var user = User.Register("utc", "utc@test.com", "Utc Customer");
+        user.InitializeCustomerProfile("Utc Customer", 30, null);
+        using (var writeScope = provider.CreateScope())
+        {
+            var writer = writeScope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+            writer.Users.Add(user);
+            await writer.SaveChangesAsync();
+            user.SoftDelete(PersistenceTestData.Now, deletedBy: null);
+            await writer.SaveChangesAsync();
+        }
+
+        using var readScope = provider.CreateScope();
+        var reader = readScope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var stored = await reader.Users.IgnoreQueryFilters().AsNoTracking().SingleAsync(found => found.Id == user.Id);
+
+        Assert.Equal(DateTimeKind.Utc, stored.CreatedAt.Kind);
+        Assert.Equal(DateTimeKind.Utc, stored.DeletedAt?.Kind);
     }
 }

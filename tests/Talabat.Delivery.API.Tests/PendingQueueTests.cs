@@ -46,6 +46,28 @@ public sealed class PendingQueueTests : IClassFixture<CustomWebApplicationFactor
         Assert.Contains(orderId, await GetPendingOrderIdsAsync());
     }
 
+    // Phase 5 B1 test 7 (frontend preflight F1): delivery timestamps leave the API as UTC (trailing Z).
+    [Fact]
+    public async Task Pending_delivery_createdAt_is_sent_as_utc()
+    {
+        var orderId = await PlaceOrderAsync();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var accept = scope.ServiceProvider.GetRequiredService<AcceptOrderHandler>();
+            Assert.True((await accept.Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Admin()))).IsSuccess);
+        }
+
+        var response = await _client.GetAsync("/api/agent/deliveries/pending");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var createdAt = document.RootElement.EnumerateArray()
+            .Single(item => item.GetProperty("orderId").GetInt32() == orderId)
+            .GetProperty("createdAt").GetString();
+
+        Assert.NotNull(createdAt);
+        Assert.EndsWith("Z", createdAt);
+    }
+
     private async Task<IReadOnlyCollection<int>> GetPendingOrderIdsAsync()
     {
         var response = await _client.GetAsync("/api/agent/deliveries/pending");

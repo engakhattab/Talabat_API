@@ -67,6 +67,27 @@ public sealed class OrderEndpointTests : IClassFixture<CustomWebApplicationFacto
         Assert.False(summary.GetProperty("deliveryAgentAssigned").GetBoolean());
     }
 
+    // Phase 5 B1 test 8 (frontend preflight F1): order timestamps leave the API as UTC (trailing Z).
+    [Fact]
+    public async Task Order_placedAt_is_sent_as_utc()
+    {
+        // Its own customer and cart, so the default test user's seeded cart stays for the other order tests.
+        var (customerId, addressId) = _factory.CreateCustomerWithAddress();
+        _factory.CreateRestaurantAndCart(customerId, "Utc Grill");
+        using var client = CreateCustomerClient(customerId);
+
+        var checkout = await client.PostAsJsonAsync("/api/me/checkout", new { DeliveryAddressId = addressId });
+        Assert.Equal(HttpStatusCode.Created, checkout.StatusCode);
+        using var checkoutDocument = JsonDocument.Parse(await checkout.Content.ReadAsStringAsync());
+        var orderId = checkoutDocument.RootElement.GetProperty("orderId").GetInt32();
+
+        using var details = JsonDocument.Parse(await client.GetStringAsync($"/api/me/orders/{orderId}"));
+        var placedAt = details.RootElement.GetProperty("placedAt").GetString();
+
+        Assert.NotNull(placedAt);
+        Assert.EndsWith("Z", placedAt);
+    }
+
     // Phase 3 design D7 / §4 B1 test 10: orders keep the restaurant name they were placed with.
     [Fact]
     public async Task Order_list_and_details_return_the_snapshot_name_after_the_restaurant_is_renamed()
