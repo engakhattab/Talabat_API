@@ -31,6 +31,10 @@ public sealed class AgentEnumContractTests : IClassFixture<AdminWebApplicationFa
     {
         var schema = schemas.GetProperty(schemaName);
         Assert.True(schema.TryGetProperty("enum", out var values), $"{schemaName} has no enum: {schema}");
-        return values.EnumerateArray().Select(value => value.GetString()).ToArray();
+        // A nullable use of the enum adds a trailing null entry (the generator's convention, as in FulfillmentReasonCode).
+        return values.EnumerateArray()
+            .Where(value => value.ValueKind != JsonValueKind.Null)
+            .Select(value => value.GetString())
+            .ToArray();
     }
 }
