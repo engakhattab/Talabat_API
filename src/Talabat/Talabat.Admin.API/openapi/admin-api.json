@@ -1013,7 +1013,11 @@
         }
       },
       "AgentApprovalStatus": {
-        "type": "integer"
+        "enum": [
+          "PendingApproval",
+          "Approved",
+          "Rejected"
+        ]
       },
       "ApplicationActionResponse": {
         "required": [
@@ -1117,7 +1121,6 @@
             "nullable": true
           },
           "vehicleType": {
-            "type": "integer",
             "oneOf": [
               {
                 "$ref": "#/components/schemas/VehicleType"
@@ -1311,7 +1314,12 @@
         }
       },
       "VehicleType": {
-        "type": "integer"
+        "enum": [
+          "Bike",
+          "Motorcycle",
+          "Car",
+          null
+        ]
       }
     },
     "securitySchemes": {
