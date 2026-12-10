@@ -27,14 +27,14 @@ public sealed class AgentEnumContractTests : IClassFixture<AdminWebApplicationFa
         Assert.Equal(["Bike", "Motorcycle", "Car"], EnumNames(schemas, "VehicleType"));
     }
 
-    private static string?[] EnumNames(JsonElement schemas, string schemaName)
+    private static string[] EnumNames(JsonElement schemas, string schemaName)
     {
         var schema = schemas.GetProperty(schemaName);
         Assert.True(schema.TryGetProperty("enum", out var values), $"{schemaName} has no enum: {schema}");
         // A nullable use of the enum adds a trailing null entry (the generator's convention, as in FulfillmentReasonCode).
         return values.EnumerateArray()
             .Where(value => value.ValueKind != JsonValueKind.Null)
-            .Select(value => value.GetString())
+            .Select(value => value.GetString() ?? string.Empty)
             .ToArray();
     }
 }
