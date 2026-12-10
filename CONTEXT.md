@@ -66,6 +66,14 @@ _Avoid_: Dispatch, release (which means something else)
 
 ## Delivery
 
+**Delivery Agent Application**:
+A person's request to become a delivery agent; it is pending until an Admin approves or rejects it.
+_Avoid_: Signup, onboarding, registration request
+
+**Availability**:
+Whether a delivery agent can take work right now: offline, available, busy with a delivery, or suspended by an Admin.
+_Avoid_: Online status, presence, shift
+
 **Delivery**:
 The delivery agent's handling of one accepted order, from waiting for an agent through pickup to drop-off or failure.
 _Avoid_: Shipment, trip, job
