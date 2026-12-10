@@ -117,6 +117,32 @@ Work order (strictly sequential): **T1 → T2 → T3 → Gate.**
 | T3 | [#51](https://github.com/engakhattab/Talabat_API/issues/51) | `restore-delivery` (Admin cancel / delivery failure, agent reset) and self-heal in `prepare-delivery` | T2 |
 | Gate | — | Provisioner idempotency sequence and parity tests green in CI on SQL Server; ROADMAP updated | T1–T3 |
 
+## Phase 5 plan
+
+Design: frontend [`specs/007-delivery-agent-app/design.md`](../talabat-frontend/specs/007-delivery-agent-app/design.md)
+(spec [frontend #26](https://github.com/engakhattab/talabat-frontend/issues/26), accepted 2026-12-10). It supersedes the
+delivery frontend roadmap where they differ. The preflight and one backend ticket come first. B1 is its own branch off
+`main` and its own PR into `main`. The frontend tickets each get a branch and a PR into the integration branch
+`feature/phase-5-delivery-agent-app` off `master`; one final PR goes into `master` after the gate. Merge commits only
+(never squash), CI green. Every ticket ships a learning walkthrough named `P5-<ticket>-technical-walkthrough.md`.
+
+Work order (strictly sequential): **Preflight → B1 → T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → Gate.**
+
+| Ticket | Repo | Issue | Slice | Blocked by | Tests (design catalogue) |
+|---|---|---|---|---|---|
+| Preflight | FE | [frontend #28](https://github.com/engakhattab/talabat-frontend/issues/28) | Real-token PKCE smoke test against `/api/agent/*` (owner signs in; evidence note) | — | P1–P3 |
+| B1 | BE | [#59](https://github.com/engakhattab/Talabat_API/issues/59) | Delivery and Admin contracts describe `DeliveryAgentStatus`, `AgentApprovalStatus`, `VehicleType` as string enums (wire unchanged) | Preflight | 1–5 |
+| T0 | FE | [frontend #29](https://github.com/engakhattab/talabat-frontend/issues/29) | Constitution 2.1.0 (Scope Guard), frontend ADR-0002, glossary pointers (docs only) | B1 | — |
+| T1 | FE | [frontend #30](https://github.com/engakhattab/talabat-frontend/issues/30) | App-neutral config, auth prefix, HTTP errors and shared styles; no Customer behaviour change | T0 | 6–12 |
+| T2 | FE | [frontend #31](https://github.com/engakhattab/talabat-frontend/issues/31) | Copy the Delivery and Admin contracts; generate and verify `api-delivery` (own commit) | T1 | 13–16 |
+| T3 | FE | [frontend #32](https://github.com/engakhattab/talabat-frontend/issues/32) | Delivery app on port 4300, shell, `DESIGN.md` §8.1 operations skin | T2 | 17–22 |
+| T4 | FE | [frontend #33](https://github.com/engakhattab/talabat-frontend/issues/33) | Agent sign-in, access guard, Delivery Agent Application status | T3 | 23–32 |
+| T5 | FE | [frontend #34](https://github.com/engakhattab/talabat-frontend/issues/34) | Availability, queue and claim | T4 | 33–45 |
+| T6 | FE | [frontend #35](https://github.com/engakhattab/talabat-frontend/issues/35) | Active delivery lifecycle (pickup gated on the kitchen), release, failure | T5 | 46–61 |
+| T7 | FE | [frontend #36](https://github.com/engakhattab/talabat-frontend/issues/36) | Delivery history | T6 | 62–66 |
+| T8 | FE | [frontend #37](https://github.com/engakhattab/talabat-frontend/issues/37) | Delivery Playwright suite (happy path, release, failure after pickup, network audit) and `frontend-ci.yml` | T7 | 67–71 |
+| Gate | — | — | Unit tests, `api:verify` for both clients, both prod builds; E2E 67–70 green; 320px / 200% / RTL screenshots; Customer E2E not regressed | T8 | G1–G4 |
+
 ## Dependency flow (strictly sequential)
 
 ```text
@@ -140,6 +166,7 @@ copy + client regeneration (own commit), then frontend screens.
 | 2026-12-03 | Phase 3 grilled and its design accepted (frontend PR #4); agent skills set up in the frontend (frontend PR #5); Phase 3 cut into B1, B2, T1–T8 (backend #42–#43, frontend #6–#13); integration branch `feature/phase-3-customer-tracking` created; Phase 9b (UI/UX polish) added |
 | 2026-12-09 | B1 and B2 merged (backend PRs #45, #47); T1–T8 merged into `feature/phase-3-customer-tracking` (frontend PRs #14, #16–#21); gate findings G1–G5 fixed (frontend PRs #22, #23); gate evidence for checks 70–75 merged (frontend PR #24); Phase 3 PR into `master` merged (frontend PR #25, `88368dd`) — **Phase 3 complete, M1 complete**; Phase 4 is current |
 | 2026-12-10 | Phase 4 grilled and specified (spec #49, `specs/012-delivery-test-readiness/design.md`); T1 semantic contract parity (#46, PR #52), T2 `prepare-delivery` (#50, PR #53), T3 `restore-delivery` + self-heal (#51, PR #54) and CLAUDE.md notes (PR #55) merged into `feature/phase-4-delivery-readiness`; gate PR into `main` merged (PR #56, `80ee5e9`) — **Phase 4 complete**; Phase 5 is current (real-token PKCE smoke test is its preflight) |
+| 2026-12-10 | Phase 5 grilled (Q1–Q26) and specified (frontend spec #26, `specs/007-delivery-agent-app/design.md`, frontend PR #27); glossary terms *Delivery Agent Application* and *Availability* added (PR #58); Phase 5 cut into Preflight, B1, T0–T8 (frontend #28–#37, backend #59); integration branch `feature/phase-5-delivery-agent-app` created |
 
 ## Superseded / reference documents
 
@@ -150,4 +177,4 @@ copy + client regeneration (own commit), then frontend screens.
 | `docs/delivery-backend-readiness-plan.md` | Blueprint for Phase 4 (its Phases 1–4 are done) |
 | `docs/restaurant-owner-and-admin-api-implementation-plan.md` | Blueprint for Phases 6 and 8 (lifecycle parts superseded by `specs/011-order-lifecycle/design.md`) |
 | `docs/admin-first-user-bootstrap.md` | Current manual procedure; replaced by the Phase 8 CLI |
-| Frontend `docs/talabat-delivery-frontend-roadmap.md` | Blueprint for Phase 5 |
+| Frontend `docs/talabat-delivery-frontend-roadmap.md` | Blueprint for Phase 5; superseded where it differs by frontend `specs/007-delivery-agent-app/design.md` |
