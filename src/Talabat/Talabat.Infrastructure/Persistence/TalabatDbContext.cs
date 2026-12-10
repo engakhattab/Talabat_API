@@ -7,6 +7,7 @@ using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.Ordering;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
+using Talabat.Infrastructure.Persistence.Configurations;
 
 namespace Talabat.Infrastructure.Persistence;
 
@@ -28,6 +29,12 @@ public sealed class TalabatDbContext : IdentityDbContext<User, IdentityRole<int>
     public DbSet<Delivery> Deliveries => Set<Delivery>();
 
     public DbSet<OrderFulfillment> OrderFulfillments => Set<OrderFulfillment>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
