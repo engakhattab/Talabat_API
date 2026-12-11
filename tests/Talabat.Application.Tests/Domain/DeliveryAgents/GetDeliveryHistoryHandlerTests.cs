@@ -78,6 +78,32 @@ public sealed class GetDeliveryHistoryHandlerTests
         Assert.Null(result.Value!.Single(d => d.OrderId == 2).ReasonCode);
     }
 
+    // Design D19 (frontend), BR-DEL-018: a failed delivery shows the reason the agent reported, which lives on the
+    // delivery itself, not on the order's fulfillment.
+    [Fact]
+    public async Task History_shows_the_reason_the_agent_reported_for_a_failed_delivery()
+    {
+        var agent = CreateAvailableAgent(10);
+        var service = new DeliveryAssignmentDomainService();
+        var failed = new Delivery(3, 1, 1, "Test Restaurant", Address, Address, Now);
+        TestIds.SetId(failed, 3);
+        service.Assign(failed, agent, Now.AddMinutes(1));
+        failed.MarkArrivedAtRestaurant(agent.Id, Now.AddMinutes(2));
+        failed.MarkPickedUp(agent.Id, Now.AddMinutes(3));
+        service.FailDelivery(failed, agent, FulfillmentReasonCode.WrongAddress, note: null, Now.AddMinutes(4));
+
+        var deliveries = new FakeDeliveryRepository();
+        deliveries.Deliveries.Add(failed);
+        var handler = new GetDeliveryHistoryHandler(deliveries, new FakeOrderFulfillmentRepository());
+
+        var result = await handler.Handle(new GetDeliveryHistoryQuery(agent.Id));
+
+        Assert.True(result.IsSuccess);
+        var record = Assert.Single(result.Value!);
+        Assert.Equal(DeliveryStatus.Failed, record.Status);
+        Assert.Equal(FulfillmentReasonCode.WrongAddress, record.ReasonCode);
+    }
+
     private static User CreateAvailableAgent(int id)
     {
         var agent = User.Register($"agent{id}@test.com", $"agent{id}@test.com", $"Agent {id}");
