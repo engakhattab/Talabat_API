@@ -66,6 +66,18 @@ public sealed class IdentityServerConfigTests : IAsyncLifetime
         Assert.True(client.UpdateAccessTokenClaimsOnRefresh);
     }
 
+    // Issue #65: the Delivery Agent app reads the agent role from the ID token (its access guard); without this the
+    // role reaches only the access token and every agent is sent to /application.
+    [Fact]
+    public void Delivery_client_puts_the_agent_role_in_the_id_token()
+    {
+        var client = IdentityServerConfig.Clients
+            .Single(c => c.ClientId == "talabat-delivery-spa");
+
+        Assert.Contains("roles", client.AllowedScopes);
+        Assert.True(client.AlwaysIncludeUserClaimsInIdToken);
+    }
+
     [Fact]
     public void Both_clients_have_900_second_access_token_lifetime()
     {

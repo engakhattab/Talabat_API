@@ -101,6 +101,8 @@ public static class IdentityServerConfig
                 "delivery.api",
                 IdentityServerConstants.StandardScopes.OfflineAccess
             },
+            // The Delivery Agent app's access guard reads the agent role from the ID token (issue #65).
+            AlwaysIncludeUserClaimsInIdToken = true,
             AllowOfflineAccess = true,
             AccessTokenLifetime = 900,
             UpdateAccessTokenClaimsOnRefresh = true,
