@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Talabat.Domain.Aggregates.Catalog;
+using Talabat.Domain.Aggregates.Users;
 
 namespace Talabat.Infrastructure.Persistence.Configurations;
 
@@ -28,6 +29,19 @@ internal sealed class RestaurantConfiguration :
 
         builder.Property(restaurant => restaurant.IsActive)
             .IsRequired();
+
+        builder.Property(restaurant => restaurant.RowVersion)
+            .IsRowVersion();
+
+        builder.Property(restaurant => restaurant.OwnerId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(restaurant => restaurant.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(restaurant => restaurant.OwnerId)
+            .HasDatabaseName("IX_Restaurants_OwnerId");
 
         builder.OwnsOne(
             restaurant => restaurant.OpeningHours,

@@ -175,6 +175,15 @@ public sealed class User : IdentityUser<int>, Common.Abstractions.IAuditable, Co
         AgentApprovalStatus = AgentApproval.PendingApproval;
     }
 
+    /// <summary>
+    /// Grants the Restaurant Owner capability. Idempotent. Apply it only through
+    /// <c>IUserCapabilityService.GrantRestaurantOwnerAsync</c>, which keeps the role and security stamp in step.
+    /// </summary>
+    public void GrantRestaurantOwner()
+    {
+        UserType |= UserType.RestaurantOwner;
+    }
+
     public void ApproveDeliveryAgentApplication()
     {
         if (AgentApprovalStatus != AgentApproval.PendingApproval)

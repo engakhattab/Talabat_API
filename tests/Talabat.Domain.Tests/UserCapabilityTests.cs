@@ -219,6 +219,40 @@ public sealed class UserCapabilityTests
         return user;
     }
 
+    [Fact]
+    public void GrantRestaurantOwner_ShouldSetRestaurantOwnerCapability()
+    {
+        var user = CreateRegisteredUser();
+
+        user.GrantRestaurantOwner();
+
+        Assert.True(user.UserType.HasFlag(UserType.RestaurantOwner));
+    }
+
+    [Fact]
+    public void GrantRestaurantOwner_Again_IsIdempotent()
+    {
+        var user = CreateRegisteredUser();
+        user.GrantRestaurantOwner();
+
+        user.GrantRestaurantOwner();
+
+        Assert.Equal(UserType.RestaurantOwner, user.UserType);
+    }
+
+    [Fact]
+    public void GrantRestaurantOwner_KeepsExistingCapabilities()
+    {
+        var user = CreateApprovedAgent();
+        user.InitializeCustomerProfile("Owner And More", 40, null);
+
+        user.GrantRestaurantOwner();
+
+        Assert.Equal(
+            UserType.Customer | UserType.DeliveryAgent | UserType.RestaurantOwner,
+            user.UserType);
+    }
+
     private static Address CreateAddress(string street, string city, string building)
     {
         return new Address(street, city, building, null);
