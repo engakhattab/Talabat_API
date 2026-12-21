@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Application.Common.Results;
 using Talabat.Domain.Exceptions;
-using Talabat.Customer.API.Extensions;
 
-namespace Talabat.Customer.API.Middleware;
+namespace Talabat.Api.Shared.Middleware;
 
 public sealed class DomainExceptionHandler : IExceptionHandler
 {

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 
-namespace Talabat.Admin.API.Auth;
+namespace Talabat.Api.Shared.Auth;
 
 public sealed class ScopeRequirement(string scope) : IAuthorizationRequirement
 {

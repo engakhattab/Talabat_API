@@ -5,7 +5,7 @@ using Talabat.Customer.API.Auth;
 using Talabat.Application.Common.Results;
 using Talabat.Application.Ordering.Checkout;
 using Talabat.Customer.API.Contracts.Checkout;
-using Talabat.Customer.API.Extensions;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Customer.API.Middleware;
 
 namespace Talabat.Customer.API.Controllers;

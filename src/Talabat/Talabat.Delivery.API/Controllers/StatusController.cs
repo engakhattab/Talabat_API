@@ -6,7 +6,7 @@ using Talabat.Application.DeliveryAgents.GoOnline;
 using Talabat.Application.DeliveryAgents.GetCurrentStatus;
 using Talabat.Delivery.API.Auth;
 using Talabat.Delivery.API.Contracts;
-using Talabat.Delivery.API.Extensions;
+using Talabat.Api.Shared.Extensions;
 
 namespace Talabat.Delivery.API.Controllers;
 

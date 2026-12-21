@@ -13,7 +13,7 @@ using Talabat.Application.DeliveryAgents.ProgressOutForDelivery;
 using Talabat.Application.DeliveryAgents.ProgressPickup;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Delivery.API.Contracts.Deliveries;
-using Talabat.Delivery.API.Extensions;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 
 namespace Talabat.Delivery.API.Controllers;

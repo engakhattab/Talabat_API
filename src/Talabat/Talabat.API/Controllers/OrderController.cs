@@ -10,7 +10,7 @@ using Talabat.Application.Ordering.GetOrderHistory;
 using Talabat.Application.Ordering.Status;
 using Talabat.Customer.API.Contracts.Common;
 using Talabat.Customer.API.Contracts.Orders;
-using Talabat.Customer.API.Extensions;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Customer.API.Middleware;
 
 namespace Talabat.Customer.API.Controllers;

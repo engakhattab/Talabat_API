@@ -8,7 +8,7 @@ using Talabat.Application.Customers.RemoveAddress;
 using Talabat.Application.Customers.SetDefaultAddress;
 using Talabat.Customer.API.Contracts.Address;
 using Talabat.Customer.API.Contracts.Customer;
-using Talabat.Customer.API.Extensions;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Customer.API.Middleware;
 
 namespace Talabat.Customer.API.Controllers;
