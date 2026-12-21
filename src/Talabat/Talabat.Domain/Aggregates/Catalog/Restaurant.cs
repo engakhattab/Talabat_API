@@ -23,6 +23,10 @@ public sealed class Restaurant : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    public int? OwnerId => null;
+
+    public byte[] RowVersion => [];
+
     public IReadOnlyCollection<Product> Products => _products.AsReadOnly();
 
     private Restaurant()
@@ -53,6 +57,11 @@ public sealed class Restaurant : AuditableEntity
     {
         Name = Guard.RequiredText(name, nameof(name));
         PickupAddress = pickupAddress ?? throw new ArgumentNullException(nameof(pickupAddress));
+    }
+
+    public void AssignOwner(int ownerId)
+    {
+        throw new NotImplementedException();
     }
 
     public bool IsOpenAt(TimeOnly time)

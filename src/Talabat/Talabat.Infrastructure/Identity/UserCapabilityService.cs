@@ -230,6 +230,13 @@ public sealed class UserCapabilityService : IUserCapabilityService
         }
     }
 
+    public Task<UseCaseResult<int>> GrantRestaurantOwnerAsync(
+        int userId,
+        CancellationToken ct = default)
+    {
+        throw new NotImplementedException();
+    }
+
     public async Task<UseCaseResult<int>> ApproveDeliveryAgentAsync(
         int userId,
         CancellationToken ct = default)

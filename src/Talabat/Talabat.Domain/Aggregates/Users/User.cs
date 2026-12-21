@@ -175,6 +175,11 @@ public sealed class User : IdentityUser<int>, Common.Abstractions.IAuditable, Co
         AgentApprovalStatus = AgentApproval.PendingApproval;
     }
 
+    public void GrantRestaurantOwner()
+    {
+        throw new NotImplementedException();
+    }
+
     public void ApproveDeliveryAgentApplication()
     {
         if (AgentApprovalStatus != AgentApproval.PendingApproval)

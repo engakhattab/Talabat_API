@@ -429,6 +429,126 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
         Assert.NotEqual(oldStamp, userAfter.SecurityStamp);
     }
 
+    [Fact]
+    public async Task GrantRestaurantOwnerAsync_AddsFlagAndRole_AndChangesSecurityStamp()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var capabilityService = provider.GetRequiredService<IUserCapabilityService>();
+        var userId = await CreatePlainUserAsync(provider, "owner.grant@test.com");
+        var stampBefore = await ReadSecurityStampAsync(userId);
+
+        var result = await capabilityService.GrantRestaurantOwnerAsync(userId);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(userId, result.Value);
+
+        await using var freshProvider = await CreateServiceProviderAsync();
+        var userManager = freshProvider.GetRequiredService<UserManager<User>>();
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        Assert.NotNull(user);
+        Assert.Equal(UserType.RestaurantOwner, user!.UserType);
+        Assert.Equal(["RestaurantOwner"], await userManager.GetRolesAsync(user));
+        Assert.NotEqual(stampBefore, user.SecurityStamp);
+    }
+
+    [Fact]
+    public async Task GrantRestaurantOwnerAsync_ExistingCustomer_KeepsFlagsAndRolesInStep()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var capabilityService = provider.GetRequiredService<IUserCapabilityService>();
+        var registered = await capabilityService.RegisterCustomerAsync(
+            "owner.customer@test.com", "P@ssw0rd123!", "Owner Customer", 35, null);
+        Assert.True(registered.IsSuccess);
+
+        var result = await capabilityService.GrantRestaurantOwnerAsync(registered.Value);
+
+        Assert.True(result.IsSuccess);
+        await using var freshProvider = await CreateServiceProviderAsync();
+        var userManager = freshProvider.GetRequiredService<UserManager<User>>();
+        var user = await userManager.FindByIdAsync(registered.Value.ToString());
+        Assert.NotNull(user);
+        Assert.Equal(UserType.Customer | UserType.RestaurantOwner, user!.UserType);
+        Assert.Equal(
+            ["Customer", "RestaurantOwner"],
+            (await userManager.GetRolesAsync(user)).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    [Fact]
+    public async Task GrantRestaurantOwnerAsync_Again_SucceedsWithoutChangingTheUser()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var capabilityService = provider.GetRequiredService<IUserCapabilityService>();
+        var userId = await CreatePlainUserAsync(provider, "owner.again@test.com");
+        Assert.True((await capabilityService.GrantRestaurantOwnerAsync(userId)).IsSuccess);
+        var stampAfterFirstGrant = await ReadSecurityStampAsync(userId);
+
+        await using var secondProvider = await CreateServiceProviderAsync();
+        var result = await secondProvider.GetRequiredService<IUserCapabilityService>()
+            .GrantRestaurantOwnerAsync(userId);
+
+        Assert.True(result.IsSuccess);
+        await using var freshProvider = await CreateServiceProviderAsync();
+        var userManager = freshProvider.GetRequiredService<UserManager<User>>();
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        Assert.Equal(UserType.RestaurantOwner, user!.UserType);
+        Assert.Equal(["RestaurantOwner"], await userManager.GetRolesAsync(user));
+        Assert.Equal(stampAfterFirstGrant, user.SecurityStamp);
+    }
+
+    [Fact]
+    public async Task GrantRestaurantOwnerAsync_FlagWithoutRole_RepairsTheRole()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var userId = await CreatePlainUserAsync(provider, "owner.drift@test.com");
+        Assert.True((await provider.GetRequiredService<IUserCapabilityService>()
+            .GrantRestaurantOwnerAsync(userId)).IsSuccess);
+
+        await using (var driftProvider = await CreateServiceProviderAsync())
+        {
+            var driftManager = driftProvider.GetRequiredService<UserManager<User>>();
+            var drifted = await driftManager.FindByIdAsync(userId.ToString());
+            Assert.True((await driftManager.RemoveFromRoleAsync(drifted!, "RestaurantOwner")).Succeeded);
+        }
+
+        await using var repairProvider = await CreateServiceProviderAsync();
+        var result = await repairProvider.GetRequiredService<IUserCapabilityService>()
+            .GrantRestaurantOwnerAsync(userId);
+
+        Assert.True(result.IsSuccess);
+        await using var freshProvider = await CreateServiceProviderAsync();
+        var userManager = freshProvider.GetRequiredService<UserManager<User>>();
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        Assert.Equal(["RestaurantOwner"], await userManager.GetRolesAsync(user!));
+    }
+
+    [Fact]
+    public async Task GrantRestaurantOwnerAsync_MissingUser_ReturnsUserNotFound()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var capabilityService = provider.GetRequiredService<IUserCapabilityService>();
+
+        var result = await capabilityService.GrantRestaurantOwnerAsync(999999);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ApplicationErrorCodes.UserNotFound, result.Error?.Code);
+    }
+
+    private static async Task<int> CreatePlainUserAsync(ServiceProvider provider, string email)
+    {
+        using var scope = provider.CreateScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        var user = User.Register(email, email, "Plain User");
+        Assert.True((await userManager.CreateAsync(user, "P@ssw0rd123!")).Succeeded);
+        return user.Id;
+    }
+
+    private async Task<string?> ReadSecurityStampAsync(int userId)
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var userManager = provider.GetRequiredService<UserManager<User>>();
+        return (await userManager.FindByIdAsync(userId.ToString()))!.SecurityStamp;
+    }
+
     private async Task<ServiceProvider> CreateServiceProviderAsync()
     {
         var services = new ServiceCollection();

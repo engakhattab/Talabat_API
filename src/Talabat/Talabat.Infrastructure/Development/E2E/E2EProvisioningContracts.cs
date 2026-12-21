@@ -28,10 +28,14 @@ public sealed record E2EProvisioningResult(
     E2EAddressesResult Addresses,
     E2ECatalogResult Catalog,
     E2EStaffResult? Admin = null,
-    E2EStaffResult? DeliveryAgent = null);
+    E2EStaffResult? DeliveryAgent = null,
+    E2ERestaurantOwnerResult? RestaurantOwner = null);
 
 /// <summary>A provisioned test Admin or test delivery agent. Never carries a password.</summary>
 public sealed record E2EStaffResult(int Id, string Email);
+
+/// <summary>The provisioned test Restaurant Owner and the restaurant they own. Never carries a password.</summary>
+public sealed record E2ERestaurantOwnerResult(int Id, string Email, int RestaurantId);
 
 /// <summary>The states <c>advance-order</c> can drive an order to (design D14).</summary>
 public enum E2EAdvanceTarget

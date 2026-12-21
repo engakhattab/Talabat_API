@@ -16,7 +16,8 @@ internal sealed record E2ETestAccounts(
     string CustomerEmail,
     string AdminEmail,
     string AgentEmail,
-    string Password);
+    string Password,
+    string? OwnerEmail = null);
 
 /// <summary>
 /// Builds the same service graph the hosts use (Application + Infrastructure + ASP.NET Core Identity) against a
@@ -30,11 +31,11 @@ internal static class E2ETestHost
     public static ServiceProvider CreateProvider(
         string connectionString,
         string environment,
-        E2ETestAccounts accounts)
+        E2ETestAccounts accounts,
+        bool withOwnerPassword = true)
     {
         var marker = accounts.Marker;
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
+        var settings = new Dictionary<string, string?>
             {
                 ["ConnectionStrings:TalabatDb"] = connectionString,
                 ["E2E_CUSTOMER_EMAIL"] = accounts.CustomerEmail,
@@ -60,7 +61,20 @@ internal static class E2ETestHost
                 ["E2E:Provisioning:Catalog:HappyProductPrice"] = "125.00",
                 ["E2E:Provisioning:Catalog:NegativeProductName"] = $"E2E Negative Product [{marker}]",
                 ["E2E:Provisioning:Catalog:NegativeProductPrice"] = "95.00"
-            })
+            };
+
+        // The test Restaurant Owner (P6-T2) is provisioned only for test classes that name one.
+        if (accounts.OwnerEmail is not null)
+        {
+            settings["E2E:Provisioning:RestaurantOwnerEmail"] = accounts.OwnerEmail;
+            if (withOwnerPassword)
+            {
+                settings["E2E_OWNER_PASSWORD"] = accounts.Password;
+            }
+        }
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(settings)
             .Build();
 
         var services = new ServiceCollection();
