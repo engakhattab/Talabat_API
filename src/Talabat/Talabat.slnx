@@ -7,6 +7,7 @@
   <Project Path="../../tests/Talabat.Domain.Tests/Talabat.Domain.Tests.csproj" />
   <Project Path="../../tests/Talabat.Identity.Tests/Talabat.Identity.Tests.csproj" />
   <Project Path="../../tests/Talabat.Infrastructure.Tests/Talabat.Infrastructure.Tests.csproj" />
+  <Project Path="../../tests/Talabat.RestaurantOwner.API.Tests/Talabat.RestaurantOwner.API.Tests.csproj" />
   <Project Path="Talabat.Admin.API/Talabat.Admin.API.csproj" />
   <Project Path="Talabat.Api.Shared/Talabat.Api.Shared.csproj" />
   <Project Path="Talabat.API/Talabat.Customer.API.csproj" Id="0de74048-5d7d-4ef3-8b6d-6cf43fdef8de" />
@@ -15,4 +16,5 @@
   <Project Path="Talabat.Domain/Talabat.Domain.csproj" />
   <Project Path="Talabat.Identity/Talabat.Identity.csproj" Id="113569bf-29e4-4970-9391-dc18898c97f8" />
   <Project Path="Talabat.Infrastructure/Talabat.Infrastructure.csproj" Id="4889938e-3c5e-4106-8a4e-1bdc973bb5cc" />
+  <Project Path="Talabat.RestaurantOwner.API/Talabat.RestaurantOwner.API.csproj" />
 </Solution>
