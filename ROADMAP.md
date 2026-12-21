@@ -143,6 +143,28 @@ Work order (strictly sequential): **Preflight → B1 → T0 → T1 → T2 → T3
 | T8 | FE | [frontend #37](https://github.com/engakhattab/talabat-frontend/issues/37) | Delivery Playwright suite (happy path, release, failure after pickup, network audit) and `frontend-ci.yml` | T7 | 67–71 |
 | Gate | — | — | Unit tests, `api:verify` for both clients, both prod builds; E2E 67–70 green; 320px / 200% / RTL screenshots; Customer E2E not regressed | T8 | G1–G4 |
 
+## Phase 6 plan
+
+Design: [`specs/013-restaurant-owner-api/design.md`](specs/013-restaurant-owner-api/design.md) (spec issue
+[#68](https://github.com/engakhattab/Talabat_API/issues/68), accepted 2026-12-22). The tickets are sub-issues of #68
+with native blocking edges. Each ticket is its own branch and PR into the integration branch
+`feature/phase-6-restaurant-owner` off `main`; one final PR into `main` after the gate, merged by the owner. Merge
+commits only, CI green. One session per ticket, using the `tdd` skill. Every ticket ships
+`docs/learning/P6-<ticket>-technical-walkthrough.md`. No frontend work: Phase 7 copies the Owner contract.
+
+Work order (strictly sequential): **T1 → T2 → T3 → T4 → T5 → T6 → T7 → Gate.**
+
+| Ticket | Issue | Slice | Blocked by |
+|---|---|---|---|
+| T1 | [#70](https://github.com/engakhattab/Talabat_API/issues/70) | `Talabat.Api.Shared`: shared host plumbing out of the Customer, Delivery and Admin hosts, no behaviour change | — |
+| T2 | [#71](https://github.com/engakhattab/Talabat_API/issues/71) | Restaurant ownership, `GrantRestaurantOwner`, restaurant `RowVersion`, `AddRestaurantOwnership`; `prepare` creates the test owner of Cairo Grill | — (ordered after T1) |
+| T3 | [#72](https://github.com/engakhattab/Talabat_API/issues/72) | Owner host tracer bullet: Identity client/scope/resource, access policy, my restaurants + details, real-token tests, `owner-api.json` | T1, T2 |
+| T4 | [#73](https://github.com/engakhattab/Talabat_API/issues/73) | Active board, history, order details (first names only) | T3 |
+| T5 | [#74](https://github.com/engakhattab/Talabat_API/issues/74) | Accept, reject, start preparing, mark ready, cancel as the restaurant | T3 |
+| T6 | [#75](https://github.com/engakhattab/Talabat_API/issues/75) | Paused and Opening Hours, `AddRestaurantPause`; Customer browse/checkout honour Paused | T3 |
+| T7 | [#76](https://github.com/engakhattab/Talabat_API/issues/76) | Catalog editing: description, products, Removed, `AddProductRemoval`; menu and checkout | T3, T6 |
+| Gate | [#77](https://github.com/engakhattab/Talabat_API/issues/77) | Manual PKCE sign-in evidence (owner); CI green; `CLAUDE.md` and ROADMAP updated; gate PR into `main` | T4–T7 |
+
 ## Dependency flow (strictly sequential)
 
 ```text
@@ -168,6 +190,7 @@ copy + client regeneration (own commit), then frontend screens.
 | 2026-12-10 | Phase 4 grilled and specified (spec #49, `specs/012-delivery-test-readiness/design.md`); T1 semantic contract parity (#46, PR #52), T2 `prepare-delivery` (#50, PR #53), T3 `restore-delivery` + self-heal (#51, PR #54) and CLAUDE.md notes (PR #55) merged into `feature/phase-4-delivery-readiness`; gate PR into `main` merged (PR #56, `80ee5e9`) — **Phase 4 complete**; Phase 5 is current (real-token PKCE smoke test is its preflight) |
 | 2026-12-10 | Phase 5 grilled (Q1–Q26) and specified (frontend spec #26, `specs/007-delivery-agent-app/design.md`, frontend PR #27); glossary terms *Delivery Agent Application* and *Availability* added (PR #58); Phase 5 cut into Preflight, B1, T0–T8 (frontend #28–#37, backend #59); integration branch `feature/phase-5-delivery-agent-app` created |
 | 2026-12-11 | Backend B1 (#59, PR #62), B2 failed-delivery reason in history (#63, PR #64) and B3 agent role in the Delivery SPA ID token (#65, PR #66) merged into `main`; frontend T0–T9 merged into `feature/phase-5-delivery-agent-app` (PRs #39, #41–#43, #45–#49, #53; preflight #38; CLAUDE.md #40, #44, #50); two-axis gate review findings fixed in T9; live Delivery E2E 5/5 passed; Phase 5 PR into `master` merged (frontend PR #51, `02e609b`) — **Phase 5 complete, M2 complete**; Phase 6 is current |
+| 2026-12-22 | Phase 6 grilled (Q1–Q25) and specified (spec #68, `specs/013-restaurant-owner-api/design.md`); glossary terms *Listed*, *Opening Hours*, *Paused*, *Open*, *Unavailable* and *Removed* added; tickets T1–T7 + gate (#70–#77), one session per ticket |
 
 ## Superseded / reference documents
 

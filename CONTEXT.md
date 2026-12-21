@@ -14,7 +14,8 @@ An approved person who claims deliveries and carries orders from the restaurant 
 _Avoid_: Courier, driver, rider
 
 **Restaurant Owner**:
-The person who operates a restaurant's incoming orders and catalog; the only restaurant-side role (no staff accounts).
+The person who operates the incoming orders and catalog of the restaurants they own; a restaurant has at most one, and
+it is the only restaurant-side role (no staff accounts).
 _Avoid_: Merchant, vendor, restaurant staff
 
 **Admin**:
@@ -35,6 +36,32 @@ _Avoid_: Basket, bag
 **Checkout**:
 Turning the customer's cart into an order and placing it with the restaurant.
 _Avoid_: Purchase, submit
+
+## Catalog
+
+**Listed**:
+Whether the platform shows a restaurant to customers at all; only an Admin decides it.
+_Avoid_: Active, enabled, published
+
+**Opening Hours**:
+The restaurant's regular daily window for taking orders.
+_Avoid_: Schedule, working hours, shifts
+
+**Paused**:
+A listed restaurant whose owner has temporarily stopped taking new orders.
+_Avoid_: Busy, offline, closed (which is the customer-facing result)
+
+**Open**:
+A restaurant that can take an order right now: listed, within its opening hours and not paused.
+_Avoid_: Active, available
+
+**Unavailable**:
+A product still shown on the menu that cannot be ordered for now.
+_Avoid_: Out of stock, sold out, disabled
+
+**Removed**:
+A product the restaurant has taken off its catalog for good; it is no longer shown or orderable.
+_Avoid_: Deleted, archived
 
 ## Restaurant Operations
 
