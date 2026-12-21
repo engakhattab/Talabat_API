@@ -83,6 +83,7 @@ An Admin request now travels like this:
 ### Documentation
 
 - **`CLAUDE.md`**: the new project in the solution table.
+- **`docs/authorization-strategy.md`**: the scope handler now lives in the shared library, not in each host.
 - **This walkthrough.**
 
 ## 4. Tricky concepts and decisions
@@ -126,6 +127,8 @@ An Admin request now travels like this:
 2. `test(architecture): require shared host plumbing and independent hosts`: red. Three of the four rules fail, and one
    lists the 12 copies.
 3. `refactor(api): share the host plumbing through Talabat.Api.Shared`: green, with the mutation proof.
+   One exception to test-first: the `UserType.None` guard was written before its test, so that test was never red first.
+   Mutation M5 (remove the guard, see the test fail) is its only proof.
 4. `docs(learning): add the P6-T1 walkthrough`: this document.
 
 ## 6. Self-check questions
