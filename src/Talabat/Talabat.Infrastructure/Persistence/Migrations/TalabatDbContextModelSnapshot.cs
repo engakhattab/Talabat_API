@@ -17,7 +17,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.9")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -376,10 +376,22 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive")
                         .HasDatabaseName("IX_Restaurants_IsActive");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("IX_Restaurants_OwnerId");
 
                     b.ToTable("Restaurants", (string)null);
 
@@ -975,6 +987,11 @@ namespace Talabat.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Talabat.Domain.Aggregates.Catalog.Restaurant", b =>
                 {
+                    b.HasOne("Talabat.Domain.Aggregates.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.OwnsOne("Talabat.Domain.ValueObjects.Address", "PickupAddress", b1 =>
                         {
                             b1.Property<int>("RestaurantId")

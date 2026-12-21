@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Talabat.Application.Abstractions;
 using Talabat.Domain.Aggregates.Basket;
 using Talabat.Domain.Aggregates.Catalog;
 using Talabat.Domain.Aggregates.Users;
@@ -85,11 +87,19 @@ public sealed class E2EProvisioner : IE2EProvisioner
             var staff = operation == E2EProvisioningOperation.MakeNegativeProductUnavailable
                 ? await staffFixtures.FindAsync(cancellationToken)
                 : await staffFixtures.EnsureAsync(cancellationToken);
+            var owner = operation == E2EProvisioningOperation.MakeNegativeProductUnavailable
+                ? await staffFixtures.FindRestaurantOwnerAsync(cancellationToken)
+                : await staffFixtures.EnsureRestaurantOwnerAsync(
+                    _serviceProvider.GetRequiredService<IUserCapabilityService>(),
+                    cancellationToken);
 
             var result = BuildResult(operation, user, catalog) with
             {
                 Admin = staff.Admin is null ? null : new E2EStaffResult(staff.Admin.Id, staff.Admin.Email!),
-                DeliveryAgent = staff.Agent is null ? null : new E2EStaffResult(staff.Agent.Id, staff.Agent.Email!)
+                DeliveryAgent = staff.Agent is null ? null : new E2EStaffResult(staff.Agent.Id, staff.Agent.Email!),
+                RestaurantOwner = owner is null
+                    ? null
+                    : new E2ERestaurantOwnerResult(owner.Owner.Id, owner.Owner.Email!, owner.RestaurantId)
             };
             await transaction.CommitAsync(cancellationToken);
             return result;

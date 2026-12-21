@@ -23,9 +23,10 @@ public sealed class Restaurant : AuditableEntity
 
     public bool IsActive { get; private set; }
 
-    public int? OwnerId => null;
+    /// <summary>The Restaurant Owner (a user id), or null while the restaurant is unowned. At most one per restaurant.</summary>
+    public int? OwnerId { get; private set; }
 
-    public byte[] RowVersion => [];
+    public byte[] RowVersion { get; private set; } = [];
 
     public IReadOnlyCollection<Product> Products => _products.AsReadOnly();
 
@@ -59,9 +60,17 @@ public sealed class Restaurant : AuditableEntity
         PickupAddress = pickupAddress ?? throw new ArgumentNullException(nameof(pickupAddress));
     }
 
+    /// <summary>Makes <paramref name="ownerId"/> the restaurant's single owner. The same owner again is a no-op.</summary>
     public void AssignOwner(int ownerId)
     {
-        throw new NotImplementedException();
+        Guard.Positive(ownerId, nameof(ownerId));
+
+        if (OwnerId == ownerId)
+        {
+            return;
+        }
+
+        OwnerId = ownerId;
     }
 
     public bool IsOpenAt(TimeOnly time)

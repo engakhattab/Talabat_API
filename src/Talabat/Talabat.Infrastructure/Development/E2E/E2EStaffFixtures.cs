@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Talabat.Application.Abstractions;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence;
@@ -8,15 +9,20 @@ using Talabat.Infrastructure.Persistence;
 namespace Talabat.Infrastructure.Development.E2E;
 
 /// <summary>
-/// The test Admin and the approved, online test delivery agent that <c>advance-order</c> acts as (design D14).
-/// Both are marker-owned, like the test customer: an existing account that is not owned is never taken over.
-/// Passwords come only from configuration (<c>E2E_ADMIN_PASSWORD</c>, <c>E2E_AGENT_PASSWORD</c>); without one the
-/// account still exists for <c>advance-order</c> but cannot sign in.
+/// The test Admin and the approved, online test delivery agent that <c>advance-order</c> acts as (design D14), and
+/// the test Restaurant Owner of Cairo Grill (spec 013).
+/// All are marker-owned, like the test customer: an existing account that is not owned is never taken over.
+/// Passwords come only from configuration (<c>E2E_ADMIN_PASSWORD</c>, <c>E2E_AGENT_PASSWORD</c>,
+/// <c>E2E_OWNER_PASSWORD</c>); without one the account still exists but cannot sign in.
 /// </summary>
 internal sealed class E2EStaffFixtures
 {
     internal const string AdminPasswordConfigurationKey = "E2E_ADMIN_PASSWORD";
     internal const string AgentPasswordConfigurationKey = "E2E_AGENT_PASSWORD";
+    internal const string OwnerPasswordConfigurationKey = "E2E_OWNER_PASSWORD";
+
+    /// <summary>The test Restaurant Owner owns the seeded restaurant 1, "Cairo Grill".</summary>
+    internal const int OwnedRestaurantId = 1;
 
     private readonly TalabatDbContext _dbContext;
     private readonly UserManager<User> _userManager;
@@ -38,6 +44,8 @@ internal sealed class E2EStaffFixtures
     private string AdminDisplayName => $"Talabat E2E Admin [{_options.Marker}]";
 
     private string AgentDisplayName => $"Talabat E2E Delivery Agent [{_options.Marker}]";
+
+    private string OwnerDisplayName => $"Talabat E2E Restaurant Owner [{_options.Marker}]";
 
     /// <summary>Creates or repairs both accounts. An unconfigured email leaves that account out.</summary>
     public async Task<StaffFixture> EnsureAsync(CancellationToken cancellationToken)
@@ -96,6 +104,69 @@ internal sealed class E2EStaffFixtures
         }
 
         return new StaffFixture(admin, agent);
+    }
+
+    /// <summary>
+    /// Creates or repairs the test Restaurant Owner (spec 013, E2E provisioner): marker-owned, granted the capability
+    /// through <see cref="IUserCapabilityService"/> (role and security stamp in step), owner of restaurant 1
+    /// "Cairo Grill", which is left listed. Returns null when no owner email is configured.
+    /// </summary>
+    public async Task<RestaurantOwnerFixture?> EnsureRestaurantOwnerAsync(
+        IUserCapabilityService capabilityService,
+        CancellationToken cancellationToken)
+    {
+        if (!IsConfigured(_options.RestaurantOwnerEmail))
+        {
+            return null;
+        }
+
+        var owner = await EnsureUserAsync(
+            _options.RestaurantOwnerEmail,
+            OwnerDisplayName,
+            _configuration[OwnerPasswordConfigurationKey],
+            "owner",
+            cancellationToken);
+
+        // The capability service reads the user through the database (soft-delete filter included), so a restored
+        // or newly created owner must be saved first.
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        var granted = await capabilityService.GrantRestaurantOwnerAsync(owner.Id, cancellationToken);
+        if (granted.IsFailure)
+        {
+            throw new E2EProvisioningException(
+                "owner_capability_grant_failed",
+                "The test Restaurant Owner could not be granted the Restaurant Owner capability.");
+        }
+
+        var restaurant = await _dbContext.Restaurants.SingleOrDefaultAsync(
+            candidate => candidate.Id == OwnedRestaurantId,
+            cancellationToken)
+            ?? throw new E2EProvisioningException(
+                "owner_restaurant_missing",
+                "Restaurant 1 (Cairo Grill), which the test Restaurant Owner owns, does not exist.");
+
+        restaurant.AssignOwner(owner.Id);
+        restaurant.Activate();
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return new RestaurantOwnerFixture(owner, restaurant.Id);
+    }
+
+    /// <summary>The existing marker-owned test Restaurant Owner and the restaurant they own, without changing them.</summary>
+    public async Task<RestaurantOwnerFixture?> FindRestaurantOwnerAsync(CancellationToken cancellationToken)
+    {
+        var owner = await FindOwnedAsync(_options.RestaurantOwnerEmail, OwnerDisplayName, cancellationToken);
+        if (owner is null)
+        {
+            return null;
+        }
+
+        var ownsRestaurant = await _dbContext.Restaurants.AnyAsync(
+            restaurant => restaurant.Id == OwnedRestaurantId && restaurant.OwnerId == owner.Id,
+            cancellationToken);
+
+        return ownsRestaurant ? new RestaurantOwnerFixture(owner, OwnedRestaurantId) : null;
     }
 
     /// <summary>The existing marker-owned accounts, without changing them.</summary>
@@ -211,4 +282,6 @@ internal sealed class E2EStaffFixtures
     }
 
     internal sealed record StaffFixture(User? Admin, User? Agent);
+
+    internal sealed record RestaurantOwnerFixture(User Owner, int RestaurantId);
 }

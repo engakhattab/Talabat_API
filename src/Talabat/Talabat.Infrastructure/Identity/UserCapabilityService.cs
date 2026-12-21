@@ -230,11 +230,78 @@ public sealed class UserCapabilityService : IUserCapabilityService
         }
     }
 
-    public Task<UseCaseResult<int>> GrantRestaurantOwnerAsync(
+    public async Task<UseCaseResult<int>> GrantRestaurantOwnerAsync(
         int userId,
         CancellationToken ct = default)
     {
-        throw new NotImplementedException();
+        try
+        {
+            var transaction = await EnsureTransactionAsync(ct);
+            var user = await _userManager.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+
+            if (user is null || !user.IsActive || user.IsDeleted)
+            {
+                await RollbackAsync(transaction);
+                return UseCaseResult<int>.Failure(
+                    new ApplicationError(ApplicationErrorCodes.UserNotFound, ApplicationErrorCategory.NotFound, "User not found."));
+            }
+
+            var alreadyGranted = user.UserType.HasFlag(UserType.RestaurantOwner)
+                && await _userManager.IsInRoleAsync(user, IdentityRoleNames.RestaurantOwner);
+            if (alreadyGranted)
+            {
+                // Idempotent: nothing changed, so live sessions keep their security stamp.
+                await CommitOrReleaseAsync(transaction);
+                return UseCaseResult<int>.Success(user.Id);
+            }
+
+            user.GrantRestaurantOwner();
+            await _dbContext.SaveChangesAsync(ct);
+
+            IdentityResult roleResult;
+            try
+            {
+                roleResult = await SynchronizeCapabilityRolesAsync(user);
+            }
+            catch (InvalidOperationException ex)
+            {
+                await RollbackAsync(transaction);
+                return UseCaseResult<int>.Failure(
+                    new ApplicationError(ApplicationErrorCodes.IdentityOperationFailed, ApplicationErrorCategory.Conflict, ex.Message));
+            }
+
+            if (!roleResult.Succeeded)
+            {
+                await RollbackAsync(transaction);
+                return UseCaseResult<int>.Failure(
+                    MapIdentityErrors(roleResult, ApplicationErrorCategory.Conflict));
+            }
+
+            var stampResult = await _userManager.UpdateSecurityStampAsync(user);
+            if (!stampResult.Succeeded)
+            {
+                await RollbackAsync(transaction);
+                return UseCaseResult<int>.Failure(
+                    MapIdentityErrors(stampResult, ApplicationErrorCategory.Conflict));
+            }
+
+            await CommitOrReleaseAsync(transaction);
+            return UseCaseResult<int>.Success(user.Id);
+        }
+        catch (DomainException ex)
+        {
+            return await FailAsync(ex);
+        }
+        catch (OperationCanceledException)
+        {
+            await RollbackAfterExceptionAsync();
+            throw;
+        }
+        catch
+        {
+            await RollbackAfterExceptionAsync();
+            throw;
+        }
     }
 
     public async Task<UseCaseResult<int>> ApproveDeliveryAgentAsync(
@@ -497,7 +564,8 @@ public sealed class UserCapabilityService : IUserCapabilityService
     {
         if (_dbContext.Database.CurrentTransaction is not null)
         {
-            var savepointName = $"sp_uc_{Guid.NewGuid():N}";
+            // SQL Server caps savepoint names at 32 characters: "sp_uc_" + 24 hex digits = 30.
+            var savepointName = $"sp_uc_{Guid.NewGuid():N}"[..30];
             await _dbContext.Database.CurrentTransaction.CreateSavepointAsync(savepointName, ct);
             _transactionContext = new TransactionContext(_dbContext.Database.CurrentTransaction, false, savepointName);
             return _dbContext.Database.CurrentTransaction;

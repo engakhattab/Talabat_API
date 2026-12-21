@@ -16,14 +16,14 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
 
 | Project | Notes |
 |---|---|
-| `Talabat.Domain` | Aggregates `User` (unified identity + customer/agent/admin capabilities), `Restaurant`/`Product`, `Cart`, `Order` (immutable, **no status**), `OrderFulfillment` (kitchen lifecycle, one per order, RowVersion), `Delivery` (8-state lifecycle, RowVersion). Repository interfaces live here. |
+| `Talabat.Domain` | Aggregates `User` (unified identity + customer/agent/admin/restaurant-owner capabilities), `Restaurant` (nullable owner, RowVersion)/`Product`, `Cart`, `Order` (immutable, **no status**), `OrderFulfillment` (kitchen lifecycle, one per order, RowVersion), `Delivery` (8-state lifecycle, RowVersion). Repository interfaces live here. |
 | `Talabat.Application` | Plain handler classes (no MediatR) registered in `DependencyInjection.cs`; return `UseCaseResult<T>`. |
 | `Talabat.Infrastructure` | `TalabatDbContext` (Identity DbContext over `User`), repositories, `UnitOfWork`, `UserCapabilityService`, migrations, E2E provisioner. |
 | `Talabat.Api.Shared` | Plumbing every API host uses: scope and persisted-capability authorization, `UseCaseResult` → ProblemDetails, `DomainExceptionHandler`. References only Application; never copy it into a host. |
 | `Talabat.API` | **Folder name ≠ assembly**: it builds `Talabat.Customer.API`. Routes `/api/me/*`, `/api/catalog/*`. |
 | `Talabat.Delivery.API` | Routes `/api/agent/*`. |
 | `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents) and `/api/orders/{id}/*` (act on a restaurant's behalf: accept, reject, start-preparing, mark-ready, cancel, release-agent). |
-| `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent test fixtures, `advance-order`, Delivery fixtures (`prepare-delivery` / `restore-delivery`). |
+| `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent/Restaurant Owner test fixtures, `advance-order`, Delivery fixtures (`prepare-delivery` / `restore-delivery`). |
 | `tests/*` | Domain, Application, Architecture, Infrastructure, Identity, Customer.API, Delivery.API, Admin.API. |
 
 ## Architecture rules (enforced by `tests/Talabat.ArchitectureTests`)
@@ -107,9 +107,9 @@ dotnet ef database update --project src/Talabat/Talabat.Infrastructure --startup
 
 Run from repo root with `ASPNETCORE_ENVIRONMENT=Development` (or `E2E`) and `E2E__Provisioning__Enabled=true`;
 refused in Production. Credentials come only from environment variables (never commit them): `E2E_CUSTOMER_EMAIL`,
-`E2E_CUSTOMER_PASSWORD`, and optionally `E2E_ADMIN_PASSWORD` / `E2E_AGENT_PASSWORD` (without them the test Admin and
-test agent exist but cannot sign in). The Admin/agent emails are `E2E:Provisioning:AdminEmail` /
-`DeliveryAgentEmail` in `Talabat.Identity/appsettings.json`.
+`E2E_CUSTOMER_PASSWORD`, and optionally `E2E_ADMIN_PASSWORD` / `E2E_AGENT_PASSWORD` / `E2E_OWNER_PASSWORD` (without
+them the test Admin, test agent and test Restaurant Owner exist but cannot sign in). Their emails are
+`E2E:Provisioning:AdminEmail` / `DeliveryAgentEmail` / `RestaurantOwnerEmail` in `Talabat.Identity/appsettings.json`.
 
 ```bash
 dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision prepare --output json
@@ -120,6 +120,10 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision restore-del
 
 - `prepare` also creates/repairs the test Admin and an approved, online test Delivery Agent (marker-owned; ids and
   emails in the JSON, never passwords).
+- `prepare` also creates/repairs the test Restaurant Owner (Phase 6, issue #71; marker-owned): grants the capability
+  through `IUserCapabilityService.GrantRestaurantOwnerAsync` (role + security stamp in step), makes them owner of
+  restaurant 1 "Cairo Grill" and leaves it listed. The JSON's `restaurantOwner` holds `id`, `email` and
+  `restaurantId`, never a password. A damaged fixture (capability, role, ownership or listing) is repaired.
 - `<state>` is `Accepted`, `Preparing`, `ReadyForPickup`, `PickedUp`, `OutForDelivery` or `Delivered`. It runs the real
   use cases step by step (restaurant steps as the Admin on the restaurant's behalf, delivery steps as the test agent),
   so every rule applies. Re-running a reached target is a no-op; going backwards (`order_past_target`) or advancing an
