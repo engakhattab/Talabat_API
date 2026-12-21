@@ -19,6 +19,7 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
 | `Talabat.Domain` | Aggregates `User` (unified identity + customer/agent/admin capabilities), `Restaurant`/`Product`, `Cart`, `Order` (immutable, **no status**), `OrderFulfillment` (kitchen lifecycle, one per order, RowVersion), `Delivery` (8-state lifecycle, RowVersion). Repository interfaces live here. |
 | `Talabat.Application` | Plain handler classes (no MediatR) registered in `DependencyInjection.cs`; return `UseCaseResult<T>`. |
 | `Talabat.Infrastructure` | `TalabatDbContext` (Identity DbContext over `User`), repositories, `UnitOfWork`, `UserCapabilityService`, migrations, E2E provisioner. |
+| `Talabat.Api.Shared` | Plumbing every API host uses: scope and persisted-capability authorization, `UseCaseResult` → ProblemDetails, `DomainExceptionHandler`. References only Application; never copy it into a host. |
 | `Talabat.API` | **Folder name ≠ assembly**: it builds `Talabat.Customer.API`. Routes `/api/me/*`, `/api/catalog/*`. |
 | `Talabat.Delivery.API` | Routes `/api/agent/*`. |
 | `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents) and `/api/orders/{id}/*` (act on a restaurant's behalf: accept, reject, start-preparing, mark-ready, cancel, release-agent). |

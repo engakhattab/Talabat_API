@@ -7,7 +7,7 @@ using Talabat.Customer.API.Auth;
 using Talabat.Application.Customers.GetProfile;
 using Talabat.Application.Customers.UpdateProfile;
 using Talabat.Customer.API.Contracts.Customer;
-using Talabat.Customer.API.Extensions;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Customer.API.Middleware;
 
 namespace Talabat.Customer.API.Controllers;

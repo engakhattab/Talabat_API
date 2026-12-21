@@ -4,7 +4,7 @@ using Talabat.Application.Abstractions;
 using Talabat.Application.DeliveryAgents.ApplicantProfile;
 using Talabat.Delivery.API.Auth;
 using Talabat.Delivery.API.Contracts.ApplicantProfile;
-using Talabat.Delivery.API.Extensions;
+using Talabat.Api.Shared.Extensions;
 
 namespace Talabat.Delivery.API.Controllers;
 

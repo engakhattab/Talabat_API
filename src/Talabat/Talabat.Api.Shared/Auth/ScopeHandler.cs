@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 
-namespace Talabat.Customer.API.Auth;
+namespace Talabat.Api.Shared.Auth;
 
 public sealed class ScopeHandler : AuthorizationHandler<ScopeRequirement>
 {

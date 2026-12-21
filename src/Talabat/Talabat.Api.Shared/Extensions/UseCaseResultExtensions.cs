@@ -1,12 +1,27 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Talabat.Application.Common.Results;
 
-namespace Talabat.Delivery.API.Extensions;
+namespace Talabat.Api.Shared.Extensions;
 
 public static class UseCaseResultExtensions
 {
     public static IActionResult ToActionResult<T>(
         this UseCaseResult<T> result,
+        Func<T, IActionResult> onSuccess)
+    {
+        if (result.IsSuccess)
+        {
+            return onSuccess(result.Value);
+        }
+
+        return MapError(result.Error!);
+    }
+
+    public static IActionResult ToCreatedAtAction<T>(
+        this UseCaseResult<T> result,
+        string actionName,
+        object routeValues,
         Func<T, IActionResult> onSuccess)
     {
         if (result.IsSuccess)

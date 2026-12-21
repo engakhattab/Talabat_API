@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Talabat.Api.Shared.Auth;
+using Talabat.Api.Shared.Middleware;
 using Talabat.Application;
 using Talabat.Application.Abstractions;
 using Talabat.Delivery.API.Auth;
@@ -145,7 +147,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<TalabatDbContext>();
 
-builder.Services.AddExceptionHandler<Talabat.Delivery.API.Middleware.DomainExceptionHandler>();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
 var app = builder.Build();
 
