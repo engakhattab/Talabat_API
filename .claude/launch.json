@@ -30,6 +30,13 @@
       "url": "https://localhost:7310"
     },
     {
+      "name": "owner-api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Talabat/Talabat.RestaurantOwner.API", "--launch-profile", "https"],
+      "port": 7410,
+      "url": "https://localhost:7410"
+    },
+    {
       "name": "customer-web",
       "runtimeExecutable": "cmd.exe",
       "runtimeArgs": ["/d", "/s", "/c", "set PATH=C:\\PROGRA~1\\nodejs;%PATH%&& cd /d ..\\talabat-frontend\\talabat-web&& npm run start -- customer"],

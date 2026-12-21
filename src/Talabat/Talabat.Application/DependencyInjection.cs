@@ -6,6 +6,8 @@ using Talabat.Application.Basket.RemoveItem;
 using Talabat.Application.Basket.UpdateQuantity;
 using Talabat.Application.Catalog.BrowseRestaurants;
 using Talabat.Application.Catalog.GetRestaurantMenu;
+using Talabat.Application.RestaurantOwners.GetMyRestaurant;
+using Talabat.Application.RestaurantOwners.GetMyRestaurants;
 using Talabat.Application.Customers.AddAddress;
 using Talabat.Application.Customers.CreateProfile;
 using Talabat.Application.Customers.GetProfile;
@@ -52,6 +54,8 @@ public static class DependencyInjection
         // Catalog
         services.AddScoped<BrowseRestaurantsHandler>();
         services.AddScoped<GetRestaurantMenuHandler>();
+        services.AddScoped<GetMyRestaurantsHandler>();
+        services.AddScoped<GetMyRestaurantHandler>();
 
         // Basket
         services.AddScoped<GetCartHandler>();

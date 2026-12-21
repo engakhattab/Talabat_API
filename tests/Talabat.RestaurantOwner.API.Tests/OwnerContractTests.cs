@@ -41,4 +41,41 @@ public sealed class OwnerContractTests : IClassFixture<OwnerWebApplicationFactor
             Assert.Equal(["owner.api"], requirement.GetProperty("oauth2").EnumerateArray().Select(s => s.GetString()));
         }
     }
+
+    // Phase 7 generates a typed client from this document: an id described only by a pattern would come out as a
+    // string (prior art: the Customer and Delivery document-quality tests).
+    [Fact]
+    public async Task Numeric_schemas_declare_their_openapi_type()
+    {
+        using var client = _factory.CreateClient();
+        using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
+
+        AssertNumericSchemasDeclareTypes(document.RootElement, "$");
+    }
+
+    private static void AssertNumericSchemasDeclareTypes(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            if (element.TryGetProperty("format", out var format) &&
+                format.GetString() is "int32" or "int64" or "float" or "double" or "decimal")
+            {
+                var expectedType = format.GetString() is "int32" or "int64" ? "integer" : "number";
+                Assert.True(element.TryGetProperty("type", out var type), $"Numeric schema at {path} lacks a type.");
+                Assert.Equal(expectedType, type.GetString());
+            }
+
+            foreach (var property in element.EnumerateObject())
+            {
+                AssertNumericSchemasDeclareTypes(property.Value, $"{path}.{property.Name}");
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                AssertNumericSchemasDeclareTypes(item, $"{path}[]");
+            }
+        }
+    }
 }
