@@ -5,6 +5,75 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/owner/orders/{orderId}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "GetOwnedOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOrderResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "owner.api"
+            ]
+          }
+        ]
+      }
+    },
     "/api/owner/restaurants": {
       "get": {
         "tags": [
@@ -123,10 +192,214 @@
           }
         ]
       }
+    },
+    "/api/owner/restaurants/{restaurantId}/orders/active": {
+      "get": {
+        "tags": [
+          "Restaurants"
+        ],
+        "operationId": "GetActiveOrders",
+        "parameters": [
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnerActiveOrderResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "owner.api"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/owner/restaurants/{restaurantId}/orders/history": {
+      "get": {
+        "tags": [
+          "Restaurants"
+        ],
+        "operationId": "GetOrderHistory",
+        "parameters": [
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerOrderHistoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "owner.api"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "CancellationActor": {
+        "enum": [
+          "Customer",
+          "Restaurant",
+          "Admin",
+          "System",
+          null
+        ]
+      },
+      "DeliveryStatus": {
+        "enum": [
+          "PendingAssignment",
+          "Assigned",
+          "ArrivedAtRestaurant",
+          "PickedUp",
+          "OutForDelivery",
+          "Delivered",
+          "Cancelled",
+          "Failed",
+          null
+        ]
+      },
+      "FulfillmentReasonCode": {
+        "enum": [
+          "ItemsUnavailable",
+          "RestaurantBusy",
+          "RestaurantClosing",
+          "KitchenIssue",
+          "ChangedMind",
+          "OrderedByMistake",
+          "CustomerRequested",
+          "RestaurantRequested",
+          "RestaurantUnresponsive",
+          "NoDeliveryAgentAvailable",
+          "SuspectedFraud",
+          "AcceptanceTimeout",
+          "Other",
+          "CustomerUnreachable",
+          "WrongAddress",
+          "CustomerRefused",
+          null
+        ]
+      },
       "OpeningHoursResponse": {
         "required": [
           "opensAt",
@@ -143,6 +416,17 @@
             "format": "time"
           }
         }
+      },
+      "OrderFulfillmentStatus": {
+        "enum": [
+          "AwaitingRestaurant",
+          "Accepted",
+          "Preparing",
+          "ReadyForPickup",
+          "HandedOver",
+          "Rejected",
+          "Cancelled"
+        ]
       },
       "OwnedRestaurantDetailsResponse": {
         "required": [
@@ -215,6 +499,214 @@
           },
           "openingHours": {
             "$ref": "#/components/schemas/OpeningHoursResponse"
+          }
+        }
+      },
+      "OwnerActiveOrderResponse": {
+        "required": [
+          "id",
+          "restaurantId",
+          "placedAt",
+          "items",
+          "total",
+          "fulfillmentStatus",
+          "customerFirstName",
+          "deliveryStatus",
+          "deliveryAgentFirstName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "restaurantId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerOrderLineResponse"
+            }
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": "number",
+            "format": "double"
+          },
+          "fulfillmentStatus": {
+            "$ref": "#/components/schemas/OrderFulfillmentStatus"
+          },
+          "customerFirstName": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryStatus"
+              }
+            ],
+            "nullable": true
+          },
+          "deliveryAgentFirstName": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OwnerOrderHistoryResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerOrderResponse"
+            }
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OwnerOrderLineResponse": {
+        "required": [
+          "productId",
+          "name",
+          "quantity",
+          "unitPrice",
+          "lineTotal"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": "number",
+            "format": "double"
+          },
+          "lineTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "OwnerOrderResponse": {
+        "required": [
+          "id",
+          "restaurantId",
+          "placedAt",
+          "items",
+          "total",
+          "fulfillmentStatus",
+          "customerFirstName",
+          "deliveryStatus",
+          "deliveryAgentFirstName",
+          "cancelledBy",
+          "reasonCode",
+          "reasonNote"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "restaurantId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerOrderLineResponse"
+            }
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": "number",
+            "format": "double"
+          },
+          "fulfillmentStatus": {
+            "$ref": "#/components/schemas/OrderFulfillmentStatus"
+          },
+          "customerFirstName": {
+            "type": "string"
+          },
+          "deliveryStatus": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryStatus"
+              }
+            ],
+            "nullable": true
+          },
+          "deliveryAgentFirstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CancellationActor"
+              }
+            ],
+            "nullable": true
+          },
+          "reasonCode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FulfillmentReasonCode"
+              }
+            ],
+            "nullable": true
+          },
+          "reasonNote": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -291,6 +783,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Orders"
+    },
     {
       "name": "Restaurants"
     }
