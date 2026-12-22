@@ -251,6 +251,8 @@ public sealed class OwnerRestaurantSettingsTests : IClassFixture<OwnerWebApplica
     {
         var ownerId = await _factory.CreateUserAsync(UserType.RestaurantOwner);
         var (otherOwnerId, foreignId) = await ArrangeRestaurantAsync();
+        await ArrangeSoTheCommandWouldChangeAsync(action, foreignId);
+        var before = await ReadRestaurantStateAsync(foreignId);
         using var client = _factory.CreateAuthenticatedClient(ownerId);
 
         using var foreign = await SendAsync(client, action, foreignId);
@@ -266,9 +268,10 @@ public sealed class OwnerRestaurantSettingsTests : IClassFixture<OwnerWebApplica
             Assert.Equal(missingBody.GetProperty(member).ToString(), foreignBody.GetProperty(member).ToString());
         }
 
+        Assert.Equal(before, await ReadRestaurantStateAsync(foreignId));
         using var otherClient = _factory.CreateAuthenticatedClient(otherOwnerId);
         var untouched = await GetDetailsAsync(otherClient, foreignId);
-        Assert.False(untouched.GetProperty("isPaused").GetBoolean());
+        Assert.Equal(before.IsPaused, untouched.GetProperty("isPaused").GetBoolean());
         Assert.Equal("09:00:00", untouched.GetProperty("openingHours").GetProperty("opensAt").GetString());
     }
 
@@ -279,11 +282,14 @@ public sealed class OwnerRestaurantSettingsTests : IClassFixture<OwnerWebApplica
     public async Task Command_on_an_unowned_seeded_restaurant_is_not_found(string action)
     {
         var ownerId = await _factory.CreateUserAsync(UserType.RestaurantOwner);
+        await ArrangeSoTheCommandWouldChangeAsync(action, 1);
+        var before = await ReadRestaurantStateAsync(1);
         using var client = _factory.CreateAuthenticatedClient(ownerId);
 
         using var response = await SendAsync(client, action, 1);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(before, await ReadRestaurantStateAsync(1));
     }
 
     [Theory]
@@ -350,6 +356,34 @@ public sealed class OwnerRestaurantSettingsTests : IClassFixture<OwnerWebApplica
             $"{response.RequestMessage?.Method} {response.RequestMessage?.RequestUri}: {(int)response.StatusCode} {content}");
         return JsonDocument.Parse(content).RootElement.Clone();
     }
+
+    /// <summary>
+    /// Puts the restaurant in the state <paramref name="action"/> would change (paused before a resume, not paused
+    /// before a pause), so a refused command that still wrote something cannot hide behind a no-op.
+    /// </summary>
+    private async Task ArrangeSoTheCommandWouldChangeAsync(string action, int restaurantId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var restaurant = await db.Restaurants.SingleAsync(r => r.Id == restaurantId);
+        if (action == "resume") restaurant.Pause(); else restaurant.Resume();
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>The stored settings and row version, read straight from the database (the owner cannot read it).</summary>
+    private async Task<RestaurantState> ReadRestaurantStateAsync(int restaurantId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var restaurant = await db.Restaurants.AsNoTracking().SingleAsync(r => r.Id == restaurantId);
+        return new RestaurantState(
+            restaurant.IsPaused,
+            restaurant.OpeningHours.Start,
+            restaurant.OpeningHours.End,
+            Convert.ToBase64String(restaurant.RowVersion));
+    }
+
+    private sealed record RestaurantState(bool IsPaused, TimeOnly OpensAt, TimeOnly ClosesAt, string RowVersion);
 
     private async Task<OrderFulfillmentStatus> ReadFulfillmentStatusAsync(int orderId)
     {
