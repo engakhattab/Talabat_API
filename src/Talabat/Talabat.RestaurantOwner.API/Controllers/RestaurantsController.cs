@@ -31,6 +31,7 @@ public sealed class RestaurantsController : ControllerBase
     private readonly PauseRestaurantHandler _pause;
     private readonly ResumeRestaurantHandler _resume;
     private readonly UpdateOpeningHoursHandler _updateOpeningHours;
+    private readonly UpdateDescriptionHandler _updateDescription;
 
     public RestaurantsController(
         ICurrentUser currentUser,
@@ -40,11 +41,13 @@ public sealed class RestaurantsController : ControllerBase
         GetRestaurantOrderHistoryHandler getOrderHistory,
         PauseRestaurantHandler pause,
         ResumeRestaurantHandler resume,
-        UpdateOpeningHoursHandler updateOpeningHours)
+        UpdateOpeningHoursHandler updateOpeningHours,
+        UpdateDescriptionHandler updateDescription)
     {
         _pause = pause ?? throw new ArgumentNullException(nameof(pause));
         _resume = resume ?? throw new ArgumentNullException(nameof(resume));
         _updateOpeningHours = updateOpeningHours ?? throw new ArgumentNullException(nameof(updateOpeningHours));
+        _updateDescription = updateDescription ?? throw new ArgumentNullException(nameof(updateDescription));
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _getMyRestaurants = getMyRestaurants ?? throw new ArgumentNullException(nameof(getMyRestaurants));
         _getMyRestaurant = getMyRestaurant ?? throw new ArgumentNullException(nameof(getMyRestaurant));
@@ -188,6 +191,33 @@ public sealed class RestaurantsController : ControllerBase
 
         var result = await _updateOpeningHours.Handle(
             new UpdateOpeningHoursCommand(ownerId, restaurantId, request.OpensAt, request.ClosesAt),
+            cancellationToken);
+        return result.ToActionResult(restaurant => Ok(ToResponse(restaurant)));
+    }
+
+    /// <summary>
+    /// Replaces the description. The name and pickup address stay with the platform. Returns the restaurant as it now is.
+    /// </summary>
+    [HttpPut("{restaurantId:int}/description", Name = "UpdateDescription")]
+    [ProducesResponseType<OwnedRestaurantDetailsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateDescription(
+        int restaurantId,
+        UpdateDescriptionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_currentUser.UserId is not { } ownerId)
+        {
+            return Forbid();
+        }
+
+        var result = await _updateDescription.Handle(
+            new UpdateDescriptionCommand(ownerId, restaurantId, request.Description),
             cancellationToken);
         return result.ToActionResult(restaurant => Ok(ToResponse(restaurant)));
     }

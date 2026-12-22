@@ -7,8 +7,8 @@ using Talabat.Domain.Interfaces;
 namespace Talabat.Application.RestaurantOwners.RestaurantSettings;
 
 /// <summary>
-/// The shape of every owner settings command (spec 013 "Catalog and settings commands"): an ownership-scoped load of the
-/// restaurant, one domain transition, one save, then the restaurant's details as they now are. Another owner's
+/// The shape of every owner catalog and settings command (spec 013 "Catalog and settings commands"): an ownership-scoped
+/// load of the restaurant, one domain transition, one save, then what changed as it is now stored. Another owner's
 /// restaurant and a missing one give the same <see cref="ApplicationErrorCodes.RestaurantNotFound"/> (blueprint D5),
 /// and nothing is changed or saved for them.
 /// </summary>
@@ -28,10 +28,60 @@ public sealed class OwnedRestaurantScope
         _queries = queries ?? throw new ArgumentNullException(nameof(queries));
     }
 
+    /// <summary>Changes the restaurant itself and returns its details.</summary>
     public async Task<UseCaseResult<OwnedRestaurantDetails>> UpdateAsync(
         int ownerId,
         int restaurantId,
         Action<Restaurant> transition,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(transition);
+
+        var changed = await ChangeAsync(
+            ownerId,
+            restaurantId,
+            restaurant =>
+            {
+                transition(restaurant);
+                return restaurant;
+            },
+            cancellationToken);
+        if (changed.IsFailure)
+        {
+            return UseCaseResult<OwnedRestaurantDetails>.Failure(changed.Error!);
+        }
+
+        var details = await _queries.GetOwnedRestaurantAsync(ownerId, restaurantId, cancellationToken);
+        return details is null
+            ? RestaurantNotFound<OwnedRestaurantDetails>()
+            : UseCaseResult<OwnedRestaurantDetails>.Success(details);
+    }
+
+    /// <summary>Changes one product (the one <paramref name="transition"/> returns) and returns it.</summary>
+    public async Task<UseCaseResult<OwnedProduct>> UpdateProductAsync(
+        int ownerId,
+        int restaurantId,
+        Func<Restaurant, Product> transition,
+        CancellationToken cancellationToken)
+    {
+        var changed = await ChangeAsync(ownerId, restaurantId, transition, cancellationToken);
+        if (changed.IsFailure)
+        {
+            return UseCaseResult<OwnedProduct>.Failure(changed.Error!);
+        }
+
+        // Read after the save: a new product has its id only now, and the price is shown as it was stored.
+        var product = await _queries.GetOwnedProductAsync(ownerId, restaurantId, changed.Value.Id, cancellationToken);
+        return product is null
+            ? UseCaseResult<OwnedProduct>.Failure(DomainExceptionMapper.Map(new ProductNotFoundException()))
+            : UseCaseResult<OwnedProduct>.Success(product);
+    }
+
+    /// <summary>The ownership check, the transition and the save; returns what the transition returned.</summary>
+    public async Task<UseCaseResult<T>> ChangeAsync<T>(
+        int ownerId,
+        int restaurantId,
+        Func<Restaurant, T> transition,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(transition);
@@ -41,25 +91,24 @@ public sealed class OwnedRestaurantScope
             : null;
         if (restaurant is null || restaurant.OwnerId != ownerId)
         {
-            return NotFound();
+            return RestaurantNotFound<T>();
         }
 
+        T changed;
         try
         {
-            transition(restaurant);
+            changed = transition(restaurant);
         }
         catch (Exception exception) when (exception is DomainException or ArgumentException)
         {
-            return UseCaseResult<OwnedRestaurantDetails>.Failure(DomainExceptionMapper.Map(exception));
+            return UseCaseResult<T>.Failure(DomainExceptionMapper.Map(exception));
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var details = await _queries.GetOwnedRestaurantAsync(ownerId, restaurantId, cancellationToken);
-        return details is null ? NotFound() : UseCaseResult<OwnedRestaurantDetails>.Success(details);
+        return UseCaseResult<T>.Success(changed);
     }
 
-    private static UseCaseResult<OwnedRestaurantDetails> NotFound() =>
-        UseCaseResult<OwnedRestaurantDetails>.Failure(
+    private static UseCaseResult<T> RestaurantNotFound<T>() =>
+        UseCaseResult<T>.Failure(
             DomainExceptionMapper.NotFound(ApplicationErrorCodes.RestaurantNotFound, "Restaurant was not found."));
 }

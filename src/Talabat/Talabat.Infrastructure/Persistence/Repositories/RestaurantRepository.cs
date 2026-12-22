@@ -73,7 +73,7 @@ public sealed class RestaurantRepository : IRestaurantRepository
     {
         return await _dbContext.Products
             .AsNoTracking()
-            .Where(product => product.RestaurantId == restaurantId && product.Id == productId)
+            .Where(product => product.RestaurantId == restaurantId && product.Id == productId && !product.IsRemoved)
             .Select(product => new CatalogProductSnapshot(
                 product.Id,
                 product.RestaurantId,

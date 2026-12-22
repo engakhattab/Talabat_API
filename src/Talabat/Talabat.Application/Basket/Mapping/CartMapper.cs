@@ -15,9 +15,12 @@ public static class CartMapper
         ArgumentNullException.ThrowIfNull(cart);
         ArgumentNullException.ThrowIfNull(restaurant);
 
-        var currentPrices = restaurant.Products.ToDictionary(
-            product => product.Id,
-            product => product.CurrentPrice);
+        // A line may outlive its product: a Removed product keeps its last price here, so the customer can still open the
+        // cart and take the line out. Checkout is what refuses it (unavailableItems).
+        var currentPrices = cart.Items
+            .Select(item => (item.ProductId, Price: restaurant.FindLastPrice(item.ProductId)))
+            .Where(line => line.Price is not null)
+            .ToDictionary(line => line.ProductId, line => line.Price!);
 
         var total = cart.GetTotal(currentPrices);
 

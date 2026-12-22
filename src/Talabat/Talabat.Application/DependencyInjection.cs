@@ -11,6 +11,8 @@ using Talabat.Application.RestaurantOwners.GetMyRestaurants;
 using Talabat.Application.RestaurantOwners.GetActiveOrders;
 using Talabat.Application.RestaurantOwners.GetRestaurantOrderHistory;
 using Talabat.Application.RestaurantOwners.GetOwnedOrder;
+using Talabat.Application.RestaurantOwners.CatalogCommands;
+using Talabat.Application.RestaurantOwners.GetOwnedProducts;
 using Talabat.Application.RestaurantOwners.OrderCommands;
 using Talabat.Application.RestaurantOwners.RestaurantSettings;
 using Talabat.Application.Customers.AddAddress;
@@ -137,6 +139,14 @@ public static class DependencyInjection
         services.AddScoped<PauseRestaurantHandler>();
         services.AddScoped<ResumeRestaurantHandler>();
         services.AddScoped<UpdateOpeningHoursHandler>();
+        services.AddScoped<UpdateDescriptionHandler>();
+
+        // Restaurant Owner catalog: the read, then one handler per product command over the same scope
+        services.AddScoped<GetOwnedProductsHandler>();
+        services.AddScoped<AddProductHandler>();
+        services.AddScoped<UpdateProductHandler>();
+        services.AddScoped<SetProductAvailabilityHandler>();
+        services.AddScoped<RemoveProductHandler>();
 
         // Domain Services
         services.AddScoped<CheckoutDomainService>();

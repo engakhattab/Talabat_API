@@ -27,6 +27,7 @@ public static class DomainExceptionMapper
             DeliveryNotAssignedException ex => Conflict(ex.GetType().Name, ex.Message),
             DeliveryTerminalStateException ex => Conflict(ex.GetType().Name, ex.Message),
             DuplicateAddressException ex => Conflict(ApplicationErrorCodes.DuplicateAddress, ex.Message),
+            DuplicateProductException ex => Conflict(ApplicationErrorCodes.DuplicateProduct, ex.Message),
             EmptyCartCheckoutException ex => Validation(ApplicationErrorCodes.EmptyCart, ex.Message),
             InvalidDeliveryStatusTransitionException ex => Conflict(ex.GetType().Name, ex.Message),
             InvalidDeliveryTimestampException ex => Validation(ex.GetType().Name, ex.Message),

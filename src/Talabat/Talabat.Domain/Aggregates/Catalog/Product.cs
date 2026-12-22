@@ -20,6 +20,12 @@ public sealed class Product : AuditableEntity
 
     public string? ImageUrl { get; private set; }
 
+    /// <summary>
+    /// Removed: taken off the catalog for good (CONTEXT.md). The row stays because past orders and open carts refer to
+    /// it; <see cref="Restaurant"/> keeps it out of every lookup. Not the audit soft delete, which can be restored.
+    /// </summary>
+    public bool IsRemoved { get; private set; }
+
     private Product()
     {
         Name = string.Empty;
@@ -41,6 +47,23 @@ public sealed class Product : AuditableEntity
         CurrentPrice = currentPrice ?? throw new ArgumentNullException(nameof(currentPrice));
         ImageUrl = Guard.OptionalText(imageUrl);
         IsAvailable = isAvailable;
+    }
+
+    internal void Edit(string name, string description, Money currentPrice)
+    {
+        // Every value is checked before the first one is assigned, so a refused edit changes nothing.
+        var newName = Guard.RequiredText(name, nameof(name));
+        var newDescription = Guard.RequiredText(description, nameof(description));
+        ArgumentNullException.ThrowIfNull(currentPrice);
+
+        Name = newName;
+        Description = newDescription;
+        CurrentPrice = currentPrice;
+    }
+
+    internal void Remove()
+    {
+        IsRemoved = true;
     }
 
     internal void ChangeCurrentPrice(Money currentPrice)

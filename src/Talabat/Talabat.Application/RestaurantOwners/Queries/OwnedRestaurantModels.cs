@@ -27,3 +27,12 @@ public sealed record OwnedRestaurantDetails(
     bool IsOpen,
     OwnedRestaurantOpeningHours OpeningHours,
     OwnedRestaurantPickupAddress PickupAddress);
+
+/// <summary>One product of the owner's catalog. <see cref="ImageUrl"/> is the stored path (the owner cannot edit it).</summary>
+public sealed record OwnedProduct(
+    int Id,
+    string Name,
+    string Description,
+    decimal Price,
+    bool IsAvailable,
+    string? ImageUrl);

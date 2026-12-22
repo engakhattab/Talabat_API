@@ -252,6 +252,11 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("IsRemoved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -271,7 +276,8 @@ namespace Talabat.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RestaurantId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("UX_Products_RestaurantId_Name");
+                        .HasDatabaseName("UX_Products_RestaurantId_Name")
+                        .HasFilter("[IsRemoved] = 0");
 
                     b.ToTable("Products", null, t =>
                         {
