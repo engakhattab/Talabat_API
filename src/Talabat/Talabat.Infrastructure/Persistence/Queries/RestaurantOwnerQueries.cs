@@ -160,6 +160,22 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
         return row is null ? null : (await WithLinesAsync([row], cancellationToken)).Single();
     }
 
+    public async Task<int?> GetOwnedOrderRestaurantIdAsync(
+        int ownerId,
+        int orderId,
+        CancellationToken cancellationToken = default)
+    {
+        // The fulfillment carries the order's restaurant. The soft-delete query filters on fulfillments and restaurants
+        // apply, so a deleted order or restaurant is not found.
+        return await _dbContext.OrderFulfillments
+            .AsNoTracking()
+            .Where(fulfillment => fulfillment.OrderId == orderId &&
+                _dbContext.Restaurants.Any(restaurant =>
+                    restaurant.Id == fulfillment.RestaurantId && restaurant.OwnerId == ownerId))
+            .Select(fulfillment => (int?)fulfillment.RestaurantId)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     private static readonly OrderFulfillmentStatus[] ActiveStatuses =
     [
         OrderFulfillmentStatus.AwaitingRestaurant,
