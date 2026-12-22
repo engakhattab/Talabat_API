@@ -64,6 +64,13 @@ public sealed class Restaurant : AuditableEntity
         PickupAddress = pickupAddress ?? throw new ArgumentNullException(nameof(pickupAddress));
     }
 
+    public void UpdateDescription(string description) => throw new NotImplementedException();
+
+    public void UpdateProduct(int productId, string name, string description, Money currentPrice) =>
+        throw new NotImplementedException();
+
+    public void RemoveProduct(int productId) => throw new NotImplementedException();
+
     /// <summary>Makes <paramref name="ownerId"/> the restaurant's single owner. The same owner again is a no-op.</summary>
     public void AssignOwner(int ownerId)
     {

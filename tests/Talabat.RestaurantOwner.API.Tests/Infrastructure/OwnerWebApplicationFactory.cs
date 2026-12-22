@@ -28,6 +28,9 @@ public sealed class OwnerWebApplicationFactory : WebApplicationFactory<Program>
 
     private string? _connectionString;
 
+    /// <summary>Makes two requests' saves meet, so a write race is certain rather than lucky. Idle unless armed.</summary>
+    public SaveRendezvous SaveRendezvous { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
@@ -45,6 +48,7 @@ public sealed class OwnerWebApplicationFactory : WebApplicationFactory<Program>
                 options.UseSqlServer(_connectionString);
                 var interceptor = serviceProvider.GetService<Talabat.Infrastructure.Persistence.Auditing.AuditableEntitySaveChangesInterceptor>();
                 if (interceptor is not null) options.AddInterceptors(interceptor);
+                options.AddInterceptors(SaveRendezvous);
             });
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(new FixedClock(FixedUtcNow));

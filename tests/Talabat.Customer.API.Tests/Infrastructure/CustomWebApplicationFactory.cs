@@ -129,6 +129,15 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         db.SaveChanges();
     }
 
+    /// <summary>Changes a restaurant's catalog through its domain transitions, as its owner would (spec 013 Q14).</summary>
+    public void EditCatalog(int restaurantId, Action<Restaurant> edit)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        edit(db.Restaurants.Include("_products").Single(item => item.Id == restaurantId));
+        db.SaveChanges();
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
