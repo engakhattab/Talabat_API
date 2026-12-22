@@ -77,6 +77,36 @@ public sealed class AddressEndpointTests : IClassFixture<CustomWebApplicationFac
         await AssertIsTheSavedAddressAsync(client, returned);
     }
 
+    [Fact]
+    public async Task Adding_a_non_default_address_returns_the_new_address_when_another_is_saved()
+    {
+        var (customerId, savedAddressId) = _factory.CreateCustomerWithAddress();
+        var client = CreateCustomerClient(customerId);
+
+        var returned = await AddAddressAsync(client, "85 Office Street", "86", floor: null, makeDefault: false);
+
+        Assert.NotEqual(savedAddressId, returned.GetProperty("id").GetInt32());
+        AssertAddress(returned, "85 Office Street", "86", floor: null, isDefault: false);
+        await AssertIsTheSavedAddressAsync(client, returned);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Adding_a_first_address_returns_it(bool makeDefault)
+    {
+        var client = CreateCustomerClient(_factory.CreateUserWithoutProfile());
+        var profile = await client.PostAsJsonAsync(
+            "/api/me/profile",
+            new { FullName = "First Address Customer", Age = 30, PhoneNumber = (string?)null });
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+
+        var returned = await AddAddressAsync(client, "1 First Street", "1", floor: "2", makeDefault);
+
+        AssertAddress(returned, "1 First Street", "1", floor: "2", isDefault: makeDefault);
+        await AssertIsTheSavedAddressAsync(client, returned);
+    }
+
     private HttpClient CreateCustomerClient(int customerId)
     {
         var client = _factory.CreateClient();
