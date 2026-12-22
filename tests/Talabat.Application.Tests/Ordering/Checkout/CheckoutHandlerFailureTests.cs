@@ -89,6 +89,35 @@ public sealed class CheckoutHandlerFailureTests
         Assert.Equal(ApplicationErrorCodes.RestaurantClosed, result.Error?.Code);
     }
 
+    // Spec 013 Q13 (issue #75): the checkout domain service treats a paused restaurant exactly like one outside its
+    // opening hours.
+    [Fact]
+    public async Task Handle_ReturnsRestaurantClosedWhenRestaurantPausedWithinItsHours()
+    {
+        var fixture = CreateFixture();
+        fixture.Restaurant.Pause();
+
+        var result = await fixture.Handler.Handle(new CheckoutCommand(1, 1));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ApplicationErrorCategory.Unavailable, result.Error?.Category);
+        Assert.Equal(ApplicationErrorCodes.RestaurantClosed, result.Error?.Code);
+    }
+
+    // An unlisted restaurant keeps failing as inactive even when it is also paused: Listed is checked first.
+    [Fact]
+    public async Task Handle_ReturnsRestaurantInactiveWhenRestaurantUnlistedAndPaused()
+    {
+        var fixture = CreateFixture();
+        fixture.Restaurant.Pause();
+        fixture.Restaurant.Deactivate();
+
+        var result = await fixture.Handler.Handle(new CheckoutCommand(1, 1));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ApplicationErrorCodes.RestaurantInactive, result.Error?.Code);
+    }
+
     private static CheckoutFixture CreateFixture(
         FakeClock? clock = null,
         TimeOnly? localTime = null)

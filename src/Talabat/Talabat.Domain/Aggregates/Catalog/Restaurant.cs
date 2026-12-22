@@ -73,6 +73,15 @@ public sealed class Restaurant : AuditableEntity
         OwnerId = ownerId;
     }
 
+    // Red stubs (issue #75): the tests name the behaviour; the green commit implements it.
+    public bool IsPaused => false;
+
+    public void Pause() => throw new NotImplementedException();
+
+    public void Resume() => throw new NotImplementedException();
+
+    public void UpdateOpeningHours(TimeOnly opensAt, TimeOnly closesAt) => throw new NotImplementedException();
+
     public bool IsOpenAt(TimeOnly time)
     {
         return OpeningHours.Contains(time);
