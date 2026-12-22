@@ -34,7 +34,14 @@ public sealed class OwnerContractTests : IClassFixture<OwnerWebApplicationFactor
         using var document = JsonDocument.Parse(await client.GetStringAsync("/openapi/v1.json"));
 
         var paths = document.RootElement.GetProperty("paths");
-        foreach (var path in new[] { "/api/owner/restaurants", "/api/owner/restaurants/{restaurantId}" })
+        foreach (var path in new[]
+                 {
+                     "/api/owner/restaurants",
+                     "/api/owner/restaurants/{restaurantId}",
+                     "/api/owner/restaurants/{restaurantId}/orders/active",
+                     "/api/owner/restaurants/{restaurantId}/orders/history",
+                     "/api/owner/orders/{orderId}"
+                 })
         {
             var operation = paths.GetProperty(path).GetProperty("get");
             var requirement = Assert.Single(operation.GetProperty("security").EnumerateArray());
