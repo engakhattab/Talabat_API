@@ -7,8 +7,9 @@ Read [`P6-T4`](P6-T4-technical-walkthrough.md) first: it built the reads this ti
 
 ## 1. Domain and business intent
 
-The **Acceptance Deadline** is the moment by which the restaurant should have answered an order
-([`CONTEXT.md`](../../CONTEXT.md)). Checkout stores it when it creates the *Order Fulfillment* (BR-FUL-008):
+The **Acceptance Deadline** is "the moment after which an order still awaiting the restaurant is cancelled by the
+system" ([`CONTEXT.md`](../../CONTEXT.md)). The cancelling itself arrives in Phase 11. Checkout stores the deadline when
+it creates the *Order Fulfillment* (BR-FUL-008):
 `AcceptanceDeadline = PlacedAt + AcceptanceWindow`. Until now no API returned it.
 
 The Phase 7 board needs a countdown on new orders, so each active-board entry now carries `acceptanceDeadline`.
@@ -17,7 +18,9 @@ The Phase 7 board needs a countdown on new orders, so each active-board entry no
   default). If someone changes it, orders already placed keep the deadline they were given.
 - **Always returned**, in all four active statuses. The app shows it only while the order is `AwaitingRestaurant`.
 - **Information only.** Accepting late is still allowed. The job that cancels unanswered orders is Phase 11.
-- History and order details do not change: a deadline to answer means nothing there.
+- History and order details do not change. In history the order has already been answered or has ended. Details *can*
+  show an order that is still awaiting the restaurant, so the deadline would make sense there; it is left out because
+  the countdown lives on the board and issue #86 keeps the change that small. Adding it later is additive.
 
 ## 2. Layer-by-layer flow
 
@@ -48,14 +51,17 @@ The write side is untouched: the column has existed since Phase 2, so there is n
 
 ### Owner host
 
-- **`Contracts/Orders/OwnerOrderResponses.cs`**: only `OwnerActiveOrderResponse` gains the field.
+- **`Contracts/Orders/OwnerOrderResponses.cs`**: only `OwnerActiveOrderResponse` gains the field. The HTTP
+  shape belongs to the host, so one endpoint's contract can change without touching the others.
 - **`Contracts/Orders/OwnerOrderMapping.cs`**: `ToActiveResponse` passes it on; `ToResponse` does not.
-- **`openapi/owner-api.json`**: regenerated in its own commit: one required `date-time` property.
+- **`openapi/owner-api.json`**: regenerated in its own commit: one required `date-time` property. It is
+  committed beside the host that serves it, so a contract change is visible in review and the parity test can compare it.
 
 ### Tests (`tests/Talabat.RestaurantOwner.API.Tests`)
 
 - **`Infrastructure/OrderArrangements.cs`**: `PlaceOrderAsync` takes an optional `acceptanceWindow` (default 10 minutes,
-  so existing tests are unaffected).
+  so existing tests are unaffected). The window is an input of the domain constructor, so the test sets it there instead
+  of overwriting the column, and the stored row is one production could write.
 - **`OwnerOrderReadsTests.cs`**:
   - `Board_entry_carries_the_stored_acceptance_deadline_in_utc`, one case per active status;
   - `History_and_order_details_do_not_carry_the_acceptance_deadline`, which pins the exact members of both responses.
@@ -63,6 +69,7 @@ The write side is untouched: the column has existed since Phase 2, so there is n
 ### Documents
 
 - **`specs/013-restaurant-owner-api/design.md`** and **`ROADMAP.md`**: the board entry, the ticket list and T8's row.
+  The spec is the accepted design and the roadmap the work order, so an addition after acceptance is recorded in both.
 
 ## 4. Tricky concepts and decisions
 

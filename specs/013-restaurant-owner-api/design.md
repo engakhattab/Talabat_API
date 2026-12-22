@@ -246,8 +246,8 @@ Restaurant Owner of Cairo Grill.
     fulfillment status, customer first name, delivery status (none before acceptance) and Delivery Agent first name
     (none before a claim).
   - **History**: the same restaurant's orders whose fulfillment is `HandedOver`, `Rejected` or `Cancelled`, newest
-    first, paged; adds cancelled-by, reason code and note;
-    no Acceptance Deadline.
+    first, paged; adds cancelled-by, reason code and note; no Acceptance
+    Deadline.
   - **Order details**: one order of any owned restaurant, with the same fields as a history entry.
   - **First names** (Q20): the first word of the user's full name, computed in the projection. No address, phone,
     email or full name of the customer or the agent is ever returned to an owner (Q7).
