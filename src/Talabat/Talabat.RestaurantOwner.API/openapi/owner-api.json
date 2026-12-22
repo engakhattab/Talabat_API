@@ -1998,6 +1998,7 @@
           "id",
           "restaurantId",
           "placedAt",
+          "acceptanceDeadline",
           "items",
           "total",
           "fulfillmentStatus",
@@ -2018,6 +2019,10 @@
             "format": "int32"
           },
           "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acceptanceDeadline": {
             "type": "string",
             "format": "date-time"
           },
