@@ -8,6 +8,7 @@ using Talabat.Application.RestaurantOwners.GetRestaurantOrderHistory;
 using Talabat.Application.RestaurantOwners.GetMyRestaurant;
 using Talabat.Application.RestaurantOwners.GetMyRestaurants;
 using Talabat.Application.RestaurantOwners.Queries;
+using Talabat.Application.RestaurantOwners.RestaurantSettings;
 using Talabat.RestaurantOwner.API.Auth;
 using Talabat.RestaurantOwner.API.Contracts.Orders;
 using Talabat.RestaurantOwner.API.Contracts.Restaurants;
@@ -27,14 +28,23 @@ public sealed class RestaurantsController : ControllerBase
     private readonly GetMyRestaurantHandler _getMyRestaurant;
     private readonly GetActiveOrdersHandler _getActiveOrders;
     private readonly GetRestaurantOrderHistoryHandler _getOrderHistory;
+    private readonly PauseRestaurantHandler _pause;
+    private readonly ResumeRestaurantHandler _resume;
+    private readonly UpdateOpeningHoursHandler _updateOpeningHours;
 
     public RestaurantsController(
         ICurrentUser currentUser,
         GetMyRestaurantsHandler getMyRestaurants,
         GetMyRestaurantHandler getMyRestaurant,
         GetActiveOrdersHandler getActiveOrders,
-        GetRestaurantOrderHistoryHandler getOrderHistory)
+        GetRestaurantOrderHistoryHandler getOrderHistory,
+        PauseRestaurantHandler pause,
+        ResumeRestaurantHandler resume,
+        UpdateOpeningHoursHandler updateOpeningHours)
     {
+        _pause = pause ?? throw new ArgumentNullException(nameof(pause));
+        _resume = resume ?? throw new ArgumentNullException(nameof(resume));
+        _updateOpeningHours = updateOpeningHours ?? throw new ArgumentNullException(nameof(updateOpeningHours));
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _getMyRestaurants = getMyRestaurants ?? throw new ArgumentNullException(nameof(getMyRestaurants));
         _getMyRestaurant = getMyRestaurant ?? throw new ArgumentNullException(nameof(getMyRestaurant));
@@ -113,6 +123,73 @@ public sealed class RestaurantsController : ControllerBase
             history.Page,
             history.PageSize,
             history.TotalCount)));
+    }
+
+    /// <summary>
+    /// Stops taking new orders: customers see the restaurant as not open and cannot check out from it. Orders already
+    /// placed are untouched. Pausing a paused restaurant is fine. Returns the restaurant as it now is.
+    /// </summary>
+    [HttpPost("{restaurantId:int}/pause", Name = "PauseRestaurant")]
+    [ProducesResponseType<OwnedRestaurantDetailsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Pause(int restaurantId, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } ownerId)
+        {
+            return Forbid();
+        }
+
+        var result = await _pause.Handle(new PauseRestaurantCommand(ownerId, restaurantId), cancellationToken);
+        return result.ToActionResult(restaurant => Ok(ToResponse(restaurant)));
+    }
+
+    /// <summary>Takes new orders again. Resuming a restaurant that is not paused is fine. Returns the restaurant as it now is.</summary>
+    [HttpPost("{restaurantId:int}/resume", Name = "ResumeRestaurant")]
+    [ProducesResponseType<OwnedRestaurantDetailsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Resume(int restaurantId, CancellationToken cancellationToken)
+    {
+        if (_currentUser.UserId is not { } ownerId)
+        {
+            return Forbid();
+        }
+
+        var result = await _resume.Handle(new ResumeRestaurantCommand(ownerId, restaurantId), cancellationToken);
+        return result.ToActionResult(restaurant => Ok(ToResponse(restaurant)));
+    }
+
+    /// <summary>
+    /// Replaces the single daily opening range (Cairo time; may cross midnight). Equal or missing times: 400
+    /// InvalidOpeningHours. Returns the restaurant as it now is.
+    /// </summary>
+    [HttpPut("{restaurantId:int}/opening-hours", Name = "UpdateOpeningHours")]
+    [ProducesResponseType<OwnedRestaurantDetailsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateOpeningHours(
+        int restaurantId,
+        UpdateOpeningHoursRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_currentUser.UserId is not { } ownerId)
+        {
+            return Forbid();
+        }
+
+        var result = await _updateOpeningHours.Handle(
+            new UpdateOpeningHoursCommand(ownerId, restaurantId, request.OpensAt, request.ClosesAt),
+            cancellationToken);
+        return result.ToActionResult(restaurant => Ok(ToResponse(restaurant)));
     }
 
     private static OwnedRestaurantResponse ToResponse(OwnedRestaurantSummary restaurant) =>

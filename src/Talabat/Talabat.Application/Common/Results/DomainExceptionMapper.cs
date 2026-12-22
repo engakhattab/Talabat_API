@@ -31,6 +31,7 @@ public static class DomainExceptionMapper
             InvalidDeliveryStatusTransitionException ex => Conflict(ex.GetType().Name, ex.Message),
             InvalidDeliveryTimestampException ex => Validation(ex.GetType().Name, ex.Message),
             InvalidDeliveryAgentStatusTransitionException ex => Conflict(ex.GetType().Name, ex.Message),
+            InvalidOpeningHoursException ex => Validation(ApplicationErrorCodes.InvalidOpeningHours, ex.Message),
             InvalidQuantityException ex => Validation(ApplicationErrorCodes.InvalidQuantity, ex.Message),
             MissingDeliveryAddressException ex => NotFound(ApplicationErrorCodes.AddressNotFound, ex.Message),
             OrderFulfillmentRestaurantMismatchException ex => OwnershipMismatch(ex.GetType().Name, ex.Message),

@@ -39,6 +39,7 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
                 restaurant.Id,
                 restaurant.Name,
                 restaurant.IsActive,
+                restaurant.IsPaused,
                 OpensAt = restaurant.OpeningHours.Start,
                 ClosesAt = restaurant.OpeningHours.End
             })
@@ -51,8 +52,8 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
                 row.Id,
                 row.Name,
                 IsListed: row.IsActive,
-                IsPaused: false,
-                IsOpen: IsOpen(row.IsActive, row.OpensAt, row.ClosesAt, localTime),
+                IsPaused: row.IsPaused,
+                IsOpen: IsOpen(row.IsActive, row.IsPaused, row.OpensAt, row.ClosesAt, localTime),
                 new OwnedRestaurantOpeningHours(row.OpensAt, row.ClosesAt)))
             .ToList()
             .AsReadOnly();
@@ -72,6 +73,7 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
                 restaurant.Name,
                 restaurant.Description,
                 restaurant.IsActive,
+                restaurant.IsPaused,
                 OpensAt = restaurant.OpeningHours.Start,
                 ClosesAt = restaurant.OpeningHours.End,
                 restaurant.PickupAddress.Street,
@@ -93,8 +95,8 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
             row.Name,
             row.Description,
             IsListed: row.IsActive,
-            IsPaused: false,
-            IsOpen: IsOpen(row.IsActive, row.OpensAt, row.ClosesAt, localTime),
+            IsPaused: row.IsPaused,
+            IsOpen: IsOpen(row.IsActive, row.IsPaused, row.OpensAt, row.ClosesAt, localTime),
             new OwnedRestaurantOpeningHours(row.OpensAt, row.ClosesAt),
             new OwnedRestaurantPickupAddress(row.Street, row.City, row.BuildingNumber, row.Floor));
     }
@@ -307,6 +309,7 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
 
     // Open = listed, within the opening hours and not paused (spec 013 "Open, closed, paused"). Paused arrives with T6;
     // the hours rule is the domain's own TimeRange, so a range across midnight behaves exactly as at checkout.
-    private static bool IsOpen(bool isListed, TimeOnly opensAt, TimeOnly closesAt, TimeOnly localTime) =>
-        isListed && new TimeRange(opensAt, closesAt).Contains(localTime);
+    // Open = Listed and not Paused and within the Opening Hours: the same rule as Restaurant.IsOpenAt, on projected columns.
+    private static bool IsOpen(bool isListed, bool isPaused, TimeOnly opensAt, TimeOnly closesAt, TimeOnly localTime) =>
+        isListed && !isPaused && new TimeRange(opensAt, closesAt).Contains(localTime);
 }
