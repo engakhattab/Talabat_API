@@ -21,7 +21,11 @@ public sealed class Restaurant : AuditableEntity
 
     public Address PickupAddress { get; private set; }
 
+    /// <summary>Listed: the platform's decision (Admin only). Customers see only listed restaurants.</summary>
     public bool IsActive { get; private set; }
+
+    /// <summary>Paused: the owner's switch to stop taking new orders. No reason and no expiry.</summary>
+    public bool IsPaused { get; private set; }
 
     /// <summary>The Restaurant Owner (a user id), or null while the restaurant is unowned. At most one per restaurant.</summary>
     public int? OwnerId { get; private set; }
@@ -73,18 +77,36 @@ public sealed class Restaurant : AuditableEntity
         OwnerId = ownerId;
     }
 
-    // Red stubs (issue #75): the tests name the behaviour; the green commit implements it.
-    public bool IsPaused => false;
+    /// <summary>Stops new orders (spec 013 Q5). Already paused is a no-op. Existing order fulfillments are untouched.</summary>
+    public void Pause()
+    {
+        IsPaused = true;
+    }
 
-    public void Pause() => throw new NotImplementedException();
+    /// <summary>Takes new orders again. Not paused is a no-op.</summary>
+    public void Resume()
+    {
+        IsPaused = false;
+    }
 
-    public void Resume() => throw new NotImplementedException();
+    /// <summary>
+    /// Replaces the single daily range, in Cairo time (spec 013 Q15). <paramref name="closesAt"/> before
+    /// <paramref name="opensAt"/> crosses midnight; equal times are refused and the current range is kept.
+    /// </summary>
+    public void UpdateOpeningHours(TimeOnly opensAt, TimeOnly closesAt)
+    {
+        if (opensAt == closesAt)
+        {
+            throw new InvalidOpeningHoursException();
+        }
 
-    public void UpdateOpeningHours(TimeOnly opensAt, TimeOnly closesAt) => throw new NotImplementedException();
+        OpeningHours = new TimeRange(opensAt, closesAt);
+    }
 
+    /// <summary>Open: Listed, within the Opening Hours and not Paused (CONTEXT.md "Open").</summary>
     public bool IsOpenAt(TimeOnly time)
     {
-        return OpeningHours.Contains(time);
+        return IsActive && !IsPaused && OpeningHours.Contains(time);
     }
 
     public void Activate()

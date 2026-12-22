@@ -364,6 +364,9 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -404,6 +407,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             ImageUrl = "/images/catalog/restaurants/cairo-grill.webp",
                             IsActive = true,
                             IsDeleted = false,
+                            IsPaused = false,
                             Name = "Cairo Grill"
                         },
                         new
@@ -414,6 +418,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             ImageUrl = "/images/catalog/restaurants/nile-pizza.webp",
                             IsActive = true,
                             IsDeleted = false,
+                            IsPaused = false,
                             Name = "Nile Pizza"
                         });
                 });

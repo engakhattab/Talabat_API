@@ -20,6 +20,7 @@ public static class ApplicationErrorCodes
     public const string FulfillmentNotReady = nameof(FulfillmentNotReady);
     public const string InvalidAddress = nameof(InvalidAddress);
     public const string InvalidCustomerProfile = nameof(InvalidCustomerProfile);
+    public const string InvalidOpeningHours = nameof(InvalidOpeningHours);
     public const string InvalidQuantity = nameof(InvalidQuantity);
     public const string OrderNotFound = nameof(OrderNotFound);
     public const string OrderNoLongerCancellable = nameof(OrderNoLongerCancellable);

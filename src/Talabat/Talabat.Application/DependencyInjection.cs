@@ -12,6 +12,7 @@ using Talabat.Application.RestaurantOwners.GetActiveOrders;
 using Talabat.Application.RestaurantOwners.GetRestaurantOrderHistory;
 using Talabat.Application.RestaurantOwners.GetOwnedOrder;
 using Talabat.Application.RestaurantOwners.OrderCommands;
+using Talabat.Application.RestaurantOwners.RestaurantSettings;
 using Talabat.Application.Customers.AddAddress;
 using Talabat.Application.Customers.CreateProfile;
 using Talabat.Application.Customers.GetProfile;
@@ -130,6 +131,12 @@ public static class DependencyInjection
         services.AddScoped<OwnerStartPreparingHandler>();
         services.AddScoped<OwnerMarkReadyHandler>();
         services.AddScoped<OwnerCancelOrderHandler>();
+
+        // Restaurant Owner settings commands: an ownership-scoped load, one transition, one save
+        services.AddScoped<OwnedRestaurantScope>();
+        services.AddScoped<PauseRestaurantHandler>();
+        services.AddScoped<ResumeRestaurantHandler>();
+        services.AddScoped<UpdateOpeningHoursHandler>();
 
         // Domain Services
         services.AddScoped<CheckoutDomainService>();

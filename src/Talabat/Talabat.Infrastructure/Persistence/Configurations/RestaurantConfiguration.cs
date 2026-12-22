@@ -30,6 +30,9 @@ internal sealed class RestaurantConfiguration :
         builder.Property(restaurant => restaurant.IsActive)
             .IsRequired();
 
+        builder.Property(restaurant => restaurant.IsPaused)
+            .IsRequired();
+
         builder.Property(restaurant => restaurant.RowVersion)
             .IsRowVersion();
 

@@ -18,6 +18,7 @@ internal static class CatalogSeedData
                 Description = "Charcoal grilled meals and sides.",
                 ImageUrl = CatalogImages.CairoGrill,
                 IsActive = true,
+                IsPaused = false,
                 CreatedAt = SeedCreatedAt,
                 IsDeleted = false
             },
@@ -28,6 +29,7 @@ internal static class CatalogSeedData
                 Description = "Fresh pizza and baked pasta.",
                 ImageUrl = CatalogImages.NilePizza,
                 IsActive = true,
+                IsPaused = false,
                 CreatedAt = SeedCreatedAt,
                 IsDeleted = false
             });
