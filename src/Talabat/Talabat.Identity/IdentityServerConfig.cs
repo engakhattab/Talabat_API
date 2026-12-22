@@ -19,7 +19,8 @@ public static class IdentityServerConfig
     {
         new ApiScope("customer.api", "Customer API Access"),
         new ApiScope("delivery.api", "Delivery Agent API Access"),
-        new ApiScope("admin.api", "Admin API Access")
+        new ApiScope("admin.api", "Admin API Access"),
+        new ApiScope("owner.api", "Restaurant Owner API Access")
     };
 
     public static IEnumerable<ApiResource> ApiResources =>
@@ -38,6 +39,12 @@ public static class IdentityServerConfig
         new ApiResource("talabat.admin.api", "Talabat Admin Business API")
         {
             Scopes = { "admin.api" },
+            UserClaims = { "role" }
+        },
+        // No restaurant claim: ownership is resolved server-side on every request (spec 013, blueprint D6).
+        new ApiResource("talabat.owner.api", "Talabat Restaurant Owner Business API")
+        {
+            Scopes = { "owner.api" },
             UserClaims = { "role" }
         }
     };
@@ -127,6 +134,32 @@ public static class IdentityServerConfig
                 "admin.api",
                 IdentityServerConstants.StandardScopes.OfflineAccess
             },
+            AllowOfflineAccess = true,
+            AccessTokenLifetime = 900,
+            UpdateAccessTokenClaimsOnRefresh = true,
+            RefreshTokenExpiration = TokenExpiration.Sliding,
+            SlidingRefreshTokenLifetime = 1296000
+        },
+        new Client
+        {
+            ClientId = "talabat-owner-spa",
+            ClientName = "Talabat Restaurant Owner Single Page Application",
+            AllowedGrantTypes = GrantTypes.Code,
+            RequirePkce = true,
+            RequireClientSecret = false,
+            RedirectUris = { "http://localhost:4500/signin-callback" },
+            PostLogoutRedirectUris = { "http://localhost:4500/signout-callback" },
+            AllowedCorsOrigins = { "http://localhost:4500" },
+            AllowedScopes =
+            {
+                IdentityServerConstants.StandardScopes.OpenId,
+                IdentityServerConstants.StandardScopes.Profile,
+                "roles",
+                "owner.api",
+                IdentityServerConstants.StandardScopes.OfflineAccess
+            },
+            // The owner app tells an owner from a non-owner right after sign-in, from the ID token (story 3, issue #65).
+            AlwaysIncludeUserClaimsInIdToken = true,
             AllowOfflineAccess = true,
             AccessTokenLifetime = 900,
             UpdateAccessTokenClaimsOnRefresh = true,

@@ -1,0 +1,298 @@
+{
+  "openapi": "3.0.4",
+  "info": {
+    "title": "Talabat.RestaurantOwner.API | v1",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/owner/restaurants": {
+      "get": {
+        "tags": [
+          "Restaurants"
+        ],
+        "operationId": "GetMyRestaurants",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnedRestaurantResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "owner.api"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/owner/restaurants/{restaurantId}": {
+      "get": {
+        "tags": [
+          "Restaurants"
+        ],
+        "operationId": "GetMyRestaurant",
+        "parameters": [
+          {
+            "name": "restaurantId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnedRestaurantDetailsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "owner.api"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "OpeningHoursResponse": {
+        "required": [
+          "opensAt",
+          "closesAt"
+        ],
+        "type": "object",
+        "properties": {
+          "opensAt": {
+            "type": "string",
+            "format": "time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "time"
+          }
+        }
+      },
+      "OwnedRestaurantDetailsResponse": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "isListed",
+          "isPaused",
+          "isOpen",
+          "openingHours",
+          "pickupAddress"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "isListed": {
+            "type": "boolean"
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "openingHours": {
+            "$ref": "#/components/schemas/OpeningHoursResponse"
+          },
+          "pickupAddress": {
+            "$ref": "#/components/schemas/PickupAddressResponse"
+          }
+        }
+      },
+      "OwnedRestaurantResponse": {
+        "required": [
+          "id",
+          "name",
+          "isListed",
+          "isPaused",
+          "isOpen",
+          "openingHours"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isListed": {
+            "type": "boolean"
+          },
+          "isPaused": {
+            "type": "boolean"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "openingHours": {
+            "$ref": "#/components/schemas/OpeningHoursResponse"
+          }
+        }
+      },
+      "PickupAddressResponse": {
+        "required": [
+          "street",
+          "city",
+          "buildingNumber",
+          "floor"
+        ],
+        "type": "object",
+        "properties": {
+          "street": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "buildingNumber": {
+            "type": "string"
+          },
+          "floor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32",
+            "nullable": true,
+            "x-nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "oauth2": {
+        "type": "oauth2",
+        "description": "OIDC authorization code flow with PKCE against Talabat.Identity.",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "https://localhost:7237/connect/authorize",
+            "tokenUrl": "https://localhost:7237/connect/token",
+            "scopes": {
+              "openid": "Subject identifier",
+              "profile": "Profile claims",
+              "roles": "Role claims",
+              "owner.api": "Restaurant Owner API access"
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Restaurants"
+    }
+  ]
+}

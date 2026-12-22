@@ -74,6 +74,7 @@ builder.Services.AddCors(options =>
                 "http://localhost:4200",
                 "http://localhost:4300",
                 "http://localhost:4400",
+                "http://localhost:4500",
                 "https://localhost:7056",
                 "http://localhost:5213",
                 "https://localhost:7225",

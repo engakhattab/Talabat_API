@@ -97,6 +97,7 @@ public sealed class HostArchitectureTests
         Assert.Contains("Talabat.Customer.API", names);
         Assert.Contains("Talabat.Delivery.API", names);
         Assert.Contains("Talabat.Admin.API", names);
+        Assert.Contains("Talabat.RestaurantOwner.API", names);
         Assert.Contains(IdentityProject, names);
 
         return hosts;

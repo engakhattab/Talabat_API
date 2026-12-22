@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\Talabat\Talabat.API\Talabat.Customer.API.csproj" />
     <ProjectReference Include="..\..\src\Talabat\Talabat.Delivery.API\Talabat.Delivery.API.csproj" />
     <ProjectReference Include="..\..\src\Talabat\Talabat.Identity\Talabat.Identity.csproj" />
+    <ProjectReference Include="..\..\src\Talabat\Talabat.RestaurantOwner.API\Talabat.RestaurantOwner.API.csproj" />
     <ProjectReference Include="..\..\src\Talabat\Talabat.Infrastructure\Talabat.Infrastructure.csproj" />
   </ItemGroup>
 

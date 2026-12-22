@@ -1,7 +1,7 @@
 # Talabat backend — project context
 
 Food-delivery platform (Talabat-style) built as a DDD / Clean Architecture modular monolith.
-Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
+Roles: Customer, Delivery Agent, Admin, Restaurant Owner (backend in progress, Phase 6).
 
 - Backend (this repo): `D:\link-dev\talabat` → `github.com/engakhattab/Talabat_API`, default branch `main`.
 - Frontend: `D:\link-dev\talabat-frontend` → `github.com/engakhattab/talabat-frontend`, default branch `master`
@@ -23,8 +23,9 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (not built yet).
 | `Talabat.API` | **Folder name ≠ assembly**: it builds `Talabat.Customer.API`. Routes `/api/me/*`, `/api/catalog/*`. |
 | `Talabat.Delivery.API` | Routes `/api/agent/*`. |
 | `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents) and `/api/orders/{id}/*` (act on a restaurant's behalf: accept, reject, start-preparing, mark-ready, cancel, release-agent). |
+| `Talabat.RestaurantOwner.API` | Owner host (Phase 6): audience `talabat.owner.api`, scope `owner.api`, policy = scope + `RestaurantOwner` role + persisted capability. Routes `/api/owner/*` (my restaurants and details so far). Reads go through `IRestaurantOwnerQueries` (Application contract, EF `AsNoTracking` projections in Infrastructure); a foreign restaurant is 404 like a missing one. Contract `openapi/owner-api.json`, not copied to the frontend yet. |
 | `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent/Restaurant Owner test fixtures, `advance-order`, Delivery fixtures (`prepare-delivery` / `restore-delivery`). |
-| `tests/*` | Domain, Application, Architecture, Infrastructure, Identity, Customer.API, Delivery.API, Admin.API. |
+| `tests/*` | Domain, Application, Architecture, Infrastructure, Identity, Customer.API, Delivery.API, Admin.API, RestaurantOwner.API. |
 
 ## Architecture rules (enforced by `tests/Talabat.ArchitectureTests`)
 
@@ -86,8 +87,9 @@ dotnet ef database update --project src/Talabat/Talabat.Infrastructure --startup
 - CI (`.github/workflows/ci.yml`) = Release build + full `dotnet test` (SQL Server container) + the vulnerability gate,
   on pushes and pull requests to `main` and `feature/**`.
   The full suite takes ~6 min locally; Infrastructure/Identity tests fall back from Testcontainers to LocalDB (no Docker).
-- Hosts: `.claude/launch.json` (Identity https://localhost:7237, Customer :7056, Delivery :7225, Admin :7310).
-  SPA clients: `talabat-customer-spa` (4200), `talabat-delivery-spa` (4300), `talabat-admin-spa` (4400).
+- Hosts: `.claude/launch.json` (Identity https://localhost:7237, Customer :7056, Delivery :7225, Admin :7310, Owner :7410).
+  SPA clients: `talabat-customer-spa` (4200), `talabat-delivery-spa` (4300), `talabat-admin-spa` (4400),
+  `talabat-owner-spa` (4500).
 - GitHub: use `gh` (logged in as `engakhattab`); if Bash cannot find it, use `"/c/Program Files/GitHub CLI/gh.exe"`.
 
 ## Local environment gotchas
