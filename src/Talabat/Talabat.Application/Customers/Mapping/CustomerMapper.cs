@@ -12,13 +12,7 @@ public static class CustomerMapper
         var addresses = user.Addresses
             .OrderByDescending(address => address.IsDefault)
             .ThenBy(address => address.Id)
-            .Select(address => new CustomerAddressDetails(
-                address.Id,
-                address.Details.Street,
-                address.Details.City,
-                address.Details.BuildingNumber,
-                address.Details.Floor,
-                address.IsDefault))
+            .Select(ToAddressDetails)
             .ToList()
             .AsReadOnly();
 
@@ -28,5 +22,18 @@ public static class CustomerMapper
             user.Age ?? throw new InvalidOperationException("Customer profile age is required."),
             user.PhoneNumber,
             addresses);
+    }
+
+    public static CustomerAddressDetails ToAddressDetails(UserAddress address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+
+        return new CustomerAddressDetails(
+            address.Id,
+            address.Details.Street,
+            address.Details.City,
+            address.Details.BuildingNumber,
+            address.Details.Floor,
+            address.IsDefault);
     }
 }

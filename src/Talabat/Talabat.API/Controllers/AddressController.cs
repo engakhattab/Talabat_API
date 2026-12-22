@@ -59,21 +59,13 @@ public sealed class AddressController : ControllerBase
 
         var result = await _addAddressHandler.Handle(command, cancellationToken);
 
-        return result.ToActionResult(profile =>
-        {
-            var lastAddress = profile.Addresses.LastOrDefault();
-            if (lastAddress is null)
-            {
-                return StatusCode(201);
-            }
-            return Created($"/api/me/profile", new AddressResponse(
-                lastAddress.Id,
-                lastAddress.Street,
-                lastAddress.City,
-                lastAddress.BuildingNumber,
-                lastAddress.Floor,
-                lastAddress.IsDefault));
-        });
+        return result.ToActionResult(added => Created("/api/me/profile", new AddressResponse(
+            added.CreatedAddress.Id,
+            added.CreatedAddress.Street,
+            added.CreatedAddress.City,
+            added.CreatedAddress.BuildingNumber,
+            added.CreatedAddress.Floor,
+            added.CreatedAddress.IsDefault)));
     }
 
     [HttpDelete("{addressId:int}", Name = "RemoveAddress")]

@@ -103,7 +103,8 @@ public sealed class User : IdentityUser<int>, Common.Abstractions.IAuditable, Co
         PhoneNumber = Guard.OptionalText(phoneNumber);
     }
 
-    public void AddAddress(Address address, bool makeDefault = false)
+    /// <summary>Adds the address and returns it; its id is assigned when the user is saved.</summary>
+    public UserAddress AddAddress(Address address, bool makeDefault = false)
     {
         RequireCustomer();
         ArgumentNullException.ThrowIfNull(address);
@@ -121,6 +122,7 @@ public sealed class User : IdentityUser<int>, Common.Abstractions.IAuditable, Co
         }
 
         _addresses.Add(userAddress);
+        return userAddress;
     }
 
     public void RemoveAddress(int addressId)
