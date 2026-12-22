@@ -23,6 +23,29 @@ public sealed class AddCustomerAddressHandlerTests
         Assert.Equal("Third", defaultAddress.Street);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_NamesTheAddressItCreated(bool makeDefault)
+    {
+        var users = new FakeUserRepository();
+        users.Users.Add(TestData.CreateCustomer());
+        var handler = new AddCustomerAddressHandler(
+            users,
+            new FakeUnitOfWork(users));
+
+        var result = await handler.Handle(
+            new AddCustomerAddressCommand(1, "Third", "Giza", "12", "4", makeDefault));
+
+        Assert.True(result.IsSuccess);
+        var created = result.Value.CreatedAddress;
+        Assert.Equal("Third", created.Street);
+        Assert.Equal("Giza", created.City);
+        Assert.Equal("12", created.BuildingNumber);
+        Assert.Equal("4", created.Floor);
+        Assert.Equal(makeDefault, created.IsDefault);
+    }
+
     [Fact]
     public async Task Handle_ReturnsDuplicateForNormalizedDuplicateAddress()
     {
