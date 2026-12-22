@@ -1,3 +1,5 @@
+using Talabat.Application.Common.Paging;
+
 namespace Talabat.Application.RestaurantOwners.Queries;
 
 /// <summary>
@@ -16,5 +18,31 @@ public interface IRestaurantOwnerQueries
     Task<OwnedRestaurantDetails?> GetOwnedRestaurantAsync(
         int ownerId,
         int restaurantId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The active board of one owned restaurant (fulfillment AwaitingRestaurant, Accepted, Preparing or
+    /// ReadyForPickup), oldest first, not paged; null when the restaurant does not exist or is not owned by
+    /// <paramref name="ownerId"/>.
+    /// </summary>
+    Task<IReadOnlyList<OwnerOrder>?> GetActiveOrdersAsync(
+        int ownerId,
+        int restaurantId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The history of one owned restaurant (fulfillment HandedOver, Rejected or Cancelled), newest first, paged in
+    /// SQL with the real total; null when the restaurant does not exist or is not owned by <paramref name="ownerId"/>.
+    /// </summary>
+    Task<PagedResult<OwnerOrder>?> GetOrderHistoryAsync(
+        int ownerId,
+        int restaurantId,
+        PageRequest page,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>One order of any restaurant <paramref name="ownerId"/> owns, or null when it does not exist or is not theirs.</summary>
+    Task<OwnerOrder?> GetOwnedOrderAsync(
+        int ownerId,
+        int orderId,
         CancellationToken cancellationToken = default);
 }

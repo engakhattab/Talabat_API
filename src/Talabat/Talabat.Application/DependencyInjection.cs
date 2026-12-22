@@ -8,6 +8,9 @@ using Talabat.Application.Catalog.BrowseRestaurants;
 using Talabat.Application.Catalog.GetRestaurantMenu;
 using Talabat.Application.RestaurantOwners.GetMyRestaurant;
 using Talabat.Application.RestaurantOwners.GetMyRestaurants;
+using Talabat.Application.RestaurantOwners.GetActiveOrders;
+using Talabat.Application.RestaurantOwners.GetRestaurantOrderHistory;
+using Talabat.Application.RestaurantOwners.GetOwnedOrder;
 using Talabat.Application.Customers.AddAddress;
 using Talabat.Application.Customers.CreateProfile;
 using Talabat.Application.Customers.GetProfile;
@@ -56,6 +59,9 @@ public static class DependencyInjection
         services.AddScoped<GetRestaurantMenuHandler>();
         services.AddScoped<GetMyRestaurantsHandler>();
         services.AddScoped<GetMyRestaurantHandler>();
+        services.AddScoped<GetActiveOrdersHandler>();
+        services.AddScoped<GetRestaurantOrderHistoryHandler>();
+        services.AddScoped<GetOwnedOrderHandler>();
 
         // Basket
         services.AddScoped<GetCartHandler>();

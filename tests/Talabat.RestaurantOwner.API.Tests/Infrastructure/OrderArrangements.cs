@@ -72,6 +72,30 @@ public static class OrderArrangements
         return user.Id;
     }
 
+    public static async Task SoftDeleteUserAsync(this OwnerWebApplicationFactory factory, int userId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Id == userId);
+        user.SoftDelete(OwnerWebApplicationFactory.FixedUtcNow, "test");
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Soft-deletes the order with its fulfillment and delivery (no production path does this yet).</summary>
+    public static async Task SoftDeleteOrderAsync(this OwnerWebApplicationFactory factory, int orderId)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        (await db.Orders.SingleAsync(o => o.Id == orderId)).SoftDelete(OwnerWebApplicationFactory.FixedUtcNow, "test");
+        (await db.OrderFulfillments.SingleAsync(f => f.OrderId == orderId)).SoftDelete(OwnerWebApplicationFactory.FixedUtcNow, "test");
+        if (await db.Deliveries.SingleOrDefaultAsync(d => d.OrderId == orderId) is { } delivery)
+        {
+            delivery.SoftDelete(OwnerWebApplicationFactory.FixedUtcNow, "test");
+        }
+
+        await db.SaveChangesAsync();
+    }
+
     public static Task<int> CreateAgentAsync(this OwnerWebApplicationFactory factory, string fullName = "Agent Test Person") =>
         factory.CreatePersonAsync(fullName, $"agent-{Guid.NewGuid():N}@test.com", "+201000000001", asAgent: true);
 

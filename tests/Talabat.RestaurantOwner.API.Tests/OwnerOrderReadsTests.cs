@@ -111,6 +111,51 @@ public sealed class OwnerOrderReadsTests : IClassFixture<OwnerWebApplicationFact
         Assert.Equal("Karim", entries[claimed].GetProperty("deliveryAgentFirstName").GetString());
     }
 
+    // A deleted account does not undo an order: the restaurant still has to cook and hand it over.
+    [Fact]
+    public async Task Order_stays_on_the_board_and_in_details_after_its_customer_and_agent_accounts_are_deleted()
+    {
+        var (ownerId, restaurantId, productId) = await ArrangeRestaurantAsync();
+        var customerId = await _factory.CreateCustomerAsync("Nour Deleted Customer");
+        var agentId = await _factory.CreateAgentAsync("Ziad Deleted Agent");
+        var orderId = await Place(restaurantId, customerId, Base.AddMinutes(1), OrderStage.ReadyAndClaimed, productId, agentId);
+        await _factory.SoftDeleteUserAsync(customerId);
+        await _factory.SoftDeleteUserAsync(agentId);
+        using var client = _factory.CreateAuthenticatedClient(ownerId);
+
+        using var board = await GetJsonAsync(client, ActiveUrl(restaurantId));
+        using var details = await GetJsonAsync(client, DetailsUrl(orderId));
+
+        var entry = Assert.Single(board.RootElement.EnumerateArray());
+        foreach (var order in new[] { entry, details.RootElement })
+        {
+            Assert.Equal(orderId, order.GetProperty("id").GetInt32());
+            Assert.Equal("Nour", order.GetProperty("customerFirstName").GetString());
+            Assert.Equal("Ziad", order.GetProperty("deliveryAgentFirstName").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task A_soft_deleted_order_is_never_read()
+    {
+        var (ownerId, restaurantId, productId) = await ArrangeRestaurantAsync();
+        var customerId = await _factory.CreateCustomerAsync();
+        var activeId = await Place(restaurantId, customerId, Base.AddMinutes(1), OrderStage.Accepted, productId);
+        var finishedId = await Place(restaurantId, customerId, Base.AddMinutes(2), OrderStage.Rejected, productId);
+        await _factory.SoftDeleteOrderAsync(activeId);
+        await _factory.SoftDeleteOrderAsync(finishedId);
+        using var client = _factory.CreateAuthenticatedClient(ownerId);
+
+        using var board = await GetJsonAsync(client, ActiveUrl(restaurantId));
+        using var history = await GetJsonAsync(client, HistoryUrl(restaurantId));
+        using var details = await client.GetAsync(DetailsUrl(activeId));
+
+        Assert.Equal(0, board.RootElement.GetArrayLength());
+        Assert.Equal(0, history.RootElement.GetProperty("items").GetArrayLength());
+        Assert.Equal(0, history.RootElement.GetProperty("totalCount").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, details.StatusCode);
+    }
+
     [Fact]
     public async Task Active_board_never_shows_another_restaurants_orders()
     {
