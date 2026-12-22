@@ -355,7 +355,8 @@ Required fields:
 - `ICustomerRepository.GetByIdWithAddressesAsync`
 - `IUnitOfWork`
 
-**Success response**: updated `CustomerProfile`.
+**Success response**: `AddCustomerAddressResult`: the address this request created (`CreatedAddress`) and the
+customer's saved addresses after it.
 
 **Expected failures**:
 

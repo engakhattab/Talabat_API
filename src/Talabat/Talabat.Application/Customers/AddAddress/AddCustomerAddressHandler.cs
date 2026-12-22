@@ -1,7 +1,6 @@
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
 using Talabat.Application.Customers.Mapping;
-using Talabat.Application.Customers.Models;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
 using Talabat.Domain.ValueObjects;
@@ -21,7 +20,7 @@ public sealed class AddCustomerAddressHandler
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
 
-    public async Task<UseCaseResult<CustomerProfile>> Handle(
+    public async Task<UseCaseResult<AddCustomerAddressResult>> Handle(
         AddCustomerAddressCommand command,
         CancellationToken cancellationToken = default)
     {
@@ -31,7 +30,7 @@ public sealed class AddCustomerAddressHandler
 
         if (user is null)
         {
-            return UseCaseResult<CustomerProfile>.Failure(
+            return UseCaseResult<AddCustomerAddressResult>.Failure(
                 DomainExceptionMapper.NotFound(
                     ApplicationErrorCodes.CustomerNotFound,
                     "Customer profile was not found."));
@@ -51,17 +50,19 @@ public sealed class AddCustomerAddressHandler
                 command.BuildingNumber,
                 command.Floor);
 
-            user.AddAddress(
+            var createdAddress = user.AddAddress(
                 address,
                 command.MakeDefault);
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-            return UseCaseResult<CustomerProfile>.Success(CustomerMapper.ToProfile(user));
+            return UseCaseResult<AddCustomerAddressResult>.Success(new AddCustomerAddressResult(
+                CustomerMapper.ToAddressDetails(createdAddress),
+                CustomerMapper.ToProfile(user).Addresses));
         }
         catch (Exception exception) when (exception is DomainException or ArgumentException)
         {
-            return UseCaseResult<CustomerProfile>.Failure(DomainExceptionMapper.Map(exception));
+            return UseCaseResult<AddCustomerAddressResult>.Failure(DomainExceptionMapper.Map(exception));
         }
     }
 }
