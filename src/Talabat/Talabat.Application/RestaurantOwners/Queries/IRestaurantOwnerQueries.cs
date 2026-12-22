@@ -45,4 +45,13 @@ public interface IRestaurantOwnerQueries
         int ownerId,
         int orderId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The restaurant of order <paramref name="orderId"/> when <paramref name="ownerId"/> owns that restaurant; null when
+    /// the order does not exist or is not theirs. The owner order commands' ownership check (spec 013, Q11).
+    /// </summary>
+    Task<int?> GetOwnedOrderRestaurantIdAsync(
+        int ownerId,
+        int orderId,
+        CancellationToken cancellationToken = default);
 }
