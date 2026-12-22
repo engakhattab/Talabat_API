@@ -101,6 +101,46 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
             new OwnedRestaurantPickupAddress(row.Street, row.City, row.BuildingNumber, row.Floor));
     }
 
+    public async Task<IReadOnlyList<OwnedProduct>?> GetOwnedProductsAsync(
+        int ownerId,
+        int restaurantId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await OwnsRestaurantAsync(ownerId, restaurantId, cancellationToken))
+        {
+            return null;
+        }
+
+        return await Catalog(restaurantId).ToListAsync(cancellationToken);
+    }
+
+    public async Task<OwnedProduct?> GetOwnedProductAsync(
+        int ownerId,
+        int restaurantId,
+        int productId,
+        CancellationToken cancellationToken = default)
+    {
+        return await OwnsRestaurantAsync(ownerId, restaurantId, cancellationToken)
+            ? await Catalog(restaurantId, productId).SingleOrDefaultAsync(cancellationToken)
+            : null;
+    }
+
+    // The catalog never contains Removed products: the same rule as Restaurant.Products, on projected columns.
+    private IQueryable<OwnedProduct> Catalog(int restaurantId, int? productId = null) =>
+        _dbContext.Products
+            .AsNoTracking()
+            .Where(product => product.RestaurantId == restaurantId && !product.IsRemoved)
+            .Where(product => productId == null || product.Id == productId)
+            .OrderBy(product => product.Name)
+            .ThenBy(product => product.Id)
+            .Select(product => new OwnedProduct(
+                product.Id,
+                product.Name,
+                product.Description,
+                product.CurrentPrice.Amount,
+                product.IsAvailable,
+                product.ImageUrl));
+
     public async Task<IReadOnlyList<OwnerOrder>?> GetActiveOrdersAsync(
         int ownerId,
         int restaurantId,

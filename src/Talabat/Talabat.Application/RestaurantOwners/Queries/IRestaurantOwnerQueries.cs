@@ -21,6 +21,22 @@ public interface IRestaurantOwnerQueries
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The catalog of one owned restaurant by name, unavailable products included and Removed ones not; null when the
+    /// restaurant does not exist or is not owned by <paramref name="ownerId"/>.
+    /// </summary>
+    Task<IReadOnlyList<OwnedProduct>?> GetOwnedProductsAsync(
+        int ownerId,
+        int restaurantId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>One product of an owned restaurant's catalog; null when it is missing, Removed or not theirs.</summary>
+    Task<OwnedProduct?> GetOwnedProductAsync(
+        int ownerId,
+        int restaurantId,
+        int productId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The active board of one owned restaurant (fulfillment AwaitingRestaurant, Accepted, Preparing or
     /// ReadyForPickup), oldest first, not paged; null when the restaurant does not exist or is not owned by
     /// <paramref name="ownerId"/>.
