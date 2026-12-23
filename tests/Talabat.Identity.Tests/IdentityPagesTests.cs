@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Talabat.Application.Abstractions;
+using Talabat.Infrastructure.Identity;
 
 namespace Talabat.Identity.Tests;
 
@@ -358,6 +359,69 @@ public sealed class IdentityPagesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Email_with_a_character_Identity_refuses_is_explained_next_to_the_email()
+    {
+        // o'brien@example.com is a valid address, but the apostrophe is not among Identity's allowed user-name
+        // characters, and the user name is the email. That is the person's to fix, not "something on our side".
+        using var factory = CreateFactory();
+        using var client = CreateNoRedirectClient(factory);
+
+        var response = await PostRegisterAsync(client, "/auth/register", CustomerForm(email: "o'brien@example.com"));
+
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var message = AssertErrorOnceNextTo(html, "Input_Email");
+        Assert.Contains("'", message);
+        Assert.DoesNotContain("on our side", VisibleText(html));
+        Assert.DoesNotContain("role=\"alert\"", html);
+        AssertNoCodeNames(html);
+    }
+
+    [Fact]
+    public async Task Taken_email_in_an_otherwise_unfinished_form_does_not_say_an_account_exists()
+    {
+        // Before B3 the page could only reveal a taken email for an otherwise valid form; D29 keeps that.
+        using var factory = CreateFactory();
+        var email = await RegisterCustomerAsync(factory);
+        using var client = CreateNoRedirectClient(factory);
+
+        var response = await PostRegisterAsync(client, "/auth/register", new Dictionary<string, string>
+        {
+            ["Input.FullName"] = "",
+            ["Input.Email"] = email,
+            ["Input.Password"] = "",
+            ["Input.ConfirmPassword"] = "",
+            ["Input.PhoneNumber"] = "",
+            ["Input.Age"] = ""
+        });
+
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        AssertErrorOnceNextTo(html, "Input_Password");
+        AssertNoErrorOn(html, "Input_Email");
+        Assert.DoesNotContain("already", VisibleText(html));
+    }
+
+    [Fact]
+    public async Task Email_taken_by_someone_else_during_the_post_is_explained_next_to_the_email()
+    {
+        // Two people race for one email: the other account is made after the page's own check, so only the
+        // capability service refuses it. The page still explains it on the email field.
+        using var factory = CreateFactory(services => services.AddScoped<IUserCapabilityService>(provider =>
+            RacingCapabilityService.Create(ActivatorUtilities.CreateInstance<UserCapabilityService>(provider),
+                provider.GetRequiredService<IServiceScopeFactory>())));
+        using var client = CreateNoRedirectClient(factory);
+
+        var response = await PostRegisterAsync(client, "/auth/register", CustomerForm());
+
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var message = AssertErrorOnceNextTo(html, "Input_Email");
+        Assert.Contains("already", message);
+        Assert.DoesNotContain("on our side", VisibleText(html));
+    }
+
+    [Fact]
     public async Task Agent_without_a_vehicle_is_told_once_next_to_the_vehicle_choice()
     {
         using var factory = CreateFactory();
@@ -617,7 +681,7 @@ public sealed class IdentityPagesTests : IAsyncLifetime
     private static string Base64Url(byte[] bytes) =>
         Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
 
-    private WebApplicationFactory<Program> CreateFactory()
+    private WebApplicationFactory<Program> CreateFactory(Action<IServiceCollection>? configure = null)
     {
         return new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -629,6 +693,8 @@ public sealed class IdentityPagesTests : IAsyncLifetime
 
                 services.AddDbContext<TalabatDbContext>(options =>
                     options.UseSqlServer(_database!.ConnectionString));
+
+                configure?.Invoke(services);
             });
 
             builder.UseEnvironment("Development");
