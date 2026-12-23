@@ -1235,7 +1235,10 @@
           "dropOffFloor",
           "customerPhoneNumber",
           "assignedAt",
-          "fulfillmentStatus"
+          "fulfillmentStatus",
+          "orderTotal",
+          "dishCount",
+          "customerFirstName"
         ],
         "type": "object",
         "properties": {
@@ -1297,6 +1300,19 @@
           },
           "fulfillmentStatus": {
             "$ref": "#/components/schemas/OrderFulfillmentStatus"
+          },
+          "orderTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": "number",
+            "format": "double"
+          },
+          "dishCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
+          },
+          "customerFirstName": {
+            "type": "string"
           }
         }
       },
@@ -1531,7 +1547,9 @@
           "pickupStreet",
           "pickupCity",
           "createdAt",
-          "fulfillmentStatus"
+          "fulfillmentStatus",
+          "orderTotal",
+          "dishCount"
         ],
         "type": "object",
         "properties": {
@@ -1568,6 +1586,16 @@
           },
           "fulfillmentStatus": {
             "$ref": "#/components/schemas/OrderFulfillmentStatus"
+          },
+          "orderTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": "number",
+            "format": "double"
+          },
+          "dishCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
