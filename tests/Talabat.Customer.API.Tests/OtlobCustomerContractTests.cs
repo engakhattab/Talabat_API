@@ -323,6 +323,88 @@ public sealed class OtlobCustomerContractTests : IClassFixture<CustomWebApplicat
         Assert.False(released.GetProperty("deliveryAgentAssigned").GetBoolean());
     }
 
+    // Test 6 (review of PR #96): an order cancelled after an agent claimed it names no agent. The cancelled delivery
+    // keeps AssignedAgentId for the agent's history, but the customer sees deliveryAgentAssigned false, and the name
+    // must agree with it.
+    [Fact]
+    public async Task Order_cancelled_after_an_agent_claimed_it_names_no_agent()
+    {
+        var (customerId, orderId, restaurantId, _) = await SeedOrderAsync();
+        var agentId = await CreateAgentAsync("Omar Farouk");
+        await ChangeOrderAsync(orderId, agentId, o =>
+        {
+            var (fulfillment, service, agent) = (o.Fulfillment, o.Service, o.Agent!);
+            fulfillment.Accept(restaurantId, At(1));
+            var delivery = o.CreateDelivery(At(1));
+            service.Assign(delivery, agent, At(2));
+            fulfillment.CancelByAdmin(FulfillmentReasonCode.RestaurantRequested, null, At(3));
+            service.CancelDelivery(delivery, agent, At(3));
+            return delivery;
+        });
+        using var client = CreateCustomerClient(customerId);
+
+        var details = await GetJsonAsync(client, $"/api/me/orders/{orderId}");
+
+        Assert.Equal("Cancelled", details.GetProperty("status").GetString());
+        Assert.False(details.GetProperty("deliveryAgentAssigned").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, details.GetProperty("deliveryAgentFirstName").ValueKind);
+    }
+
+    // Test 6 (board 63, "Omar brought it at 8:44"): the name stays once the order was delivered.
+    [Fact]
+    public async Task Delivered_order_still_names_its_agent()
+    {
+        var (customerId, orderId, restaurantId, _) = await SeedOrderAsync();
+        var agentId = await CreateAgentAsync("Omar Farouk");
+        await ChangeOrderAsync(orderId, agentId, o =>
+        {
+            var (fulfillment, service, agent) = (o.Fulfillment, o.Service, o.Agent!);
+            fulfillment.Accept(restaurantId, At(1));
+            var delivery = o.CreateDelivery(At(1));
+            service.Assign(delivery, agent, At(2));
+            fulfillment.MarkReady(restaurantId, At(3));
+            delivery.MarkArrivedAtRestaurant(agentId, At(4));
+            delivery.MarkPickedUp(agentId, At(5));
+            fulfillment.HandOver(restaurantId, At(5));
+            delivery.MarkOutForDelivery(agentId, At(6));
+            service.CompleteDelivery(delivery, agent, At(7));
+            return delivery;
+        });
+        using var client = CreateCustomerClient(customerId);
+
+        var details = await GetJsonAsync(client, $"/api/me/orders/{orderId}");
+
+        Assert.Equal("Delivered", details.GetProperty("status").GetString());
+        Assert.Equal("Omar", details.GetProperty("deliveryAgentFirstName").GetString());
+    }
+
+    // Test 6: the name stays after a failed delivery too: the agent did have the food.
+    [Fact]
+    public async Task Failed_delivery_still_names_its_agent()
+    {
+        var (customerId, orderId, restaurantId, _) = await SeedOrderAsync();
+        var agentId = await CreateAgentAsync("Omar Farouk");
+        await ChangeOrderAsync(orderId, agentId, o =>
+        {
+            var (fulfillment, service, agent) = (o.Fulfillment, o.Service, o.Agent!);
+            fulfillment.Accept(restaurantId, At(1));
+            var delivery = o.CreateDelivery(At(1));
+            service.Assign(delivery, agent, At(2));
+            fulfillment.MarkReady(restaurantId, At(3));
+            delivery.MarkArrivedAtRestaurant(agentId, At(4));
+            delivery.MarkPickedUp(agentId, At(5));
+            fulfillment.HandOver(restaurantId, At(5));
+            service.FailDelivery(delivery, agent, FulfillmentReasonCode.CustomerUnreachable, null, At(6));
+            return delivery;
+        });
+        using var client = CreateCustomerClient(customerId);
+
+        var details = await GetJsonAsync(client, $"/api/me/orders/{orderId}");
+
+        Assert.Equal("DeliveryFailed", details.GetProperty("status").GetString());
+        Assert.Equal("Omar", details.GetProperty("deliveryAgentFirstName").GetString());
+    }
+
     // Test 6: an agent whose full name is a single word is sent that word.
     [Fact]
     public async Task Agent_with_a_one_word_name_is_sent_that_name()
