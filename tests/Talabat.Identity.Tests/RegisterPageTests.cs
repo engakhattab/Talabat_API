@@ -113,12 +113,16 @@ public sealed class RegisterPageTests : IAsyncLifetime
                 Assert.True(HasClass(field, "form-control"), $"[{clientId}] field without form-control: {field}");
             }
 
-            // Otlob input (DESIGN.md §5.3 and §6, decision D29): full width in logical terms, 54px, 1.5px edge border.
-            var rule = CssRule(await StylesheetAsync(client, body), ".form-control");
+            // Otlob input (DESIGN.md §5.3 and §6, decision D29): full width in logical terms, 54px, 16px inside at
+            // each side, and a 1.5px border in the edge token, whose value is copied from DESIGN.md §2.
+            var css = await StylesheetAsync(client, body);
+            var rule = CssRule(css, ".form-control");
             Assert.Contains("inline-size: 100%", rule);
             Assert.Contains("min-block-size: 3.375rem", rule);
-            Assert.Contains("border: 1.5px solid #9A8693", rule);
+            Assert.Contains("padding-inline: 1rem", rule);
+            Assert.Contains("border: 1.5px solid var(--tal-edge)", rule);
             Assert.Contains("box-sizing: border-box", rule);
+            Assert.Contains("--tal-edge: #9A8693", CssRule(css, ":root"));
         }
     }
 

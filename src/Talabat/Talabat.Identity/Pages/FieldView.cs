@@ -14,7 +14,8 @@ public sealed record FieldView(
     string? Value,
     string? Error,
     string? Autocomplete = null,
-    bool Wide = false)
+    bool Wide = false,
+    bool Narrow = false)
 {
     public string Id => FieldErrors.IdFor(Name);
 

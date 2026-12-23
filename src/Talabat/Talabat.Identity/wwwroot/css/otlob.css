@@ -41,8 +41,6 @@
 
 :root {
   --tal-canvas: #FFFFFF;
-  --tal-soft: #F8F2F5;
-  --tal-line: #EADFE6;
   --tal-edge: #9A8693;
   --tal-ink: #2A0F22;
   --tal-muted-ink: #6B5263;
@@ -154,6 +152,10 @@ body {
   block-size: 0.68em;
 }
 
+.tal-wordmark-dish {
+  fill: var(--tal-saffron);
+}
+
 /* The white sheet, with round top corners over the floor (§4: radius 28). */
 .tal-id-sheet {
   position: relative;
@@ -173,7 +175,7 @@ body {
 .tal-title {
   margin: 0;
   font-family: var(--tal-font-display);
-  font-size: 2rem;
+  font-size: 2.125rem; /* 34px on a phone; 42px on a wide screen, below */
   font-weight: 800;
   line-height: 1.04;
   overflow-wrap: anywhere;
@@ -240,7 +242,11 @@ body {
 }
 
 .tal-row > .tal-field--wide {
-  flex-grow: 2;
+  flex: 3 1 11rem;
+}
+
+.tal-row > .tal-field--narrow {
+  flex: 1 1 5rem;
 }
 
 .tal-control {
@@ -257,7 +263,7 @@ body {
   margin: 0;
   padding-block: 0.5rem;
   padding-inline: 1rem;
-  border: 1.5px solid #9A8693;
+  border: 1.5px solid var(--tal-edge);
   border-radius: var(--tal-radius-md);
   background: var(--tal-canvas);
   color: var(--tal-ink);
@@ -519,6 +525,10 @@ body {
   .tal-wordmark,
   .tal-id-floor--low .tal-wordmark {
     font-size: 2rem;
+  }
+
+  .tal-title {
+    font-size: 2.625rem;
   }
 
   .tal-id-sheet {

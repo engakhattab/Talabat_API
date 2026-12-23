@@ -7,8 +7,8 @@
     ViewData["Title"] = isAgent ? "Apply to deliver" : "Create your account";
     ViewData["Floor"] = "low";
 
-    FieldView Field(string name, string label, string type, string? value, string? autocomplete = null, bool wide = false) =>
-        new(name, label, type, value, FieldErrors.For(ModelState, name), autocomplete, wide);
+    FieldView Field(string name, string label, string type, string? value, string? autocomplete = null, bool wide = false, bool narrow = false) =>
+        new(name, label, type, value, FieldErrors.For(ModelState, name), autocomplete, wide, narrow);
 
     var vehicleError = FieldErrors.For(ModelState, "Input.VehicleType");
 }
@@ -76,7 +76,7 @@ else
         <partial name="_Field" model="@Field("Input.ConfirmPassword", "Password again", "password", null, "new-password")" />
         <div class="tal-row">
             <partial name="_Field" model="@Field("Input.PhoneNumber", "Phone (optional)", "tel", Model.Input.PhoneNumber, "tel", wide: true)" />
-            <partial name="_Field" model="@Field("Input.Age", "Age", "number", Model.Input.Age?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+            <partial name="_Field" model="@Field("Input.Age", "Age", "number", Model.Input.Age?.ToString(System.Globalization.CultureInfo.InvariantCulture), narrow: true)" />
         </div>
     }
 
