@@ -77,6 +77,28 @@ public sealed class DeliveryFulfillmentStatusTests
         Assert.Contains("order 399", active.Message);
     }
 
+    // Phase 6b B2: a delivery is created only from an order, so one whose order is missing is corrupt data too. The
+    // queue and the active delivery read the stored total and dishes, and report the missing order by its id.
+    [Fact]
+    public async Task Delivery_without_its_order_is_reported_as_a_broken_invariant()
+    {
+        var deliveries = new FakeDeliveryRepository();
+        var fulfillments = new FakeOrderFulfillmentRepository();
+        AddOrder(deliveries, fulfillments, orderId: 398, deliveryId: 8);
+        var active = AddOrder(deliveries, fulfillments, orderId: 399, deliveryId: 9);
+        active.Delivery.AssignAgent(AgentId, Now.AddMinutes(1));
+        var noOrders = new FakeOrderRepository();
+
+        var pendingFailure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new GetPendingDeliveriesHandler(deliveries, fulfillments, noOrders).Handle(new GetPendingDeliveriesQuery(AgentId)));
+        var activeFailure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new GetActiveDeliveryHandler(deliveries, CustomerRepository(), fulfillments, noOrders)
+                .Handle(new GetActiveDeliveryQuery(AgentId)));
+
+        Assert.Contains("has no order 398", pendingFailure.Message);
+        Assert.Contains("has no order 399", activeFailure.Message);
+    }
+
     private static (Delivery Delivery, OrderFulfillment Fulfillment) AddOrder(
         FakeDeliveryRepository deliveries,
         FakeOrderFulfillmentRepository fulfillments,

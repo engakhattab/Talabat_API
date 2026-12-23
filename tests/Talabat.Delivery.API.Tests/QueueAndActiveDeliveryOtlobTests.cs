@@ -74,6 +74,10 @@ public sealed class QueueAndActiveDeliveryOtlobTests : IClassFixture<CustomWebAp
         var newerReady = await ArrangePendingDeliveryAsync(TwoPlatesAndASandwich, ready: true, now.AddMinutes(-10));
         var olderReady = await ArrangePendingDeliveryAsync(TwoPlatesAndASandwich, ready: true, now.AddMinutes(-20));
         var newestNotReady = await ArrangePendingDeliveryAsync(TwoPlatesAndASandwich, ready: false, now.AddMinutes(-5));
+        // Preparing is one of "the rest": it sits by age between the two Accepted orders, so a sort that kept it apart
+        // from Accepted (before or after them) fails.
+        var preparing = await ArrangePendingDeliveryAsync(
+            TwoPlatesAndASandwich, ready: false, now.AddMinutes(-15), preparing: true);
 
         using var queue = await GetJsonAsync(AgentClient(_factory.DeliveryAgentUserId), PendingRoute);
         var entries = queue.RootElement.EnumerateArray()
@@ -83,9 +87,9 @@ public sealed class QueueAndActiveDeliveryOtlobTests : IClassFixture<CustomWebAp
                 CreatedAt: item.GetProperty("createdAt").GetDateTimeOffset()))
             .ToList();
 
-        var arranged = new[] { oldestNotReady, newerReady, olderReady, newestNotReady };
+        var arranged = new[] { oldestNotReady, newerReady, olderReady, newestNotReady, preparing };
         Assert.Equal(
-            [olderReady, newerReady, oldestNotReady, newestNotReady],
+            [olderReady, newerReady, oldestNotReady, preparing, newestNotReady],
             entries.Where(entry => arranged.Contains(entry.OrderId)).Select(entry => entry.OrderId));
 
         // The rule holds for the whole queue, not only for the arranged entries.
@@ -175,18 +179,19 @@ public sealed class QueueAndActiveDeliveryOtlobTests : IClassFixture<CustomWebAp
     }
 
     /// <summary>
-    /// An accepted order (ready for pickup when <paramref name="ready"/>) whose unassigned delivery entered the queue at
+    /// An accepted order (preparing when <paramref name="preparing"/>, ready for pickup when <paramref name="ready"/>) whose unassigned delivery entered the queue at
     /// <paramref name="queuedAt"/>. The order goes to the fixture's customer and to a private drop-off street.
     /// </summary>
     private async Task<int> ArrangePendingDeliveryAsync(
         IReadOnlyCollection<CheckoutItemSnapshot> lines,
         bool ready,
-        DateTime queuedAt)
+        DateTime queuedAt,
+        bool preparing = false)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
         var customerId = await db.Orders.Select(order => order.CustomerId).FirstAsync();
-        var (order, _) = await AddDeliveryAsync(db, customerId, lines, ready, queuedAt);
+        var (order, _) = await AddDeliveryAsync(db, customerId, lines, ready, queuedAt, preparing);
         return order.Id;
     }
 
@@ -216,7 +221,8 @@ public sealed class QueueAndActiveDeliveryOtlobTests : IClassFixture<CustomWebAp
         int customerId,
         IReadOnlyCollection<CheckoutItemSnapshot> lines,
         bool ready,
-        DateTime placedAt)
+        DateTime placedAt,
+        bool preparing = false)
     {
         var dropOff = new DeliveryAddressSnapshot(SecretStreet, "Giza", "7", "3");
         var order = Order.CreateFromCheckout(customerId, 1, "Cairo Grill", lines, dropOff, placedAt);
@@ -225,6 +231,11 @@ public sealed class QueueAndActiveDeliveryOtlobTests : IClassFixture<CustomWebAp
 
         var fulfillment = new OrderFulfillment(order.Id, order.RestaurantId, placedAt, TimeSpan.FromMinutes(10));
         fulfillment.Accept(order.RestaurantId, placedAt);
+        if (preparing)
+        {
+            fulfillment.StartPreparing(order.RestaurantId, placedAt);
+        }
+
         if (ready)
         {
             fulfillment.MarkReady(order.RestaurantId, placedAt);
