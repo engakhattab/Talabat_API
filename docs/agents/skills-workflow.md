@@ -81,7 +81,7 @@ branch or PR against a fixed point (e.g. `since main`).
 
 | Roadmap phase type | Flow |
 |---|---|
-| Design (Phase 1; the design work that opens Phases 6, 8, 11, 14+) | §1 (grill → spec → tickets) |
+| Design (Phase 1; the design work that opens Phases 6, 6b, 8, 11 and 14 to 19) | §1 (grill → spec → tickets) |
 | Backend build (Phases 2, 4, 6, 8, 10, 11) | §2, one `/implement` per ticket |
-| Frontend build (Phases 3, 5, 7, 9) | `/handoff` from backend, then §2 in the frontend repo |
+| Frontend build (Phases 3, 5, 6b, 7, 9, 9b) | `/handoff` from backend, then §2 in the frontend repo |
 | Deployment and release (Phases 12, 13) | §2 for code, `/wizard` for the human-only steps |

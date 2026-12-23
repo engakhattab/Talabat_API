@@ -5,7 +5,7 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (backend complete; app 
 
 - Backend (this repo): `D:\link-dev\talabat` → `github.com/engakhattab/Talabat_API`, default branch `main`.
 - Frontend: `D:\link-dev\talabat-frontend` → `github.com/engakhattab/talabat-frontend`, default branch `master`
-  (Angular 22 workspace in `talabat-web/`; only the `customer` app exists).
+  (Angular 22 workspace in `talabat-web/`; the `customer` and `delivery` apps exist).
 - **Master plan: `ROADMAP.md`** — milestones, phases, gates, and the current position. Read it first; it wins over
   older plans. Audit evidence and history: `PROJECT_STATUS_REPORT.md`.
 - **Domain language: `CONTEXT.md`** (glossary). Use its terms: *Delivery Agent* (never courier/driver), *Restaurant
@@ -171,7 +171,12 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision restore-del
 - **Phase 5 (Delivery Agent app, frontend) is complete** (frontend `master` at `02e609b`, 2026-12-11), which completes M2.
 - **Phase 6 (Restaurant Owner capability and API, backend) is complete** with its gate PR into `main`; PKCE sign-in
   evidence: `docs/gate/phase-6/pkce-smoke.md`. `feature/phase-6-restaurant-owner` is finished; do not branch from it.
-- **Phase 7 (Restaurant Owner app, frontend) is current**: it starts by copying `owner-api.json` to the frontend.
+- **Phase 6b (Otlob design in the existing apps) is current**, before Phase 7. Its backend part is small: B1 and B2 add
+  fields to the Customer and Delivery contracts (additive, no migration), and B3 restyles the `Talabat.Identity` pages.
+- **Phase 7 (Restaurant Owner app, frontend) is next**: it starts by copying `owner-api.json` to the frontend.
+- **UI design (Otlob)** lives in the frontend repository: `docs/design/otlob-design-report-2026-12.md` (what a screen looks
+  like) and `talabat-web/DESIGN.md` (values and rules for code; §8.4 covers the Identity pages). Users see "Otlob"; code,
+  namespaces and client ids stay "Talabat".
 - A local `talabat` database from before Phase 6 needs `dotnet ef database update` (`AddRestaurantOwnership`,
   `AddRestaurantPause`, `AddProductRemoval`), then `prepare` with `E2E_OWNER_PASSWORD` for the test owner.
 - Phase 2 needs the local `talabat` database dropped and recreated once (`AddOrderFulfillment`, no backfill; owner
