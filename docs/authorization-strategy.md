@@ -40,7 +40,7 @@ The ASP.NET Core authentication middleware validates the JWT bearer token. If th
 
 The `ScopeHandler` (`IAuthorizationHandler`) inspects the `scope` claim for a space-delimited or multi-entry scope string. If the required scope is absent, the handler does not call `context.Succeed()`, and ASP.NET Core returns 403.
 
-**Implementation**: `ScopeRequirement` + `ScopeHandler` in each API host.
+**Implementation**: `ScopeRequirement` + `ScopeHandler` in `Talabat.Api.Shared`, registered by every API host.
 
 | Host | Required Scope |
 |------|---------------|
@@ -148,7 +148,7 @@ Architecture tests in `Talabat.ArchitectureTests` enforce these boundaries autom
 ## ScopeHandler Implementation
 
 ```csharp
-// Both API hosts implement identical ScopeHandlers:
+// Talabat.Api.Shared, used by every API host:
 protected override Task HandleRequirementAsync(
     AuthorizationHandlerContext context, ScopeRequirement requirement)
 {

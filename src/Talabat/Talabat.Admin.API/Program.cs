@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Talabat.Admin.API.Auth;
-using Talabat.Admin.API.Middleware;
+using Talabat.Api.Shared.Auth;
+using Talabat.Api.Shared.Middleware;
 using Talabat.Application;
+using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure;
 using Talabat.Infrastructure.Identity;
 
@@ -63,12 +65,12 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddUnifiedUserIdentityCore();
 builder.Services.AddSingleton<IAuthorizationHandler, ScopeHandler>();
-builder.Services.AddScoped<IAuthorizationHandler, PersistedAdminAccessHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, PersistedCapabilityHandler>();
 builder.Services.AddAuthorizationBuilder().AddPolicy(AuthorizationPolicies.AdminAccess, policy =>
 {
     policy.RequireAuthenticatedUser();
     policy.RequireRole("Admin");
-    policy.AddRequirements(new ScopeRequirement("admin.api"), new AdminAccessRequirement());
+    policy.AddRequirements(new ScopeRequirement("admin.api"), new PersistedCapabilityRequirement(UserType.Admin));
 });
 builder.Services.AddAuthentication(options =>
 {

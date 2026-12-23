@@ -16,10 +16,12 @@ public static class ApplicationErrorCodes
     public const string DeliveryAgentApplicationNotFound = nameof(DeliveryAgentApplicationNotFound);
     public const string DeliveryNotFound = nameof(DeliveryNotFound);
     public const string DuplicateAddress = nameof(DuplicateAddress);
+    public const string DuplicateProduct = nameof(DuplicateProduct);
     public const string EmptyCart = nameof(EmptyCart);
     public const string FulfillmentNotReady = nameof(FulfillmentNotReady);
     public const string InvalidAddress = nameof(InvalidAddress);
     public const string InvalidCustomerProfile = nameof(InvalidCustomerProfile);
+    public const string InvalidOpeningHours = nameof(InvalidOpeningHours);
     public const string InvalidQuantity = nameof(InvalidQuantity);
     public const string OrderNotFound = nameof(OrderNotFound);
     public const string OrderNoLongerCancellable = nameof(OrderNoLongerCancellable);
@@ -32,4 +34,5 @@ public static class ApplicationErrorCodes
     public const string RestaurantInactive = nameof(RestaurantInactive);
     public const string RestaurantNotFound = nameof(RestaurantNotFound);
     public const string UserNotFound = nameof(UserNotFound);
+    public const string ValidationFailed = nameof(ValidationFailed);
 }

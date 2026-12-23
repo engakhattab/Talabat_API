@@ -44,6 +44,16 @@ public sealed class FakeUserCapabilityService : IUserCapabilityService
         return Task.FromResult(UseCaseResult<int>.Success(userId));
     }
 
+    public Task<UseCaseResult<int>> GrantRestaurantOwnerAsync(int userId, CancellationToken ct = default)
+    {
+        var user = RegisteredUsers.FirstOrDefault(u => u.Id == userId);
+        if (user is null)
+            return Task.FromResult(UseCaseResult<int>.Failure(
+                DomainExceptionMapper.NotFound(ApplicationErrorCodes.UserNotFound, "User not found.")));
+        user.GrantRestaurantOwner();
+        return Task.FromResult(UseCaseResult<int>.Success(userId));
+    }
+
     public Task<UseCaseResult<int>> ApproveDeliveryAgentAsync(int userId, CancellationToken ct = default)
     {
         var user = RegisteredUsers.FirstOrDefault(u => u.Id == userId);

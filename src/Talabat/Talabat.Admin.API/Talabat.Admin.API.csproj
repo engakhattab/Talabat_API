@@ -18,6 +18,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.2.3" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Talabat.Api.Shared\Talabat.Api.Shared.csproj" />
     <ProjectReference Include="..\Talabat.Infrastructure\Talabat.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

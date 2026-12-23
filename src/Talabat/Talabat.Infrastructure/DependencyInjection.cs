@@ -9,6 +9,8 @@ using Talabat.Infrastructure.Persistence.Auditing;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence.Repositories;
+using Talabat.Infrastructure.Persistence.Queries;
+using Talabat.Application.RestaurantOwners.Queries;
 using Talabat.Infrastructure.Time;
 using Talabat.Infrastructure.Development.E2E;
 
@@ -44,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderFulfillmentRepository, OrderFulfillmentRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserCapabilityService, UserCapabilityService>();
+        services.AddScoped<IRestaurantOwnerQueries, RestaurantOwnerQueries>();
 
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IRestaurantLocalTimeProvider, RestaurantLocalTimeProvider>();

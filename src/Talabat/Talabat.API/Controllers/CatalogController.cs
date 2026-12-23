@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Talabat.Application.Catalog.BrowseRestaurants;
 using Talabat.Application.Catalog.GetRestaurantMenu;
 using Talabat.Application.Common.Results;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Customer.API.Contracts.Catalog;
 using Talabat.Customer.API.Extensions;
 

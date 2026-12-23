@@ -28,6 +28,14 @@ public interface IUserCapabilityService
         string? phoneNumber,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Grants the Restaurant Owner capability (idempotent), keeps the RestaurantOwner role in step with it and
+    /// refreshes the security stamp when anything changed.
+    /// </summary>
+    Task<UseCaseResult<int>> GrantRestaurantOwnerAsync(
+        int userId,
+        CancellationToken ct = default);
+
     Task<UseCaseResult<int>> ApproveDeliveryAgentAsync(
         int userId,
         CancellationToken ct = default);

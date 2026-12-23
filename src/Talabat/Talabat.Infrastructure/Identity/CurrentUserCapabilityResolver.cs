@@ -22,4 +22,13 @@ public sealed class CurrentUserCapabilityResolver : ICurrentUserCapabilityResolv
             .Select(u => u.UserType)
             .FirstOrDefaultAsync(ct);
     }
+
+    public async Task<UserType> GetActiveUserTypeAsync(int userId, CancellationToken ct = default)
+    {
+        return await _dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId && u.IsActive && !u.IsDeleted)
+            .Select(u => u.UserType)
+            .FirstOrDefaultAsync(ct);
+    }
 }

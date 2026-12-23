@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Talabat.Domain.Aggregates.Catalog;
+using Talabat.Domain.Aggregates.Users;
 
 namespace Talabat.Infrastructure.Persistence.Configurations;
 
@@ -28,6 +29,22 @@ internal sealed class RestaurantConfiguration :
 
         builder.Property(restaurant => restaurant.IsActive)
             .IsRequired();
+
+        builder.Property(restaurant => restaurant.IsPaused)
+            .IsRequired();
+
+        builder.Property(restaurant => restaurant.RowVersion)
+            .IsRowVersion();
+
+        builder.Property(restaurant => restaurant.OwnerId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(restaurant => restaurant.OwnerId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(restaurant => restaurant.OwnerId)
+            .HasDatabaseName("IX_Restaurants_OwnerId");
 
         builder.OwnsOne(
             restaurant => restaurant.OpeningHours,
@@ -79,12 +96,18 @@ internal sealed class RestaurantConfiguration :
         builder.Property(product => product.IsAvailable)
             .IsRequired();
 
+        builder.Property(product => product.IsRemoved)
+            .HasDefaultValue(false)
+            .IsRequired();
+
         builder.OwnsOne(
             product => product.CurrentPrice,
             currentPrice => currentPrice.ConfigureMoney("CurrentPriceAmount"));
 
+        // A Removed product keeps its row but not its name (spec 013 Q14), so the index ignores it.
         builder.HasIndex(product => new { product.RestaurantId, product.Name })
             .IsUnique()
+            .HasFilter("[IsRemoved] = 0")
             .HasDatabaseName("UX_Products_RestaurantId_Name");
 
         CatalogSeedData.SeedProducts(builder);

@@ -22,6 +22,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Talabat.Api.Shared.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Talabat\Talabat.Api.Shared\Talabat.Api.Shared.csproj" />
     <ProjectReference Include="..\..\src\Talabat\Talabat.API\Talabat.Customer.API.csproj" />
     <ProjectReference Include="..\..\src\Talabat\Talabat.Application\Talabat.Application.csproj" />
     <ProjectReference Include="..\..\src\Talabat\Talabat.Domain\Talabat.Domain.csproj" />

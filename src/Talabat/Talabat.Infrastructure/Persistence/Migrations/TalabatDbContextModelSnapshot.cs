@@ -17,7 +17,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.9")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -252,6 +252,11 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("IsRemoved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -271,7 +276,8 @@ namespace Talabat.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("RestaurantId", "Name")
                         .IsUnique()
-                        .HasDatabaseName("UX_Products_RestaurantId_Name");
+                        .HasDatabaseName("UX_Products_RestaurantId_Name")
+                        .HasFilter("[IsRemoved] = 0");
 
                     b.ToTable("Products", null, t =>
                         {
@@ -364,6 +370,9 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("datetime2");
 
@@ -376,10 +385,22 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive")
                         .HasDatabaseName("IX_Restaurants_IsActive");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("IX_Restaurants_OwnerId");
 
                     b.ToTable("Restaurants", (string)null);
 
@@ -392,6 +413,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             ImageUrl = "/images/catalog/restaurants/cairo-grill.webp",
                             IsActive = true,
                             IsDeleted = false,
+                            IsPaused = false,
                             Name = "Cairo Grill"
                         },
                         new
@@ -402,6 +424,7 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                             ImageUrl = "/images/catalog/restaurants/nile-pizza.webp",
                             IsActive = true,
                             IsDeleted = false,
+                            IsPaused = false,
                             Name = "Nile Pizza"
                         });
                 });
@@ -975,6 +998,11 @@ namespace Talabat.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Talabat.Domain.Aggregates.Catalog.Restaurant", b =>
                 {
+                    b.HasOne("Talabat.Domain.Aggregates.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.OwnsOne("Talabat.Domain.ValueObjects.Address", "PickupAddress", b1 =>
                         {
                             b1.Property<int>("RestaurantId")

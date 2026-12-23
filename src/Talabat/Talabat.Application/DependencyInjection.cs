@@ -6,6 +6,15 @@ using Talabat.Application.Basket.RemoveItem;
 using Talabat.Application.Basket.UpdateQuantity;
 using Talabat.Application.Catalog.BrowseRestaurants;
 using Talabat.Application.Catalog.GetRestaurantMenu;
+using Talabat.Application.RestaurantOwners.GetMyRestaurant;
+using Talabat.Application.RestaurantOwners.GetMyRestaurants;
+using Talabat.Application.RestaurantOwners.GetActiveOrders;
+using Talabat.Application.RestaurantOwners.GetRestaurantOrderHistory;
+using Talabat.Application.RestaurantOwners.GetOwnedOrder;
+using Talabat.Application.RestaurantOwners.CatalogCommands;
+using Talabat.Application.RestaurantOwners.GetOwnedProducts;
+using Talabat.Application.RestaurantOwners.OrderCommands;
+using Talabat.Application.RestaurantOwners.RestaurantSettings;
 using Talabat.Application.Customers.AddAddress;
 using Talabat.Application.Customers.CreateProfile;
 using Talabat.Application.Customers.GetProfile;
@@ -52,6 +61,11 @@ public static class DependencyInjection
         // Catalog
         services.AddScoped<BrowseRestaurantsHandler>();
         services.AddScoped<GetRestaurantMenuHandler>();
+        services.AddScoped<GetMyRestaurantsHandler>();
+        services.AddScoped<GetMyRestaurantHandler>();
+        services.AddScoped<GetActiveOrdersHandler>();
+        services.AddScoped<GetRestaurantOrderHistoryHandler>();
+        services.AddScoped<GetOwnedOrderHandler>();
 
         // Basket
         services.AddScoped<GetCartHandler>();
@@ -111,6 +125,28 @@ public static class DependencyInjection
         services.AddScoped<MarkReadyHandler>();
         services.AddScoped<RejectOrderHandler>();
         services.AddScoped<CancelFulfillmentHandler>();
+
+        // Restaurant Owner order commands: the ownership check, then the fulfillment use cases above as the restaurant
+        services.AddScoped<OwnedOrderScope>();
+        services.AddScoped<OwnerAcceptOrderHandler>();
+        services.AddScoped<OwnerRejectOrderHandler>();
+        services.AddScoped<OwnerStartPreparingHandler>();
+        services.AddScoped<OwnerMarkReadyHandler>();
+        services.AddScoped<OwnerCancelOrderHandler>();
+
+        // Restaurant Owner settings commands: an ownership-scoped load, one transition, one save
+        services.AddScoped<OwnedRestaurantScope>();
+        services.AddScoped<PauseRestaurantHandler>();
+        services.AddScoped<ResumeRestaurantHandler>();
+        services.AddScoped<UpdateOpeningHoursHandler>();
+        services.AddScoped<UpdateDescriptionHandler>();
+
+        // Restaurant Owner catalog: the read, then one handler per product command over the same scope
+        services.AddScoped<GetOwnedProductsHandler>();
+        services.AddScoped<AddProductHandler>();
+        services.AddScoped<UpdateProductHandler>();
+        services.AddScoped<SetProductAvailabilityHandler>();
+        services.AddScoped<RemoveProductHandler>();
 
         // Domain Services
         services.AddScoped<CheckoutDomainService>();

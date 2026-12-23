@@ -111,6 +111,33 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
         db.SaveChanges();
     }
 
+    /// <summary>Pauses a restaurant through its domain transition, as its owner would (spec 013 Q13).</summary>
+    public void PauseRestaurant(int restaurantId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        db.Restaurants.Single(item => item.Id == restaurantId).Pause();
+        db.SaveChanges();
+    }
+
+    /// <summary>Unlists a restaurant (an Admin decision), so customers can no longer order from it.</summary>
+    public void UnlistRestaurant(int restaurantId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        db.Restaurants.Single(item => item.Id == restaurantId).Deactivate();
+        db.SaveChanges();
+    }
+
+    /// <summary>Changes a restaurant's catalog through its domain transitions, as its owner would (spec 013 Q14).</summary>
+    public void EditCatalog(int restaurantId, Action<Restaurant> edit)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        edit(db.Restaurants.Include("_products").Single(item => item.Id == restaurantId));
+        db.SaveChanges();
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
