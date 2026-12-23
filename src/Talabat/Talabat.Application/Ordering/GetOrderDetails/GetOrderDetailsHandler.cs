@@ -48,16 +48,22 @@ public sealed class GetOrderDetailsHandler
         var delivery = await _deliveryRepository.GetByOrderIdAsync(order.Id, cancellationToken);
         var progress = CustomerOrderStatusMapper.Map(fulfillment, delivery);
         var timeline = OrderTimelineMapper.Map(fulfillment, delivery);
-        var agentFirstName = await GetAgentFirstNameAsync(delivery, cancellationToken);
+        var agentFirstName = await GetAgentFirstNameAsync(progress, delivery, cancellationToken);
 
         return UseCaseResult<OrderDetails>.Success(
             OrderMapper.ToDetails(order, progress, timeline, agentFirstName));
     }
 
-    // Only while an agent holds the delivery: a Release clears AssignedAgentId, and the name goes with it.
-    private async Task<string?> GetAgentFirstNameAsync(Delivery? delivery, CancellationToken cancellationToken)
+    // The name follows what the customer is told: only when the progress says an agent is assigned, so the two fields
+    // never disagree. A Release clears AssignedAgentId; a cancel after a claim keeps it for the agent's history
+    // (Delivery.CancelAssigned), but the customer then sees no agent, so no name either. After Delivered or
+    // DeliveryFailed the agent stays named.
+    private async Task<string?> GetAgentFirstNameAsync(
+        CustomerOrderProgress progress,
+        Delivery? delivery,
+        CancellationToken cancellationToken)
     {
-        if (delivery?.AssignedAgentId is not { } agentId)
+        if (!progress.DeliveryAgentAssigned || delivery?.AssignedAgentId is not { } agentId)
         {
             return null;
         }
