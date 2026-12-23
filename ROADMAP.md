@@ -152,7 +152,7 @@ with native blocking edges. Each ticket is its own branch and PR into the integr
 commits only, CI green. One session per ticket, using the `tdd` skill. Every ticket ships
 `docs/learning/P6-<ticket>-technical-walkthrough.md`. No frontend work: Phase 7 copies the Owner contract.
 
-Work order (strictly sequential): **T1 → T2 → T3 → T4 → T5 → T6 → T7 → Gate.**
+Work order (strictly sequential): **T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → Gate.**
 
 | Ticket | Issue | Slice | Blocked by |
 |---|---|---|---|
@@ -163,7 +163,8 @@ Work order (strictly sequential): **T1 → T2 → T3 → T4 → T5 → T6 → T7
 | T5 | [#74](https://github.com/engakhattab/Talabat_API/issues/74) | Accept, reject, start preparing, mark ready, cancel as the restaurant | T3 |
 | T6 | [#75](https://github.com/engakhattab/Talabat_API/issues/75) | Paused and Opening Hours, `AddRestaurantPause`; Customer browse/checkout honour Paused | T3 |
 | T7 | [#76](https://github.com/engakhattab/Talabat_API/issues/76) | Catalog editing: description, products, Removed, `AddProductRemoval`; menu and checkout | T3, T6 |
-| Gate | [#77](https://github.com/engakhattab/Talabat_API/issues/77) | Manual PKCE sign-in evidence (owner); CI green; `CLAUDE.md` and ROADMAP updated; gate PR into `main` | T4–T7 |
+| T8 | [#86](https://github.com/engakhattab/Talabat_API/issues/86) | Acceptance Deadline on the active board (read from the fulfillment; needed by the Phase 7 countdown) | T7 |
+| Gate | [#77](https://github.com/engakhattab/Talabat_API/issues/77) | Manual PKCE sign-in evidence (owner); CI green; `CLAUDE.md` and ROADMAP updated; gate PR into `main` | T4–T8 |
 
 ## Dependency flow (strictly sequential)
 

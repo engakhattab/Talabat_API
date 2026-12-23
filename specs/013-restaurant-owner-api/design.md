@@ -240,12 +240,15 @@ Restaurant Owner of Cairo Grill.
   - **Restaurant details**: the above plus description and pickup address (read-only).
   - **Catalog**: the restaurant's non-removed products with id, name, description, price, available, image URL.
   - **Active board** (Q8): orders of one owned restaurant whose fulfillment is `AwaitingRestaurant`, `Accepted`,
-    `Preparing` or `ReadyForPickup`, oldest first, not paged. Each entry: order id, placed at, item lines, total,
+    `Preparing` or `ReadyForPickup`, oldest first, not paged. Each entry: order id, placed at, Acceptance Deadline
+    (T8, #86: the stored `OrderFulfillment.AcceptanceDeadline` in UTC, never recalculated; always returned, although it
+    matters only while the order is `AwaitingRestaurant`; nothing acts on it before Phase 11), item lines, total,
     fulfillment status, customer first name, delivery status (none before acceptance) and Delivery Agent first name
     (none before a claim).
   - **History**: the same restaurant's orders whose fulfillment is `HandedOver`, `Rejected` or `Cancelled`, newest
-    first, paged; adds cancelled-by, reason code and note.
-  - **Order details**: one order of any owned restaurant, with all of the above.
+    first, paged; adds cancelled-by, reason code and note; no Acceptance
+    Deadline.
+  - **Order details**: one order of any owned restaurant, with the same fields as a history entry.
   - **First names** (Q20): the first word of the user's full name, computed in the projection. No address, phone,
     email or full name of the customer or the agent is ever returned to an owner (Q7).
 - **Ownership is a scoped read, never a policy** (blueprint D5): every restaurant-scoped use case loads the restaurant
@@ -356,7 +359,7 @@ Restaurant Owner of Cairo Grill.
   test owner fixture) → **T3** Owner host, Identity client/scope/resource, access handler, my restaurants, real-token
   tests, contract → **T4** order reads → **T5** fulfillment commands → **T6** pause/resume and opening hours
   (+ `AddRestaurantPause`, Customer browse/checkout) → **T7** catalog editing (+ `AddProductRemoval`, menu and checkout)
-  → **Gate**.
+  → **T8** Acceptance Deadline on the active board (added 2026-12-22, #86) → **Gate**.
 - Integration branch `feature/phase-6-restaurant-owner` off `main`; one task branch and PR per ticket into it; one gate
   PR into `main`, merged by the owner. Merge commits only, CI green. Each ticket runs in its own session, which must use
   the `tdd` skill, and ships `docs/learning/P6-<ticket>-technical-walkthrough.md`.

@@ -259,6 +259,7 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
             Id = order.Id,
             RestaurantId = order.RestaurantId,
             PlacedAt = fulfillment.PlacedAt,
+            AcceptanceDeadline = fulfillment.AcceptanceDeadline,
             Total = order.TotalAmount.Amount,
             FulfillmentStatus = fulfillment.Status,
             CustomerFirstName = customer.FullName.IndexOf(" ") > 0
@@ -319,6 +320,7 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
                 row.RestaurantId,
                 // datetime2 drops DateTimeKind; every stored time is UTC.
                 DateTime.SpecifyKind(row.PlacedAt, DateTimeKind.Utc),
+                DateTime.SpecifyKind(row.AcceptanceDeadline, DateTimeKind.Utc),
                 linesByOrder.GetValueOrDefault(row.Id, []),
                 row.Total,
                 row.FulfillmentStatus,
@@ -337,6 +339,7 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
         public int Id { get; init; }
         public int RestaurantId { get; init; }
         public DateTime PlacedAt { get; init; }
+        public DateTime AcceptanceDeadline { get; init; }
         public decimal Total { get; init; }
         public OrderFulfillmentStatus FulfillmentStatus { get; init; }
         public string CustomerFirstName { get; init; } = string.Empty;

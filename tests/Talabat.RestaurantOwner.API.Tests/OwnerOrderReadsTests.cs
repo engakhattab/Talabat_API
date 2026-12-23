@@ -92,6 +92,55 @@ public sealed class OwnerOrderReadsTests : IClassFixture<OwnerWebApplicationFact
         AssertLine(lines.Single(l => l.GetProperty("productId").GetInt32() == salad), "Tahini salad", 3, 20m, 60m);
     }
 
+    // The acceptance window is configurable, so the stored deadline is the only truth: 25 minutes here, not the default
+    // 10, so a deadline calculated from placedAt would be wrong. It is returned in every active status.
+    [Theory]
+    [InlineData(OrderStage.AwaitingRestaurant)]
+    [InlineData(OrderStage.Accepted)]
+    [InlineData(OrderStage.Preparing)]
+    [InlineData(OrderStage.ReadyForPickup)]
+    public async Task Board_entry_carries_the_stored_acceptance_deadline_in_utc(OrderStage stage)
+    {
+        var (ownerId, restaurantId, productId) = await ArrangeRestaurantAsync();
+        var customerId = await _factory.CreateCustomerAsync();
+        var placedAt = Base.AddMinutes(10);
+        await _factory.PlaceOrderAsync(
+            restaurantId, customerId, placedAt, stage, [new OrderLine(productId, "Test dish", 40m, 1)],
+            acceptanceWindow: TimeSpan.FromMinutes(25));
+        using var client = _factory.CreateAuthenticatedClient(ownerId);
+
+        using var body = await GetJsonAsync(client, ActiveUrl(restaurantId));
+
+        var entry = Assert.Single(body.RootElement.EnumerateArray());
+        Assert.True(entry.TryGetProperty("acceptanceDeadline", out var deadline), "The entry has no acceptanceDeadline.");
+        AssertUtc(Base.AddMinutes(35), deadline);
+        AssertUtc(placedAt, entry.GetProperty("placedAt"));
+    }
+
+    [Fact]
+    public async Task History_and_order_details_do_not_carry_the_acceptance_deadline()
+    {
+        var (ownerId, restaurantId, productId) = await ArrangeRestaurantAsync();
+        var customerId = await _factory.CreateCustomerAsync();
+        var active = await Place(restaurantId, customerId, Base.AddMinutes(1), OrderStage.AwaitingRestaurant, productId);
+        await Place(restaurantId, customerId, Base.AddMinutes(2), OrderStage.Rejected, productId);
+        using var client = _factory.CreateAuthenticatedClient(ownerId);
+
+        using var history = await GetJsonAsync(client, HistoryUrl(restaurantId));
+        using var details = await GetJsonAsync(client, DetailsUrl(active));
+
+        var finished = Assert.Single(history.RootElement.GetProperty("items").EnumerateArray());
+        foreach (var order in new[] { finished, details.RootElement })
+        {
+            Assert.Equal(
+                [
+                    "id", "restaurantId", "placedAt", "items", "total", "fulfillmentStatus", "customerFirstName",
+                    "deliveryStatus", "deliveryAgentFirstName", "cancelledBy", "reasonCode", "reasonNote"
+                ],
+                order.EnumerateObject().Select(member => member.Name));
+        }
+    }
+
     [Fact]
     public async Task Delivery_status_appears_after_acceptance_and_the_agent_first_name_after_a_claim()
     {

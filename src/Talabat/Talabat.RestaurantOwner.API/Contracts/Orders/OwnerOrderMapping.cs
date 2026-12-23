@@ -10,6 +10,7 @@ internal static class OwnerOrderMapping
             order.Id,
             order.RestaurantId,
             order.PlacedAt,
+            order.AcceptanceDeadline,
             order.Lines.Select(ToResponse).ToList(),
             order.Total,
             order.FulfillmentStatus,

@@ -104,7 +104,8 @@ public static class OrderArrangements
 
     /// <summary>
     /// Places an order at <paramref name="placedAt"/> and walks it to <paramref name="stage"/>. Claimed and handed-over
-    /// stages need <paramref name="agentId"/> (a fresh, available agent).
+    /// stages need <paramref name="agentId"/> (a fresh, available agent). <paramref name="acceptanceWindow"/> is the
+    /// configurable window the Acceptance Deadline is stored from; 10 minutes, the platform's default, when omitted.
     /// </summary>
     public static async Task<int> PlaceOrderAsync(
         this OwnerWebApplicationFactory factory,
@@ -114,7 +115,8 @@ public static class OrderArrangements
         OrderStage stage,
         IReadOnlyList<OrderLine> lines,
         int? agentId = null,
-        DeliveryAddressSnapshot? deliveryAddress = null)
+        DeliveryAddressSnapshot? deliveryAddress = null,
+        TimeSpan? acceptanceWindow = null)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
@@ -130,7 +132,7 @@ public static class OrderArrangements
         db.Orders.Add(order);
         await db.SaveChangesAsync();
 
-        var fulfillment = new OrderFulfillment(order.Id, restaurantId, placedAt, TimeSpan.FromMinutes(10));
+        var fulfillment = new OrderFulfillment(order.Id, restaurantId, placedAt, acceptanceWindow ?? TimeSpan.FromMinutes(10));
         db.OrderFulfillments.Add(fulfillment);
         var at = placedAt;
         DateTime Next() => at = at.AddSeconds(1);

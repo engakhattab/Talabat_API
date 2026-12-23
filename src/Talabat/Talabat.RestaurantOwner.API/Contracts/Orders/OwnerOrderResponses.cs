@@ -7,13 +7,16 @@ namespace Talabat.RestaurantOwner.API.Contracts.Orders;
 public sealed record OwnerOrderLineResponse(int ProductId, string Name, int Quantity, decimal UnitPrice, decimal LineTotal);
 
 /// <summary>
-/// One entry of a restaurant's active board. People appear by first name only. <c>deliveryStatus</c> is null before
+/// One entry of a restaurant's active board. People appear by first name only. <c>acceptanceDeadline</c> is the stored
+/// time (UTC) the restaurant has to accept or reject by; it is always returned and matters only while the order is
+/// AwaitingRestaurant. <c>deliveryStatus</c> is null before
 /// the order is accepted; <c>deliveryAgentFirstName</c> is null until a Delivery Agent claims the delivery.
 /// </summary>
 public sealed record OwnerActiveOrderResponse(
     int Id,
     int RestaurantId,
     DateTime PlacedAt,
+    DateTime AcceptanceDeadline,
     IReadOnlyList<OwnerOrderLineResponse> Items,
     decimal Total,
     OrderFulfillmentStatus FulfillmentStatus,
