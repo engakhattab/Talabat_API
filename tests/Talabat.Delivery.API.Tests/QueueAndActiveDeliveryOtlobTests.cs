@@ -179,8 +179,9 @@ public sealed class QueueAndActiveDeliveryOtlobTests : IClassFixture<CustomWebAp
     }
 
     /// <summary>
-    /// An accepted order (preparing when <paramref name="preparing"/>, ready for pickup when <paramref name="ready"/>) whose unassigned delivery entered the queue at
-    /// <paramref name="queuedAt"/>. The order goes to the fixture's customer and to a private drop-off street.
+    /// An accepted order (preparing when <paramref name="preparing"/>, ready for pickup when <paramref name="ready"/>)
+    /// whose unassigned delivery entered the queue at <paramref name="queuedAt"/>. The order goes to the fixture's
+    /// customer and to a private drop-off street.
     /// </summary>
     private async Task<int> ArrangePendingDeliveryAsync(
         IReadOnlyCollection<CheckoutItemSnapshot> lines,
