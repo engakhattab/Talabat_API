@@ -22,10 +22,15 @@ public static class OrderMapper
             progress.DeliveryAgentAssigned);
     }
 
-    public static OrderDetails ToDetails(Order order, CustomerOrderProgress progress)
+    public static OrderDetails ToDetails(
+        Order order,
+        CustomerOrderProgress progress,
+        OrderTimeline timeline,
+        string? deliveryAgentFirstName)
     {
         ArgumentNullException.ThrowIfNull(order);
         ArgumentNullException.ThrowIfNull(progress);
+        ArgumentNullException.ThrowIfNull(timeline);
 
         var address = new OrderDeliveryAddress(
             order.DeliveryAddress.Street,
@@ -55,6 +60,8 @@ public static class OrderMapper
             progress.Status,
             progress.DeliveryAgentAssigned,
             progress.CancelledBy,
-            progress.ReasonCode);
+            progress.ReasonCode,
+            timeline,
+            deliveryAgentFirstName);
     }
 }
