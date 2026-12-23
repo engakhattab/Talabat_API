@@ -8,14 +8,20 @@ Covers both repositories: backend `engakhattab/Talabat_API` (this repo) and fron
 `engakhattab/talabat-frontend` (`D:\link-dev\talabat-frontend`). Detailed blueprints are linked per phase; where they
 disagree with this file, this file wins. Domain language: [`CONTEXT.md`](CONTEXT.md).
 
+**Design:** the UI has one source of truth, approved by the owner on 2026-12-23 (frontend ADR-0003). The [Otlob design
+report](https://github.com/engakhattab/talabat-frontend/blob/master/docs/design/otlob-design-report-2026-12.md) and its
+33 boards say how a screen looks. The frontend
+[`DESIGN.md`](https://github.com/engakhattab/talabat-frontend/blob/master/talabat-web/DESIGN.md) holds the exact values
+and rules for code. This file says when each part is built: see [Design coverage](#design-coverage).
+
 ## Current position
 
 | | |
 |---|---|
 | **Current milestone** | M3 — Restaurant Owner |
-| **Current phase** | **Phase 7 — Restaurant Owner app** (frontend) |
+| **Current phase** | **Phase 6b — Otlob design in the existing apps** (frontend, after three small backend tickets) |
 | **Completed** | Phase 0, Phase 1, Phase 2, Phase 3 (M1 complete), Phase 4, Phase 5 (M2 complete), Phase 6 |
-| **Next** | Phase 8 — Admin operations (backend) |
+| **Next** | Phase 7 — Restaurant Owner app (frontend) |
 
 ## Working rules (apply to every phase)
 
@@ -45,17 +51,28 @@ disagree with this file, this file wins. Domain language: [`CONTEXT.md`](CONTEXT
 | **4** | M2 Delivery Agent | BE | Delivery app test & contract readiness ([readiness plan](docs/delivery-backend-readiness-plan.md) Phase 5, revised) | 3 | Fixtures for the Delivery app: orders at `ReadyForPickup` (and before it), restore operation; Delivery/Admin contracts reproducible | Idempotent on SQL Server; contracts reproducible from a clean DB | ✅ Complete |
 | **5** | M2 | FE | Delivery Agent app | 4 | [Delivery frontend roadmap](../talabat-frontend/docs/talabat-delivery-frontend-roadmap.md) Phases 1–9 on port 4300; frontend constitution Scope Guard amended at phase start; builds on `talabat-web/DESIGN.md` from day one | Agent E2E: online → claim → arrive → pickup blocked until ready (`fulfillmentStatus` shown) → deliver; release; fail after pickup | ✅ Complete |
 | **6** | M3 Restaurant Owner | BE | Owner capability and API | 5 | [Owner/Admin plan](docs/restaurant-owner-and-admin-api-implementation-plan.md) Phases 1–4, 6: `Talabat.Api.Shared`, `Restaurant.OwnerUserId`, RestaurantOwner capability/scope/client, Owner API wrapping the Phase 2 fulfillment use cases (incl. restaurant cancel after acceptance), catalog editing, open/closed | Ownership tests (foreign resources → 404); owner real-token tests; contract committed | ✅ Complete |
-| **7** | M3 | FE | Restaurant Owner app | 6 | New Angular app + `api-owner` client; **reason-code picker** for reject/cancel; review and extend the reason-code lists (additive); frontend constitution amended; builds on `talabat-web/DESIGN.md` from day one | Owner E2E: receive → accept → preparing → ready; reject and cancel with reason codes | 🔄 Current |
-| **8** | M4 Admin | BE | Admin operations | 7 | Owner/Admin plan Phase 7: read models, restaurant onboarding/ownership, order and delivery oversight, failed-delivery resolution, audit log (incl. who-did-what and release history); **`--bootstrap-admin <email>` operator CLI** replacing the manual-SQL procedure in `docs/admin-first-user-bootstrap.md`; retire Identity dev-only approval routes | Admin authz matrix + workflow tests; contract committed | ⏳ |
-| **9** | M4 | FE | Admin app | 8 | New Angular app (port 4400) + `api-admin` client; builds on `talabat-web/DESIGN.md` from day one | Admin E2E: approve agent, onboard restaurant, act on behalf, resolve failure | ⏳ |
-| **9b** | M4 | FE + Identity | UI/UX polish (all apps) | 9 | Unify and polish all apps on `talabat-web/DESIGN.md` (not a redesign: Phases 5, 7, 9 already build on it): customer profile/addresses and onboarding, empty/error states on screens Phase 3 did not touch, `Talabat.Identity` login/register restyled to direction A, micro-interactions; i18n / Arabic / RTL here or as its own phase (frontend Scope Guard amended at its start; Readex Pro Arabic subset loaded then) | Every app screen follows `DESIGN.md` at 320/768/1280px and 200% zoom; Identity pages match the apps | ⏳ |
+| **6b** | M3 | FE (+ 3 BE tickets) | Otlob design in the Customer and Delivery apps | 6 | See [Phase 6b plan](#phase-6b-plan): first-version boards for the Customer and Delivery apps; additive fields in the Customer and Delivery contracts; `Talabat.Identity` pages; shared colours, fonts, order ring and primitives; then every existing Customer and Delivery screen. Phases 0–6 are not reopened | All unit suites, `api:verify` and both production builds green; live Customer and Delivery E2E green; every screen checked at 320/768/1280px (Delivery at phone widths) and 200% zoom | 🔄 Current |
+| **7** | M3 | FE | Restaurant Owner app | 6b | New Angular app + `api-owner` client; **day-one screens only** (boards 30–34), which today's Owner API fully supports; **reason-code picker** for reject/cancel; review and extend the reason-code lists (additive); frontend constitution amended (Scope Guard); builds on the Otlob `talabat-web/DESIGN.md` from day one | Owner E2E: receive → accept → preparing → ready; reject and cancel with reason codes | ⏳ |
+| **8** | M4 Admin | BE | Admin operations | 7 | Owner/Admin plan Phase 7: read models, restaurant onboarding/ownership, order and delivery oversight, failed-delivery resolution, audit log (incl. who-did-what and release history); **`--bootstrap-admin <email>` operator CLI** replacing the manual-SQL procedure in `docs/admin-first-user-bootstrap.md`; retire Identity dev-only approval routes. For the Otlob boards, see [Phase 8 additions](#phase-8-additions): orders that need a person, new-restaurant readiness, file upload, figures, and a log of when agents are online | Admin authz matrix + workflow tests; Admin and Owner contracts committed | ⏳ |
+| **9** | M4 | FE | Admin app | 8 | New Angular app (port 4400) + `api-admin` client; builds on the Otlob `talabat-web/DESIGN.md` from day one; boards 40–44, charts included, without their maps (Phase 15) and ratings (Phase 16). **Not drawn yet, so drawn first:** all orders, people, the record, adding a restaurant, and the agents already working (suspend, reactivate). In the Owner app: the daily receipt, opening day and dish photos (board 37) | Admin E2E: approve agent, onboard restaurant, act on behalf, resolve failure | ⏳ |
+| **9b** | M4 | FE + Identity | Arabic, night mode and the final visual check (all apps) | 9 | Arabic and RTL in all apps and the Identity pages, Delivery and Owner first (frontend Scope Guard amended at its start; Readex Pro Arabic subset loaded then; copy reviewed by a native writer); night mode; the sky and greeting that follow the hour; micro-interactions; one audit of every app against the boards. The restyling that used to be here moved to Phase 6b | Every app screen follows `DESIGN.md` in both languages and both modes at 320/768/1280px and 200% zoom | ⏳ |
 | **10** | M5 Production | BE + FE | Hardening | 9b | Identity production signing key, config-driven URLs/CORS, JSON login lockout; rate limiting; checkout idempotency; async capability lookup; structured logging + OpenTelemetry; health checks on all hosts | Security tests; `Production` start with no localhost config | ⏳ |
-| **11** | M5 | BE + FE | Events and notifications | 10 | Domain events + transactional outbox; **acceptance-deadline job** (`System`, `AcceptanceTimeout`) and **dispatch-timeout job** for accepted orders no agent claims; in-app notifications (SignalR optional) | Outbox delivery tests; both timeout jobs tested | ⏳ |
+| **11** | M5 | BE + FE | Events and notifications | 10 | Domain events + transactional outbox; **acceptance-deadline job** (`System`, `AcceptanceTimeout`) and **dispatch-timeout job** for accepted orders no agent claims; a restaurant pause that ends by itself; in-app notifications (SignalR optional) | Outbox delivery tests; all three timed jobs tested | ⏳ |
 | **12** | M5 | Ops | Deployment | 11 | Dockerfiles + compose for 4 hosts and SPAs; staging environment; CI image builds | Staging over HTTPS serves all apps | ⏳ |
-| **13** | M6 Release | BE + FE | Integrated release | 12 | Cross-role E2E in CI; release runbook | Customer → Owner → Delivery Agent → Customer journey green on staging | ⏳ |
-| **14+** | M7 Enhancements | — | Differentiators | 13 | Payments sandbox + fees, preparation-time estimate / live ETA and map, ratings, search, smart dispatch — each with its own design document | Per feature | ⏳ |
+| **13** | M6 Release | BE + FE | Integrated release | 12 | Cross-role E2E in CI; release runbook; a trademark check of the name "Otlob" before any public launch | Customer → Owner → Delivery Agent → Customer journey green on staging | ⏳ |
+| **14** | M7 Enhancements | BE + FE | Money at the door | 13 | Delivery fee; card payments (sandbox); "Which note will you use?" and the change; agent pay and tips; the shift page (cash to hand in, change float); an "at the door" step and the "nobody answers" guide; cancelling after the restaurant accepts, once it is decided who pays | Its design document | ⏳ |
+| **15** | M7 | BE + FE | Places and maps | 14 | Coordinates for restaurants and addresses; map pin, flat, landmark and voice note on an address; restaurants near you and delivery areas; the customer's live map; the agent's map of jobs with distances; the admin maps | Its design document | ⏳ |
+| **16** | M7 | BE + FE | Choosing food | 15 | Search; restaurant categories and menu sections; dish options and notes for the cook; ratings; favourites and "your usual"; "same dinner, another kitchen"; turning dishes off by ingredient ("Out of kofta?") | Its design document | ⏳ |
+| **17** | M7 | BE + FE | Honest times | 16 | A cooking time chosen when accepting; the arrival range (live ETA); the rush dial ("busy, +10 minutes"); later delivery slots with a discount; smart dispatch | Its design document | ⏳ |
+| **18** | M7 | BE + FE | Staying in touch | 17 | Push notifications and the lock screen; "tell me when it opens"; messages and calls between customer and agent; support; reminders from the control room to owners and agents; sign-in with a phone code | Its design document | ⏳ |
+| **19** | M7 | BE + FE | Lamma | 18 | One tray for several people, and who owes what | Its design document | ⏳ |
+
+Phases 14–19 replace the old "14+" row and keep everything it listed. Each one starts with its own design document and a
+frontend Scope Guard amendment. Their order can change then, with one limit: arrival times (17) need the distances from
+15.
 
 ## Phase 2 plan
+
 
 Integration branch `feature/phase-2-order-lifecycle` off `main`. Work is cut into **vertical slices** (tracer bullets):
 each ticket goes through domain → persistence → application → API and leaves something working and testable. Each ticket
@@ -74,6 +91,7 @@ into the integration branch. Tickets are worked blockers-first; one `/implement`
 | T7 | Fail only after pickup → `DeliveryFailed` | T3 | 14, 33 (fail before pickup → 409) + §4.1 fail retirements |
 | T8 | Provisioner: test Admin, test agent, `advance-order` | T3 | 31 |
 | T9 | Backend E2E, full mapper/terminal-state coverage, business-rule docs (BR-FUL-001…009, BR-DEL revisions), `CLAUDE.md` gotchas | T3–T8 | 8, 25 (all combinations), 35, 36 |
+
 
 ## Phase 3 plan
 
@@ -166,12 +184,123 @@ Work order (strictly sequential): **T1 → T2 → T3 → T4 → T5 → T6 → T7
 | T8 | [#86](https://github.com/engakhattab/Talabat_API/issues/86) | Acceptance Deadline on the active board (read from the fulfillment; needed by the Phase 7 countdown) | T7 |
 | Gate | [#77](https://github.com/engakhattab/Talabat_API/issues/77) | Manual PKCE sign-in evidence (owner); CI green; `CLAUDE.md` and ROADMAP updated; gate PR into `main` | T4–T8 |
 
+## Phase 6b plan
+
+The apps move to the approved Otlob design before the Owner app starts, so Phase 7 builds on one finished foundation.
+**Phases 0–6 are not reopened:** the order states already match the order ring one to one, and sign-in, stores, polling
+and error handling stay as they are. Only the look and the layout of the screens change.
+
+**Rule for the whole phase:** a screen shows only what the APIs can send. Anything on a board that needs a new
+capability is left out here and has a later phase in [Design coverage](#design-coverage).
+
+**T0 comes first and goes straight into `master`,** because every later branch and session needs the new reference. It
+changes documents only.
+
+**Then the boards:** the Customer and Delivery boards mix today's features with later ones (search, maps, agent pay).
+The design session draws a first version of both, as boards 30–34 already do for the Owner app. It then confirms the
+tickets below and creates their issues.
+
+B1–B3 are branches off `main` with their own PRs into `main`. T1–T7 go into the integration branch
+`feature/phase-6b-otlob-design` off `master` (frontend), with one final PR into `master` after the gate. Merge commits
+only, CI green, and a learning walkthrough for every ticket.
+
+Work order (strictly sequential): **T0 → Boards → B1 → B2 → B3 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → Gate.**
+
+| Ticket | Repo | Slice | Blocked by |
+|---|---|---|---|
+| T0 | FE | Docs only: the design report and boards in the repository; constitution v3.0.0 and ADR-0003 (Otlob replaces direction A); `talabat-web/DESIGN.md` rewritten as the rules for code; `CLAUDE.md` and `AGENTS.md`. Old specs and guides stay as history with a note at the top | — |
+| B1 | BE | Customer contract, additive: the time of each order stage, the agent's first name once assigned, and the product id on order lines; opening hours in the restaurant list and menu, and "open now" in the menu. Everything is stored already, so no migration | T0, boards |
+| B2 | BE | Delivery contract, additive: order total and number of dishes in the queue and on the active delivery; the customer's first name on the active delivery only. No migration | — (ordered after B1) |
+| B3 | BE | `Talabat.Identity` login, register, logout and error pages in the Otlob look; no behaviour change | — (ordered after B2) |
+| T1 | FE | Copy the Customer and Delivery contracts and regenerate both clients (own commit) | B1, B2 |
+| T2 | FE | Foundation: colours, fonts (Baloo Bhaijaan 2, Readex Pro), the shared primitives, a domain-free order ring in `shared-ui`, both app shells, and the name Otlob wherever users see "Talabat" | T1 |
+| T3 | FE | Customer: restaurants and menu with open and closed plates; includes [frontend #59](https://github.com/engakhattab/talabat-frontend/issues/59) | T2 |
+| T4 | FE | Customer: cart and checkout on one page | T3 |
+| T5 | FE | Customer: orders, tracking with the ring and stage times, ended orders, and "Order again" | T4 |
+| T6 | FE | Customer: welcome, onboarding, profile and addresses | T5 |
+| T7 | FE | Delivery: queue, active delivery, history and application status | T6 |
+| Gate | — | All suites, `api:verify`, both production builds, live E2E of both apps, screenshots at every width | T7 |
+
+**Names:** "Otlob" is only for what users see. Repositories, namespaces, packages and Identity client ids keep
+"Talabat".
+
+**Problems in today's screens that these tickets also fix** (found by using the apps in December; none has its own
+ticket):
+
+- B3: sign-up errors show internal field names ("The ConfirmPassword field is required.") and appear twice.
+- T3: a guest's chosen dish disappears during sign-in. After adding a dish, nothing shows its quantity.
+- T3, T4: prices use two formats, "95.00 EGP" and "EGP 95.00". The cart button covers other buttons.
+- T5: "Ready for pickup" sounds as if the customer must go and collect the food.
+- T7: one accidental tap on "Delivered" closes an order that is still in the bag. The address has no map link. "The
+  kitchen isn't ready" is shown as an error. Food that is ready isn't first in the queue. A person who isn't an agent
+  finds only "Sign out".
+
+**Before the gate:** the shared test agent has held delivery 2 since 2026-12-11, which blocks the live Delivery E2E
+suite.
+
+## Phase 8 additions
+
+The Otlob boards need these from the backend. The Phase 8 design session turns them into tickets.
+
+- **Orders that need a person:** a list, a written rule for when an order counts as stuck, and who is handling it, so
+  two admins don't phone the same customer.
+- **New-restaurant readiness:** whether the owner, hours, menu and photos are each complete, and letting the owner open.
+- **File upload:** dish and restaurant photos, and the papers in an agent's application. No API can receive a file
+  today, and a new restaurant's ring can't fill without photos.
+- **Figures:** orders per hour, why orders ended early, minutes food waits on the counter, each kitchen's answer and
+  cooking times, and the owner's daily receipt. All of them can be worked out from times already stored.
+- **A log of when agents go online and offline.** The chart of orders against agents needs this history, and only the
+  current status is kept today. Hours that aren't logged can't be recovered later, so this shouldn't slip.
+
+Photos, readiness and the daily receipt also change the Owner contract, additively.
+
+## Design coverage
+
+Every Otlob board and the phase that builds it. When a phase starts, check its rows; when a board changes, change its
+row.
+
+| Boards | First built in | What comes later |
+|---|---|---|
+| 00, 01 Cover, one order on four screens | The sum of 6b, 7 and 9 | — |
+| 10 Arriving | 6b (B3, T6) | Map pin, flat, landmark, voice note, "use my location": 15. Phone code: 18 |
+| 11 Choosing | 6b (T3): market and kitchen | Delivery fee: 14. "Near you": 15. Search, categories, dish page with options, ratings, hearts: 16. Minutes: 17 |
+| 12 Ordering and waiting | 6b (T4, T5): tray, cooking, on the way without the map | Which note, fee: 14. Live map: 15. Agent's rating: 16. Arrival range: 17. Message and call: 18. Lamma: 19 |
+| 13 After dinner | 6b (T5, T6): delivered, orders, order again, kitchen said no, account | Language and night mode: 9b. Tips, notes I carry: 14. "How was the food?", your usual, another kitchen, favourites: 16. Alerts, support: 18 |
+| 14 Moods and night | 9b | Slots and the rush discount: 17. "Tell me when it opens": 18 |
+| 15 Arabic | 9b | — |
+| 16, 17 Desktop | 6b (T3–T5) | As 11 and 12 |
+| 18 One dinner in five pictures | 6b (T5) | As 12 |
+| 20 The agent's evening | 6b (T7): queue, bag number, cash total at the door | Pay, note and change: 14. Map and distance: 15. "Food ready at": 17. Turn-by-turn: not built |
+| 21 The agent's hard moments | 6b (T7): address and call | Arabic: 9b. Nobody answers, shift: 14. Landmark, voice note: 15. Message, control room: 18 |
+| 30–34 Owner, day one | 7 | — |
+| 35 Owner, later kitchen | — | Agent's distance: 15. Notes per dish: 16. Cooking time, waiting times: 17 |
+| 36 Owner, later menu | — | Dish photos: 8 and 9. Dishes by ingredient, menu sections, who a new price touches: 16 |
+| 37 Owner, closing and rush | 8 and 9: daily receipt, opening day | A pause that ends by itself: 11. "Loved it": 16. Rush dial: 17 |
+| 40 Admin, tonight | 8 and 9: the list and the counts | Map: 15. "Call for more": 18 |
+| 41 Admin, one order | 8 and 9 | Map and distances: 15. Later arrival time: 17 |
+| 42 Admin, kitchens | 8 and 9 | "Loved": 16. "Busy": 17. "Remind the owner": 18 |
+| 43 Admin, agents | 8 and 9 | Areas: 15 |
+| 44 Admin, patterns | 8 and 9 | "All areas" filter: 15 |
+| 50, 52–54, 56 Mark, colours, parts, patterns, motion | 6b (T2) | Night colours: 9b |
+| 51 Order ring | 6b (T2) | Stuck and new-restaurant rings: 9. Night versions: 9b |
+| 55 Out in the street | — | Lock screen: 18. The rest is print, not software |
+
+**Edge cases listed in the report:** two admins on one order: 8. Paying without cash, and finishing at the door with a
+weak signal: 14. Voice-note limits: 15. Dishes from two restaurants: today's question is restyled in 6b, search by dish
+is 16. A long Lamma order: 19.
+
+**Decided not to build:**
+
+- Turn-by-turn navigation inside the Delivery app. A button opens Google Maps instead.
+- Voice search. Phone keyboards already have it.
+
 ## Dependency flow (strictly sequential)
 
 ```text
 0 baseline ─► 1 design ─► 2 spine BE ─► 3 customer tracking FE
-  ─► 4 agent BE ─► 5 agent FE ─► 6 owner BE ─► 7 owner FE ─► 8 admin BE ─► 9 admin FE
-  ─► 9b UI/UX polish ─► 10 hardening ─► 11 events ─► 12 deployment ─► 13 release ─► 14+ enhancements
+  ─► 4 agent BE ─► 5 agent FE ─► 6 owner BE ─► 6b Otlob design ─► 7 owner FE ─► 8 admin BE ─► 9 admin FE
+  ─► 9b Arabic + night mode ─► 10 hardening ─► 11 events ─► 12 deployment ─► 13 release
+  ─► 14 money ─► 15 maps ─► 16 choosing food ─► 17 times ─► 18 in touch ─► 19 Lamma
 ```
 
 Within every phase that touches both repos: backend domain + use cases + contract **verified first**, then contract
@@ -193,6 +322,7 @@ copy + client regeneration (own commit), then frontend screens.
 | 2026-12-11 | Backend B1 (#59, PR #62), B2 failed-delivery reason in history (#63, PR #64) and B3 agent role in the Delivery SPA ID token (#65, PR #66) merged into `main`; frontend T0–T9 merged into `feature/phase-5-delivery-agent-app` (PRs #39, #41–#43, #45–#49, #53; preflight #38; CLAUDE.md #40, #44, #50); two-axis gate review findings fixed in T9; live Delivery E2E 5/5 passed; Phase 5 PR into `master` merged (frontend PR #51, `02e609b`) — **Phase 5 complete, M2 complete**; Phase 6 is current |
 | 2026-12-22 | Phase 6 grilled (Q1–Q25) and specified (spec #68, `specs/013-restaurant-owner-api/design.md`); glossary terms *Listed*, *Opening Hours*, *Paused*, *Open*, *Unavailable* and *Removed* added; tickets T1–T7 + gate (#70–#77), one session per ticket |
 | 2026-12-23 | T1–T7 (#70–#76, PRs #78–#84) and T8 Acceptance Deadline (#86, PR #88) merged into `feature/phase-6-restaurant-owner`; Customer address fix (#85, PR #87) merged into `main`; scripted PKCE sign-in evidence recorded, not typed by hand by the owner ([`docs/gate/phase-6/pkce-smoke.md`](docs/gate/phase-6/pkce-smoke.md), #77) — **Phase 6 complete** with the gate PR into `main`; Phase 7 is current |
+| 2026-12-23 | The owner approved the Otlob design as the visual reference for all four apps. **Phase 6b added** before Phase 7, which had not started; Phases 8, 9, 9b and 11 extended; "14+" split into Phases 14–19; every board mapped to a phase in [Design coverage](#design-coverage); Phase 6b is current |
 
 ## Superseded / reference documents
 
@@ -201,6 +331,8 @@ copy + client regeneration (own commit), then frontend screens.
 | `PROJECT_STATUS_REPORT.md` | Audit evidence and history; its §17 roadmap is superseded by this file |
 | `PROJECT_IMPLEMENTATION_ROADMAP.md` | Historical (2026-07); superseded |
 | `docs/delivery-backend-readiness-plan.md` | Blueprint for Phase 4 (its Phases 1–4 are done) |
-| `docs/restaurant-owner-and-admin-api-implementation-plan.md` | Blueprint for Phases 6 and 8 (lifecycle parts superseded by `specs/011-order-lifecycle/design.md`) |
+| `docs/restaurant-owner-and-admin-api-implementation-plan.md` | Blueprint for Phases 6 and 8 (lifecycle parts superseded by `specs/011-order-lifecycle/design.md`; its §16 puts off analytics, but the figures in [Phase 8 additions](#phase-8-additions) are in scope) |
 | `docs/admin-first-user-bootstrap.md` | Current manual procedure; replaced by the Phase 8 CLI |
 | Frontend `docs/talabat-delivery-frontend-roadmap.md` | Blueprint for Phase 5; superseded where it differs by frontend `specs/007-delivery-agent-app/design.md` |
+| Frontend `docs/design/otlob-design-report-2026-12.md` | What every screen looks like; part of the UI's source of truth (frontend ADR-0003) |
+| Frontend `talabat-web/DESIGN.md` | Values and rules for UI code; the other part of the source of truth |
