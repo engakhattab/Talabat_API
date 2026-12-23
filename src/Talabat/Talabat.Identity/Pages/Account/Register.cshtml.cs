@@ -179,10 +179,10 @@ public class RegisterModel : PageModel
             ModelState.AddModelError(key, EmailCharactersRule(refused, allowed));
     }
 
-    /// <summary>"Your email can’t contain '. Use only letters a to z, numbers and - . _ @ +"</summary>
+    /// <summary>"Your email can’t contain an apostrophe ( ' ). Use only letters a to z, numbers and - . _ @ +"</summary>
     public static string EmailCharactersRule(IReadOnlyCollection<char> refused, string allowed)
     {
-        var shown = string.Join(" ", refused.Select(c => c == ' ' ? "a space" : c.ToString()));
+        var shown = string.Join(", ", refused.Select(CharacterName));
         var parts = new List<string>();
         if ("abcdefghijklmnopqrstuvwxyz".All(allowed.Contains))
             parts.Add("letters a to z");
@@ -198,8 +198,18 @@ public class RegisterModel : PageModel
             1 => parts[0],
             _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1]
         };
-        return use.Length == 0 ? $"Your email can’t contain {shown}." : $"Your email can’t contain {shown}. Use only {use}.";
+        return use.Length == 0 ? $"Your email can’t contain {shown}." : $"Your email can’t contain {shown}. Use only {use}";
     }
+
+    // A thin character such as ' disappears between quotes, so the common ones are named in words too.
+    private static string CharacterName(char c) => c switch
+    {
+        ' ' => "a space",
+        '\'' => "an apostrophe ( ' )",
+        '"' => "a quotation mark ( \" )",
+        ',' => "a comma ( , )",
+        _ => $"“{c}”"
+    };
 
     /// <summary>
     /// Runs the configured password rules before the account is made, so a weak password is explained next to the
