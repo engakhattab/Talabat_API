@@ -76,8 +76,13 @@ public class RegisterModel : PageModel
             ModelState.AddModelError(FieldKey(nameof(Input.VehicleType)), "Choose how you ride.");
         }
 
-        await CheckEmailIsFreeAsync();
+        CheckEmailCharacters();
         await CheckPasswordRulesAsync();
+
+        // Whether an email has an account is said only for a form that is otherwise ready to send, as before B3:
+        // a half-filled form must not become a way to test emails one by one (D29).
+        if (ModelState.IsValid)
+            await CheckEmailIsFreeAsync();
 
         if (!ModelState.IsValid)
             return Page();
@@ -105,6 +110,11 @@ public class RegisterModel : PageModel
 
         if (result.IsFailure)
         {
+            // Someone else may have taken the email between our check and the service's (two people racing):
+            // that is still the email field's mistake.
+            if (await CheckEmailIsFreeAsync())
+                return Page();
+
             // The checks above catch the mistakes a person can fix. What is left is ours: log the code for us (not
             // the message, which can hold the email), and show plain words that name no code.
             _logger.LogWarning(
@@ -131,21 +141,64 @@ public class RegisterModel : PageModel
     }
 
     /// <summary>
-    /// A taken email is a mistake of the email field. The capability service still refuses a duplicate on its own
-    /// (two people racing for one email), and that case falls back to <see cref="AccountNotCreated"/>.
+    /// A taken email is a mistake of the email field; returns true when it adds that error. It runs before the
+    /// account is made, and again after the capability service refused it, because someone else may have taken the
+    /// email in between (UserManager then reports a duplicate user name). If both requests pass UserManager's check
+    /// too, the database's unique index refuses the second insert, and the service rethrows that exception, as it
+    /// did before B3.
     /// </summary>
-    private async Task CheckEmailIsFreeAsync()
+    private async Task<bool> CheckEmailIsFreeAsync()
     {
         var key = FieldKey(nameof(Input.Email));
         if (!IsStillValid(key) || string.IsNullOrWhiteSpace(Input.Email))
-            return;
+            return false;
 
         var userManager = _signInManager.UserManager;
-        if (await userManager.FindByEmailAsync(Input.Email) is not null ||
-            await userManager.FindByNameAsync(Input.Email) is not null)
+        if (await userManager.FindByEmailAsync(Input.Email) is null &&
+            await userManager.FindByNameAsync(Input.Email) is null)
+            return false;
+
+        ModelState.AddModelError(key, "There is already an account with this email. Sign in instead.");
+        return true;
+    }
+
+    /// <summary>
+    /// The email is also the user name, and Identity accepts only its allowed user-name characters there, even in
+    /// an address [EmailAddress] accepts (o'brien@example.com). The characters come from the configured options,
+    /// so the sentence can't drift from the rule.
+    /// </summary>
+    private void CheckEmailCharacters()
+    {
+        var key = FieldKey(nameof(Input.Email));
+        var allowed = _signInManager.UserManager.Options.User.AllowedUserNameCharacters;
+        if (!IsStillValid(key) || string.IsNullOrEmpty(Input.Email) || string.IsNullOrEmpty(allowed))
+            return;
+
+        var refused = Input.Email.Where(c => !allowed.Contains(c)).Distinct().ToList();
+        if (refused.Count > 0)
+            ModelState.AddModelError(key, EmailCharactersRule(refused, allowed));
+    }
+
+    /// <summary>"Your email can’t contain '. Use only letters a to z, numbers and - . _ @ +"</summary>
+    public static string EmailCharactersRule(IReadOnlyCollection<char> refused, string allowed)
+    {
+        var shown = string.Join(" ", refused.Select(c => c == ' ' ? "a space" : c.ToString()));
+        var parts = new List<string>();
+        if ("abcdefghijklmnopqrstuvwxyz".All(allowed.Contains))
+            parts.Add("letters a to z");
+        if ("0123456789".All(allowed.Contains))
+            parts.Add("numbers");
+        var symbols = allowed.Where(c => !char.IsAsciiLetterOrDigit(c)).ToList();
+        if (symbols.Count > 0)
+            parts.Add(string.Join(" ", symbols));
+
+        var use = parts.Count switch
         {
-            ModelState.AddModelError(key, "There is already an account with this email. Sign in instead.");
-        }
+            0 => string.Empty,
+            1 => parts[0],
+            _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1]
+        };
+        return use.Length == 0 ? $"Your email can’t contain {shown}." : $"Your email can’t contain {shown}. Use only {use}.";
     }
 
     /// <summary>
