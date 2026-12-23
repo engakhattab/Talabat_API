@@ -1,0 +1,19 @@
+@model Talabat.Identity.Pages.FieldView
+@* One labelled input. With an error it marks itself invalid and points at its one message (DESIGN.md §5.3). *@
+<div class="tal-field@(Model.Wide ? " tal-field--wide" : "")@(Model.Narrow ? " tal-field--narrow" : "")">
+    <label class="tal-label" for="@Model.Id">@Model.Label</label>
+    <span class="tal-control">
+        <input class="form-control" id="@Model.Id" name="@Model.Name" type="@Model.Type" value="@Model.Value"
+               autocomplete="@Model.Autocomplete"
+               aria-invalid="@(Model.Error is null ? null : "true")"
+               aria-describedby="@(Model.Error is null ? null : Model.ErrorId)" />
+        @if (Model.Error is not null)
+        {
+            <partial name="_WarnIcon" model="@("tal-control-icon")" />
+        }
+    </span>
+    @if (Model.Error is not null)
+    {
+        <p class="tal-field-error" id="@Model.ErrorId">@Model.Error</p>
+    }
+</div>

@@ -1,33 +1,40 @@
 @page "/auth/login"
 @model Talabat.Identity.Pages.Account.LoginModel
+@using Talabat.Identity.Pages
 @{
-    ViewData["Title"] = "Sign In";
+    ViewData["Title"] = "Sign in";
 }
 
-<h1>Sign In</h1>
+<h1 class="tal-title">Welcome back</h1>
 
-<div asp-validation-summary="All" class="validation-summary-errors"></div>
+@if (Model.FormError is not null)
+{
+    @* One sentence for the whole form: it never says which of the two is wrong (design 008, user story 60). *@
+    <div class="tal-note" role="alert">
+        <partial name="_WarnIcon" model="@("tal-note-icon")" />
+        <div>
+            <p class="tal-note-title">@Model.FormError.Title</p>
+            <p class="tal-note-text">@Model.FormError.Detail</p>
+        </div>
+    </div>
+}
 
-<form method="post">
+<form method="post" class="tal-form" novalidate>
     <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
 
-    <label asp-for="Input.Email">Email</label>
-    <input asp-for="Input.Email" type="email" autocomplete="username" />
-    <span asp-validation-for="Input.Email" class="field-validation-error"></span>
+    <partial name="_Field" model="@(new FieldView("Input.Email", "Email", "email", Model.Input.Email, FieldErrors.For(ModelState, "Input.Email"), "username"))" />
+    <partial name="_Field" model="@(new FieldView("Input.Password", "Password", "password", null, FieldErrors.For(ModelState, "Input.Password"), "current-password"))" />
 
-    <label asp-for="Input.Password">Password</label>
-    <input asp-for="Input.Password" type="password" autocomplete="current-password" />
-    <span asp-validation-for="Input.Password" class="field-validation-error"></span>
-
-    <div class="checkbox">
-        <input asp-for="Input.RememberLogin" />
-        <label asp-for="Input.RememberLogin">Remember me</label>
+    <div class="tal-check">
+        <input class="tal-checkbox" id="Input_RememberLogin" name="Input.RememberLogin" type="checkbox" value="true"
+               checked="@Model.Input.RememberLogin" />
+        <label for="Input_RememberLogin">Remember me</label>
     </div>
 
-    <button type="submit">Sign In</button>
+    <button type="submit" class="tal-button btn-block">Sign in</button>
 </form>
 
-<p>
-    Don't have an account?
-    <a href="/auth/register?ReturnUrl=@(Uri.EscapeDataString(Model.ReturnUrl ?? ""))">Create an account</a>
+<p class="tal-foot tal-push">
+    New here?
+    <a class="tal-link" href="/auth/register?ReturnUrl=@(Uri.EscapeDataString(Model.ReturnUrl ?? ""))">Create an account</a>
 </p>
