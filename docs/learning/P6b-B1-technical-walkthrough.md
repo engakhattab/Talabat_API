@@ -71,10 +71,12 @@ RowVersion is involved.
 - **`Catalog/Models/RestaurantOpenState.cs`** (new): the three-value enum, with `JsonStringEnumConverter` like
   `CustomerOrderStatus`, so it leaves the API as a string and the OpenAPI schema is a string enum. It lives in
   Application, not in the API project, because the handlers decide it; the contract only carries it.
-- **`Catalog/Models/RestaurantOpening.cs`** (new): `StateAt(restaurant, localTime)`. Not listed or Paused →
-  `ClosedForNow`; else inside the hours → `Open`; else `OutsideOpeningHours`. It is a pure function of facts the
+- **`Catalog/Models/RestaurantOpening.cs`** (new): `StateAt(restaurant, localTime)`. `Open` exactly when
+  `Restaurant.IsOpenAt` is true; a closed restaurant that is Paused or unlisted is `ClosedForNow`; any other closed one
+  is `OutsideOpeningHours`. It asks the aggregate for "Open" instead of repeating the rule (review of PR #96), so if
+  that rule ever gains a condition, `isOpen` and `openState` still agree. It is a pure function of facts the
   aggregate exposes, so it is a static helper in the use-case layer. It is a *presentation of* the "Open" rule for
-  customers, not a new invariant, so it does not belong in `Restaurant`. It is `Open` exactly when `IsOpenAt` is true.
+  customers, not a new invariant, so it does not belong in `Restaurant`.
 - **`Catalog/Models/RestaurantSummary.cs`, `RestaurantMenu.cs`** (modified): the read models gain the new values.
 - **`Catalog/BrowseRestaurants/BrowseRestaurantsHandler.cs`** (modified): fills `OpensAt`, `ClosesAt` and
   `OpenState` from the local time it already computed.
@@ -94,9 +96,11 @@ RowVersion is involved.
 - **`Ordering/Mapping/OrderMapper.cs`** (modified): `ToDetails` takes the timeline and the first name; new
   `FirstNameOf(fullName)`: everything before the first space, or the whole name. The Restaurant Owner queries use the
   same rule in SQL.
-- **`Ordering/GetOrderDetails/GetOrderDetailsHandler.cs`** (modified): takes `IUserRepository`. It reads the agent only
-  when `delivery.AssignedAgentId` is set, with the no-tracking read. After a Release that id is `null`, so the name
-  disappears with no extra rule.
+- **`Ordering/GetOrderDetails/GetOrderDetailsHandler.cs`** (modified): takes `IUserRepository`. It reads the agent, with
+  the no-tracking read, only when `CustomerOrderProgress.DeliveryAgentAssigned` is true, so `deliveryAgentFirstName`
+  is set exactly when `deliveryAgentAssigned` is. That covers three cases: a Release clears `AssignedAgentId`; a cancel
+  after a claim *keeps* it (`Delivery.CancelAssigned` leaves it for the agent's history) but the customer sees no
+  agent, so no name; after Delivered or DeliveryFailed the agent stays named (board 63: "Omar brought it at 8:44").
 
 ### API (`Talabat.API`, assembly `Talabat.Customer.API`)
 
@@ -111,7 +115,7 @@ RowVersion is involved.
 
 ### Tests
 
-- **`tests/Talabat.Customer.API.Tests/OtlobCustomerContractTests.cs`** (new): 23 cases over HTTP, the spec's seam 3.
+- **`tests/Talabat.Customer.API.Tests/OtlobCustomerContractTests.cs`** (new): 28 cases over HTTP, the spec's seam 3.
   Restaurants and orders are arranged through real domain transitions (`Accept`, `StartPreparing`, `MarkReady`,
   `DeliveryAssignmentDomainService.Assign/ReleaseDelivery/CompleteDelivery/FailDelivery`), then read as a Customer.
   "Outside its hours" is built from the host's own `IRestaurantLocalTimeProvider`: hours that start two hours after the
@@ -132,6 +136,11 @@ RowVersion is involved.
 - **Privacy of the agent.** The test asserts the only agent fields are `deliveryAgentAssigned` and
   `deliveryAgentFirstName`, and that the last name and phone never appear in the raw JSON. The id never leaves the
   handler.
+- **Two fields that must agree (found in review).** The first version read the name whenever
+  `Delivery.AssignedAgentId` was set. But that id means "who held this delivery", not "does the customer have an
+  agent": `CancelAssigned` keeps it after a cancel. So the order said `deliveryAgentAssigned: false` and still named
+  Omar. The lesson: derive a customer-facing field from the *same* decision as its neighbour
+  (`CustomerOrderProgress`), not from a lower-level fact that only usually matches it.
 - **UTC.** The times come back from SQL Server through the `UtcDateTimeConverter`, so they serialize with a trailing
   `Z`, like `placedAt`. A test checks it.
 - **A skipped `Preparing`.** `MarkReady` is allowed from `Accepted`; then `PreparingAt` stays `null`, and the timeline
@@ -151,12 +160,27 @@ RowVersion is involved.
 3. `chore(openapi): regenerate the Customer contract for B1`: parity passes; the diff is additions only.
 4. `docs(learning): add the P6b-B1 walkthrough`: this file.
 
+After the code review of PR #96:
+
+5. `test(customer-api): a cancelled order must not name the agent who claimed it`: a cancel after a claim still
+   sent the name (fails); delivered and failed keep it (pass, and guard the fix from going too far).
+6. `fix(customer-api): name the agent only when the order shows one assigned`: the name follows
+   `DeliveryAgentAssigned`.
+7. `refactor(catalog): derive Open from Restaurant.IsOpenAt and drop OrderTimeline.Empty`: no behaviour change.
+8. `test(customer-api): cover an unlisted menu and a cancel before acceptance`: coverage only; both passed at once, so
+   each was proved with a temporary mutation, then reverted:
+   - `StateAt`: `!IsActive || IsPaused` → `IsPaused`. Failed: `Unlisted_restaurant_menu_is_closed_for_now`.
+   - `OrderTimelineMapper`: `endedAt` without `CancelledAt`. Failed:
+     `Order_details_of_an_order_cancelled_before_acceptance_send_only_the_ending` and
+     `Order_details_keep_reached_stages_and_the_ending_of_a_cancelled_order`.
+9. `docs(learning): update the P6b-B1 walkthrough after review`: this update.
+
 ## 6. Self-check questions
 
 1. A restaurant is Paused and it is 3 AM, outside its 10:00–23:00 hours. What `openState` does the list send, and why
    not `OutsideOpeningHours`?
-2. An agent claims a delivery, then releases it. Which domain method makes `deliveryAgentFirstName` disappear, and why
-   did the handler need no special case for it?
+2. An agent claims a delivery, then the Admin cancels the order. `AssignedAgentId` is still set: why does the
+   customer get no name, and why would checking `AssignedAgentId` alone be wrong?
 3. Why is `onTheWayAt` read from `Delivery.PickedUpAt` and not from `OutForDeliveryAt`?
 4. Which test would fail if someone renamed `isActive` to `isOpen` in `RestaurantSummaryDto` and regenerated the
    contract, and why does the parity test alone not catch it?
