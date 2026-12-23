@@ -1724,7 +1724,13 @@
         "required": [
           "restaurantId",
           "restaurantName",
-          "products"
+          "products",
+          "description",
+          "imageUrl",
+          "isOpen",
+          "opensAt",
+          "closesAt",
+          "openState"
         ],
         "type": "object",
         "properties": {
@@ -1741,6 +1747,27 @@
             "items": {
               "$ref": "#/components/schemas/MenuProductDto"
             }
+          },
+          "description": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "time"
+          },
+          "openState": {
+            "$ref": "#/components/schemas/RestaurantOpenState"
           }
         }
       },
@@ -1798,7 +1825,9 @@
           "status",
           "deliveryAgentAssigned",
           "cancelledBy",
-          "reasonCode"
+          "reasonCode",
+          "timeline",
+          "deliveryAgentFirstName"
         ],
         "type": "object",
         "properties": {
@@ -1857,6 +1886,13 @@
               }
             ],
             "nullable": true
+          },
+          "timeline": {
+            "$ref": "#/components/schemas/OrderTimelineDto"
+          },
+          "deliveryAgentFirstName": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -1865,7 +1901,8 @@
           "productName",
           "unitPrice",
           "quantity",
-          "lineTotal"
+          "lineTotal",
+          "productId"
         ],
         "type": "object",
         "properties": {
@@ -1882,6 +1919,11 @@
           },
           "lineTotal": {
             "$ref": "#/components/schemas/MoneyDto"
+          },
+          "productId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1960,6 +2002,49 @@
           },
           "deliveryAgentAssigned": {
             "type": "boolean"
+          }
+        }
+      },
+      "OrderTimelineDto": {
+        "required": [
+          "acceptedAt",
+          "preparingAt",
+          "readyAt",
+          "onTheWayAt",
+          "deliveredAt",
+          "endedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "acceptedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "preparingAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "readyAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "onTheWayAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -2058,13 +2143,23 @@
           }
         }
       },
+      "RestaurantOpenState": {
+        "enum": [
+          "Open",
+          "OutsideOpeningHours",
+          "ClosedForNow"
+        ]
+      },
       "RestaurantSummaryDto": {
         "required": [
           "id",
           "name",
           "description",
           "imageUrl",
-          "isActive"
+          "isActive",
+          "opensAt",
+          "closesAt",
+          "openState"
         ],
         "type": "object",
         "properties": {
@@ -2085,6 +2180,17 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "opensAt": {
+            "type": "string",
+            "format": "time"
+          },
+          "closesAt": {
+            "type": "string",
+            "format": "time"
+          },
+          "openState": {
+            "$ref": "#/components/schemas/RestaurantOpenState"
           }
         }
       },
