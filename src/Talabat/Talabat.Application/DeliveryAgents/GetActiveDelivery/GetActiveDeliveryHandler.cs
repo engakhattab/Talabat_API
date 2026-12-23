@@ -73,7 +73,7 @@ public sealed class GetActiveDeliveryHandler
             fulfillment.Status,
             order.Total,
             order.DishCount,
-            CustomerFirstName.Of(customer.FullName));
+            customer.GetFirstName());
 
         return UseCaseResult<ActiveDeliveryDto>.Success(dto);
     }
