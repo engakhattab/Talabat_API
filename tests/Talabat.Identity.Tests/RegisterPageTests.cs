@@ -113,10 +113,11 @@ public sealed class RegisterPageTests : IAsyncLifetime
                 Assert.True(HasClass(field, "form-control"), $"[{clientId}] field without form-control: {field}");
             }
 
-            var rule = CssRule(body, ".form-control");
-            Assert.Contains("width: 100%", rule);
-            Assert.Contains("padding: 8px", rule);
-            Assert.Contains("border: 1px solid #ccc", rule);
+            // Otlob input (DESIGN.md §5.3 and §6, decision D29): full width in logical terms, 54px, 1.5px edge border.
+            var rule = CssRule(await StylesheetAsync(client, body), ".form-control");
+            Assert.Contains("inline-size: 100%", rule);
+            Assert.Contains("min-block-size: 3.375rem", rule);
+            Assert.Contains("border: 1.5px solid #9A8693", rule);
             Assert.Contains("box-sizing: border-box", rule);
         }
     }
@@ -132,9 +133,10 @@ public sealed class RegisterPageTests : IAsyncLifetime
         var submit = System.Text.RegularExpressions.Regex.Match(body, "<button\\b[^>]*type=\"submit\"[^>]*>").Value;
         Assert.True(HasClass(submit, "btn-block"), $"submit button without btn-block: {submit}");
 
-        var rule = CssRule(body, ".btn-block");
+        // Logical properties only (DESIGN.md §6, decision D29).
+        var rule = CssRule(await StylesheetAsync(client, body), ".btn-block");
         Assert.Contains("display: block", rule);
-        Assert.Contains("width: 100%", rule);
+        Assert.Contains("inline-size: 100%", rule);
     }
 
     [Fact]
@@ -226,7 +228,8 @@ public sealed class RegisterPageTests : IAsyncLifetime
         var body = await second.Content.ReadAsStringAsync();
         Assert.True(second.StatusCode == HttpStatusCode.OK,
             $"Expected 200 (re-rendered page), got {second.StatusCode}");
-        Assert.Contains("validation-summary-errors", body);
+        // The error sits on its field now, not in a summary (design 008 test 14, user story 61).
+        Assert.Matches("<input\\b[^>]*id=\"Input_Email\"[^>]*aria-invalid=\"true\"", body);
     }
 
     [Fact]
@@ -249,7 +252,8 @@ public sealed class RegisterPageTests : IAsyncLifetime
 
         var body = await response.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("validation-summary-errors", body);
+        // The error sits on its field now, not in a summary (design 008 test 14, user story 61).
+        Assert.Matches("<input\\b[^>]*id=\"Input_ConfirmPassword\"[^>]*aria-invalid=\"true\"", body);
 
         using var scope = factory.Services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
@@ -499,14 +503,30 @@ public sealed class RegisterPageTests : IAsyncLifetime
         return location;
     }
 
-    // Every visible <input> and every <select> inside the register <form>.
+    // The page's own stylesheet, without comments: the Otlob values live in one file of the Identity project.
+    private static async Task<string> StylesheetAsync(HttpClient client, string html)
+    {
+        var link = System.Text.RegularExpressions.Regex.Match(html, "<link\\b[^>]*rel=\"stylesheet\"[^>]*>").Value;
+        var href = System.Text.RegularExpressions.Regex.Match(link, "href=\"([^\"]+)\"").Groups[1].Value;
+        if (string.IsNullOrEmpty(href))
+        {
+            return string.Empty;
+        }
+
+        var css = await client.GetStringAsync(WebUtility.HtmlDecode(href));
+        return System.Text.RegularExpressions.Regex.Replace(
+            css, "/\\*.*?\\*/", string.Empty, System.Text.RegularExpressions.RegexOptions.Singleline);
+    }
+
+    // Every visible text-like <input> and every <select> inside the register <form>. The agent's vehicle choice is a
+    // group of radio buttons with a style of its own.
     private static IReadOnlyList<string> FormFieldTags(string html)
     {
         var form = System.Text.RegularExpressions.Regex.Match(
             html, "<form[^>]*>(.*?)</form>", System.Text.RegularExpressions.RegexOptions.Singleline).Groups[1].Value;
         return System.Text.RegularExpressions.Regex.Matches(form, "<(input|select)\\b[^>]*>")
             .Select(m => m.Value)
-            .Where(tag => !tag.Contains("type=\"hidden\""))
+            .Where(tag => !tag.Contains("type=\"hidden\"") && !tag.Contains("type=\"radio\"") && !tag.Contains("type=\"checkbox\""))
             .ToList();
     }
 
