@@ -119,4 +119,10 @@ public sealed class Order : AuditableEntity
     {
         return TotalAmount;
     }
+
+    /// <summary>The number of dishes, counted by quantity: 2 plates and 1 sandwich are 3 dishes.</summary>
+    public int CountDishes()
+    {
+        return _items.Sum(item => item.Quantity);
+    }
 }

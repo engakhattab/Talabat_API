@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Talabat.Domain.Aggregates.DeliveryManagement;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Interfaces;
 
 namespace Talabat.Infrastructure.Persistence.Repositories;
@@ -69,10 +70,19 @@ public sealed class DeliveryRepository : IDeliveryRepository
     public async Task<IReadOnlyCollection<Delivery>> GetPendingAssignmentAsync(
         CancellationToken cancellationToken = default)
     {
-        return await _dbContext.Deliveries
-            .AsNoTracking()
-            .Where(delivery => delivery.Status == DeliveryStatus.PendingAssignment)
-            .OrderBy(delivery => delivery.CreatedAt)
+        // Ready food first, then the rest; each group oldest first (Phase 6b D20). Sorted in SQL so a page, if the
+        // queue is ever paged, cuts the same order. The fulfillment is left joined: a delivery without one is still
+        // returned, and the handler reports the broken invariant instead of hiding the delivery.
+        return await (
+                from delivery in _dbContext.Deliveries.AsNoTracking()
+                where delivery.Status == DeliveryStatus.PendingAssignment
+                join fulfillment in _dbContext.OrderFulfillments.AsNoTracking()
+                    on delivery.OrderId equals fulfillment.OrderId into fulfillments
+                from fulfillment in fulfillments.DefaultIfEmpty()
+                orderby fulfillment != null && fulfillment.Status == OrderFulfillmentStatus.ReadyForPickup ? 0 : 1,
+                    delivery.CreatedAt,
+                    delivery.Id
+                select delivery)
             .ToListAsync(cancellationToken);
     }
 

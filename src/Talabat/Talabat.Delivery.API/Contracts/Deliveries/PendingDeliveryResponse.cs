@@ -12,4 +12,6 @@ public sealed record PendingDeliveryResponse(
     string PickupStreet,
     string PickupCity,
     DateTime CreatedAt,
-    OrderFulfillmentStatus FulfillmentStatus);
+    OrderFulfillmentStatus FulfillmentStatus,
+    decimal OrderTotal,
+    int DishCount);

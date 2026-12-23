@@ -273,11 +273,13 @@ public sealed class DeliveriesController : ControllerBase
         new(dto.Id, dto.OrderId, dto.RestaurantId, dto.Status, dto.RestaurantName,
             dto.PickupStreet, dto.PickupCity, dto.PickupBuildingNumber, dto.PickupFloor,
             dto.DropOffStreet, dto.DropOffCity, dto.DropOffBuildingNumber, dto.DropOffFloor,
-            dto.CustomerPhoneNumber, dto.AssignedAt, dto.FulfillmentStatus);
+            dto.CustomerPhoneNumber, dto.AssignedAt, dto.FulfillmentStatus,
+            dto.OrderTotal, dto.DishCount, dto.CustomerFirstName);
 
     private static PendingDeliveryResponse MapToPendingDelivery(PendingDeliveryDto dto) =>
         new(dto.Id, dto.OrderId, dto.RestaurantId, dto.Status, dto.RestaurantName,
-            dto.PickupStreet, dto.PickupCity, dto.CreatedAt, dto.FulfillmentStatus);
+            dto.PickupStreet, dto.PickupCity, dto.CreatedAt, dto.FulfillmentStatus,
+            dto.OrderTotal, dto.DishCount);
 
     private static DeliveryHistoryResponse MapToDeliveryHistory(DeliveryHistoryDto dto) =>
         new(dto.Id, dto.OrderId, dto.RestaurantId,

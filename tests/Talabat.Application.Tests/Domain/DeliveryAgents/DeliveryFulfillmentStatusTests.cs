@@ -32,9 +32,9 @@ public sealed class DeliveryFulfillmentStatusTests
         activeOrder.Fulfillment.StartPreparing(RestaurantId, Now);
         activeOrder.Delivery.AssignAgent(AgentId, Now.AddMinutes(1));
 
-        var pending = await new GetPendingDeliveriesHandler(deliveries, fulfillments)
+        var pending = await new GetPendingDeliveriesHandler(deliveries, fulfillments, OrdersFor(301, 302, 303))
             .Handle(new GetPendingDeliveriesQuery(AgentId));
-        var active = await new GetActiveDeliveryHandler(deliveries, CustomerRepository(), fulfillments)
+        var active = await new GetActiveDeliveryHandler(deliveries, CustomerRepository(), fulfillments, OrdersFor(304))
             .Handle(new GetActiveDeliveryQuery(AgentId));
 
         Assert.True(pending.IsSuccess);
@@ -68,9 +68,9 @@ public sealed class DeliveryFulfillmentStatusTests
         var noFulfillments = new FakeOrderFulfillmentRepository();
 
         var pending = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new GetPendingDeliveriesHandler(deliveries, noFulfillments).Handle(new GetPendingDeliveriesQuery(AgentId)));
+            new GetPendingDeliveriesHandler(deliveries, noFulfillments, OrdersFor(398)).Handle(new GetPendingDeliveriesQuery(AgentId)));
         var active = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new GetActiveDeliveryHandler(deliveries, CustomerRepository(), noFulfillments)
+            new GetActiveDeliveryHandler(deliveries, CustomerRepository(), noFulfillments, OrdersFor(399))
                 .Handle(new GetActiveDeliveryQuery(AgentId)));
 
         Assert.Contains("order 398", pending.Message);
@@ -92,6 +92,14 @@ public sealed class DeliveryFulfillmentStatusTests
         deliveries.Deliveries.Add(delivery);
 
         return (delivery, fulfillment);
+    }
+
+    /// <summary>The stored orders behind the deliveries (Phase 6b B2 reads their total and dishes).</summary>
+    private static FakeOrderRepository OrdersFor(params int[] orderIds)
+    {
+        var orders = new FakeOrderRepository();
+        orders.Orders.AddRange(orderIds.Select(orderId => TestData.CreateOrder(orderId)));
+        return orders;
     }
 
     private static FakeUserRepository CustomerRepository()
