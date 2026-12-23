@@ -23,19 +23,17 @@
                  U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/*
- * Baloo Bhaijaan 2, weight 800 only. The file is not in the repository yet (the frontend has no @fontsource
- * package for it to copy from), so the headlines use the fallbacks of §3 until it lands. To switch it on, put
- * baloo-bhaijaan-2-latin-800-normal.woff2 (from @fontsource/baloo-bhaijaan-2) in wwwroot/fonts and uncomment:
- *
- * @font-face {
- *   font-family: 'Baloo Bhaijaan 2';
- *   font-style: normal;
- *   font-display: swap;
- *   font-weight: 800;
- *   src: url('/fonts/baloo-bhaijaan-2-latin-800-normal.woff2') format('woff2');
- * }
- */
+/* Baloo Bhaijaan 2, weight 800 only, from @fontsource/baloo-bhaijaan-2 5.3.1 (SIL OFL 1.1, see
+   fonts/baloo-bhaijaan-2-OFL.txt). Headlines and the wordmark. */
+@font-face {
+  font-family: 'Baloo Bhaijaan 2';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 800;
+  src: url('/fonts/baloo-bhaijaan-2-latin-800-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+                 U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 /* ---------- Tokens (§2, §4), Customer skin: action = hibiscus ---------- */
 
