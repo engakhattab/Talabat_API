@@ -102,6 +102,21 @@ public sealed class OtlobCustomerContractTests : IClassFixture<CustomWebApplicat
         Assert.False(menu.GetProperty("isOpen").GetBoolean());
     }
 
+    // Test 2 (review of PR #96): an unlisted restaurant is no longer in the list, but its menu link still works; it
+    // promises no opening time either, even inside its hours.
+    [Fact]
+    public async Task Unlisted_restaurant_menu_is_closed_for_now()
+    {
+        var restaurantId = CreateRestaurant(TimeOnly.MinValue, TimeOnly.MaxValue);
+        _factory.UnlistRestaurant(restaurantId);
+        using var client = _factory.CreateClient();
+
+        var menu = await GetJsonAsync(client, $"/api/catalog/restaurants/{restaurantId}/menu");
+
+        Assert.Equal("ClosedForNow", menu.GetProperty("openState").GetString());
+        Assert.False(menu.GetProperty("isOpen").GetBoolean());
+    }
+
     // Test 4 (D5, D10): the menu sends the restaurant's photo and description, and an empty photo as null.
     [Fact]
     public async Task Menu_sends_the_restaurant_photo_and_description_and_an_empty_photo_as_null()
@@ -214,6 +229,29 @@ public sealed class OtlobCustomerContractTests : IClassFixture<CustomWebApplicat
 
         AssertTime(At(1), timeline, "endedAt");
         Assert.Equal(JsonValueKind.Null, timeline.GetProperty("acceptedAt").ValueKind);
+    }
+
+    // Test 5 (review of PR #96): a customer who cancels before acceptance ends the order with no stage reached.
+    [Fact]
+    public async Task Order_details_of_an_order_cancelled_before_acceptance_send_only_the_ending()
+    {
+        var (customerId, orderId, _, _) = await SeedOrderAsync();
+        await ChangeOrderAsync(orderId, agentId: null, o =>
+        {
+            o.Fulfillment.CancelByCustomer(null, null, At(1));
+            return null;
+        });
+        using var client = CreateCustomerClient(customerId);
+
+        var details = await GetJsonAsync(client, $"/api/me/orders/{orderId}");
+        var timeline = details.GetProperty("timeline");
+
+        Assert.Equal("Cancelled", details.GetProperty("status").GetString());
+        AssertTime(At(1), timeline, "endedAt");
+        foreach (var stage in StageNames.Where(stage => stage != "endedAt"))
+        {
+            Assert.Equal(JsonValueKind.Null, timeline.GetProperty(stage).ValueKind);
+        }
     }
 
     // Test 5: an order cancelled after acceptance keeps the stages it reached and adds its ending.
