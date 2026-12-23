@@ -56,7 +56,7 @@ OrderController ──► GetOrderDetailsHandler
                        ├─ CustomerOrderStatusMapper.Map(fulfillment, delivery)              (as before)
                        ├─ OrderTimelineMapper.Map(fulfillment, delivery)                    (new)
                        └─ IUserRepository.GetByIdReadOnlyAsync(delivery.AssignedAgentId)    (new, only if assigned)
-                              └─ OrderMapper.FirstNameOf(agent.FullName)
+                              └─ agent.GetFirstName()   (Domain: User)
         ▼
 OrderDetailResponse (+ timeline, deliveryAgentFirstName; items[] + productId)
 ```
@@ -93,14 +93,23 @@ RowVersion is involved.
   Hand-over and a delivery fails only after it. It sits next to `OrderMapper` because it is the same kind of mapping:
   aggregates in, read model out.
 - **`Ordering/Models/OrderDetails.cs`** (modified): gains `Timeline` and `DeliveryAgentFirstName`.
-- **`Ordering/Mapping/OrderMapper.cs`** (modified): `ToDetails` takes the timeline and the first name; new
-  `FirstNameOf(fullName)`: everything before the first space, or the whole name. The Restaurant Owner queries use the
-  same rule in SQL.
+- **`Ordering/Mapping/OrderMapper.cs`** (modified): `ToDetails` takes the timeline and the first name.
 - **`Ordering/GetOrderDetails/GetOrderDetailsHandler.cs`** (modified): takes `IUserRepository`. It reads the agent, with
   the no-tracking read, only when `CustomerOrderProgress.DeliveryAgentAssigned` is true, so `deliveryAgentFirstName`
   is set exactly when `deliveryAgentAssigned` is. That covers three cases: a Release clears `AssignedAgentId`; a cancel
   after a claim *keeps* it (`Delivery.CancelAssigned` leaves it for the agent's history) but the customer sees no
   agent, so no name; after Delivered or DeliveryFailed the agent stays named (board 63: "Omar brought it at 8:44").
+
+### Domain
+
+- **`Aggregates/Users/User.cs`** (modified): new `GetFirstName()`: the full name up to its first space, or the whole
+  name when it is one word. It started as a static helper in Application (`OrderMapper.FirstNameOf`) and moved here at
+  the owner's request, because B2 needs the same rule for the Customer's name. Constitution principle 2 says business
+  rules live in Domain aggregates and domain services only: "what part of my name may others see" is a rule about a
+  person, so it belongs to the aggregate that owns `FullName`. One place means B1 and B2 can never drift apart. B2
+  adds the same method and test letter for letter, so git merges them without a conflict. `FullName` is always trimmed
+  on the way in (`Guard.RequiredText`), so the method need not trim. The Restaurant Owner reads repeat the rule in SQL,
+  because EF cannot translate a C# method into a projection.
 
 ### API (`Talabat.API`, assembly `Talabat.Customer.API`)
 
@@ -114,6 +123,9 @@ RowVersion is involved.
 - **`openapi/customer-api.json`** (regenerated in its own commit): only additions.
 
 ### Tests
+
+- **`tests/Talabat.Domain.Tests/UserFirstNameTests.cs`** (new): four names, including a one-word name and extra
+  spaces, pin `User.GetFirstName()`.
 
 - **`tests/Talabat.Customer.API.Tests/OtlobCustomerContractTests.cs`** (new): 28 cases over HTTP, the spec's seam 3.
   Restaurants and orders are arranged through real domain transitions (`Accept`, `StartPreparing`, `MarkReady`,
@@ -174,6 +186,13 @@ After the code review of PR #96:
      `Order_details_of_an_order_cancelled_before_acceptance_send_only_the_ending` and
      `Order_details_keep_reached_stages_and_the_ending_of_a_cancelled_order`.
 9. `docs(learning): update the P6b-B1 walkthrough after review`: this update.
+
+One rule for the first name (owner's request):
+
+10. `test(domain): the first-name rule belongs to the User aggregate`: red, the method does not exist.
+11. `refactor(domain): move the first-name rule to User.GetFirstName`: the handler calls it; `OrderMapper.FirstNameOf`
+    is deleted. Nothing a customer sees changes, and the contract is the same.
+12. `docs(learning): explain where the first-name rule lives`: this section.
 
 ## 6. Self-check questions
 
