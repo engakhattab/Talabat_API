@@ -38,18 +38,23 @@ public sealed class GetPendingDeliveriesHandler
         var summaryByOrder = await _orderRepository.GetSummariesByOrderAsync(deliveries, cancellationToken);
 
         var dtos = deliveries
-            .Select(d => new PendingDeliveryDto(
-                d.Id,
-                d.OrderId,
-                d.RestaurantId,
-                d.Status,
-                d.RestaurantName,
-                d.RestaurantPickupAddress.Street,
-                d.RestaurantPickupAddress.City,
-                d.CreatedAt,
-                fulfillmentStatusByOrder.RequiredStatusFor(d),
-                summaryByOrder.RequiredSummaryFor(d).Total,
-                summaryByOrder.RequiredSummaryFor(d).DishCount))
+            .Select(d =>
+            {
+                var fulfillmentStatus = fulfillmentStatusByOrder.RequiredStatusFor(d);
+                var order = summaryByOrder.RequiredSummaryFor(d);
+                return new PendingDeliveryDto(
+                    d.Id,
+                    d.OrderId,
+                    d.RestaurantId,
+                    d.Status,
+                    d.RestaurantName,
+                    d.RestaurantPickupAddress.Street,
+                    d.RestaurantPickupAddress.City,
+                    d.CreatedAt,
+                    fulfillmentStatus,
+                    order.Total,
+                    order.DishCount);
+            })
             .ToList()
             .AsReadOnly();
 
