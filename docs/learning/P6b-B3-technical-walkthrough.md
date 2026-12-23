@@ -46,11 +46,13 @@ Browser ─GET/POST /auth/register─► Razor Page RegisterModel (Talabat.Ident
                                      └─ _Field.cshtml per input (label, input, error)  ── /css/otlob.css, /fonts, /img
 ```
 
-The register page now looks at two things *before* calling the capability service: is the email taken, and does the
-password pass the configured rules? Both used to be found only inside the service, which returns one joined message
-("Username 'x' is already taken.; Passwords must have…") that the page couldn't place next to a field. The service
-still checks both (it must: two people can race for one email), so the early checks only decide *where* the message
-goes; they don't replace the rule.
+The register page now looks at three things *before* calling the capability service: does the email use only the
+characters Identity accepts in a user name, does the password pass the configured rules, and, only when the rest of
+the form is ready to send, is the email already taken? These used to be found only inside the service, which returns
+one joined message ("Username 'x' is already taken.; Passwords must have…") that the page couldn't place next to a
+field. The service still checks all of them (it must: two people can race for one email), so the early checks only
+decide *where* the message goes; they don't replace the rule. After a failed registration the page asks once more
+whether the email is taken now, so a lost race is still explained on the email field.
 
 Sign-in, sign-out and error keep their flow exactly; only the page model's messages and the markup change.
 
@@ -60,8 +62,9 @@ Sign-in, sign-out and error keep their flow exactly; only the page model's messa
 
 | File | Change | Why |
 |---|---|---|
-| `tests/Talabat.Identity.Tests/IdentityPagesTests.cs` (new) | Catalogue tests 12 to 15 over HTTP against the real host (`WebApplicationFactory<Program>` + a LocalDB/Testcontainers database), like `RegisterPageTests`. | The seam agreed in the spec ("backend hosts over HTTP"): the test sees what a browser sees, HTML and status codes, never the page model's internals. |
-| `tests/Talabat.Identity.Tests/RegisterPageTests.cs` | Four assertions rewritten (see §4, "Rewriting old tests"). A `StylesheetAsync` helper reads the CSS file the page links. | The old assertions encoded direction A (inline `8px`/`#ccc` CSS, a `validation-summary-errors` box), which D29 replaces. |
+| `tests/Talabat.Identity.Tests/IdentityPagesTests.cs` (new) | Catalogue tests 12 to 15, and three review tests: a refused email character, a taken email in an unfinished form, a lost race for one email over HTTP against the real host (`WebApplicationFactory<Program>` + a LocalDB/Testcontainers database), like `RegisterPageTests`. | The seam agreed in the spec ("backend hosts over HTTP"): the test sees what a browser sees, HTML and status codes, never the page model's internals. |
+| `tests/Talabat.Identity.Tests/RegisterPageTests.cs` | Four assertions rewritten (see §4, "Rewriting old tests"). A `StylesheetAsync` helper reads the CSS file the page links. The input rule must use `var(--tal-edge)` and `padding-inline: 1rem`, and `:root` must give `--tal-edge` the DESIGN.md value. | The old assertions encoded direction A (inline `8px`/`#ccc` CSS, a `validation-summary-errors` box), which D29 replaces. |
+| `tests/Talabat.Identity.Tests/RacingCapabilityService.cs` (new) | A `DispatchProxy` over the real `UserCapabilityService` that, just before `RegisterCustomerAsync`, registers the same email in a scope of its own. | It recreates a race between two people deterministically, through the real service and database, without touching production code. |
 
 How the tests read a page: `VisibleText` drops `<head>`, `<style>`, `<script>` and `<svg>`, strips tags, decodes
 entities (`&#x2019;` → `’`) and collapses white space, so "appears once" means once *for a reader*, not once in the
@@ -78,10 +81,10 @@ markup. `AssertErrorOnceNextTo` checks the three things that make an error "next
 | `wwwroot/img/floor-tile.svg` (new) | One 66px Cairo cement-floor tile at 26% on hibiscus, generated from `tileG()` in the board's `lib.js`. | A repeated background image is the cheapest way to draw the pattern on any screen size. |
 | `Pages/Shared/_Field.cshtml` (new) | One labelled input; with an error it adds `aria-invalid`, `aria-describedby`, a warning icon and the message below. | Seven inputs share the same markup rule (§5.3 Input); a partial keeps it in one place. |
 | `Pages/Shared/_WarnIcon.cshtml` (new) | The warning triangle, hidden from screen readers (the words carry the meaning). | Used by the field and by the form note. |
-| `Pages/FieldView.cs` (new) | `FieldView` (what `_Field` draws) and `FieldErrors.For` (the first message recorded for a key). | Keeps the id convention (`Input.Email` → `Input_Email`) in one place so the ids stay what tests and Playwright use. |
+| `Pages/FieldView.cs` (new) | `FieldView` (what `_Field` draws, with `Wide`/`Narrow` for the phone and age pair) and `FieldErrors.For` (the first message recorded for a key). | Keeps the id convention (`Input.Email` → `Input_Email`) in one place so the ids stay what tests and Playwright use. |
 | `Pages/Account/FormMessage.cs` (new) | A title and a sentence for a mistake about the whole form. | Login and register both need it; a record states it better than a string in `ModelState[""]`. |
 | `Pages/Account/Login.cshtml` + `.cs` | New words; `FormError` = `WrongEmailOrPassword` or `LockedOut`; plain `[Required]`/`[EmailAddress]` messages. | The page model decides the words; the view only shows them. |
-| `Pages/Account/Register.cshtml` + `.cs` | Plain message on every rule; errors keyed `Input.X`; `CheckEmailIsFreeAsync`, `CheckPasswordRulesAsync`, `ReplaceBindingError`; the vehicle becomes a radio group; a failure left over is one sentence above the form and only its *code* is logged. | See §4. |
+| `Pages/Account/Register.cshtml` + `.cs` | Plain message on every rule; errors keyed `Input.X`; `CheckEmailCharacters`, `CheckPasswordRulesAsync`, `CheckEmailIsFreeAsync` (only for an otherwise valid form, and again after a refusal), `ReplaceBindingError`; the vehicle becomes a radio group; a failure left over is one sentence above the form and only its *code* is logged. | See §4. |
 | `Pages/Account/Logout.cshtml` | "Sign out of Otlob?" with one button; after it, "You're signed out" with a check. | Board 68, "Signing out" and "Signed out". |
 | `Pages/Account/Error.cshtml` + `.cs` | Plain words only; the error context is logged instead of shown. | Test 15. |
 
@@ -104,9 +107,18 @@ markup. `AssertErrorOnceNextTo` checks the three things that make an error "next
   Password fields never echo a value.
 - **`novalidate` on the forms.** Without it, the browser's own bubbles ("Please include an '@'…") would win over the
   server's sentence and differ by browser and language. The server is the one source of truth for the words.
-- **A taken email: checked twice on purpose.** The page asks `UserManager` first so the message can sit on the email
-  field. The capability service still refuses a duplicate inside its transaction. If both requests pass the early
-  check, the loser gets "We couldn't create your account" instead of a field message: rare, honest, and still safe.
+- **A taken email: asked late, and asked twice.** The page asks `UserManager` only when every other rule passes. Before
+  B3 the only way to learn that an email had an account was an otherwise valid form with a strong password; asking on
+  any half-filled form would turn the page into a free "does this email have an account?" service (D29: no behaviour
+  change). If the capability service then refuses the account, the page asks again: someone may have taken the email
+  between the two checks, and UserManager reports that as a duplicate user name, which is still the email field's
+  mistake. If both requests pass UserManager's check too, the database's unique index refuses the second insert; the
+  service rethrows that exception, exactly as it did on `main`, and B3 doesn't change the service.
+- **Which characters an email may hold.** The email is also the Identity user name, and Identity allows only
+  `UserOptions.AllowedUserNameCharacters` there (letters a to z, digits and `- . _ @ +` by default). An address such as
+  `o'brien@example.com` passes `[EmailAddress]` but not that rule. `CheckEmailCharacters` reads the configured set (the
+  options stay as they are) and says which character is refused and which are allowed, naming thin ones in words:
+  "Your email can't contain an apostrophe ( ' ). Use only letters a to z, numbers and - . _ @ +".
 - **One password sentence from the real rules.** `PasswordRule(PasswordOptions)` builds "Use at least 6 characters,
   with a capital letter, a small letter, a number and a symbol." from the same options Identity enforces, so the words
   can't drift from the rule. Identity's own list ("…at least one non alphanumeric character") is accurate but jargon.
@@ -123,6 +135,11 @@ markup. `AssertErrorOnceNextTo` checks the three things that make an error "next
 - **Wide screens.** Under 48rem the floor fills the top and the sheet's round corners overlap it by 26px, as on the
   board's phones. From 48rem (768px) the whole page sits on the tiles and the sheet is a card, `max-inline-size: 30rem`,
   in the middle, with the wordmark in hibiscus inside it.
+- **Sizes and tokens from DESIGN.md, not guesses.** The screen title is 34px on a phone and 42px on a wide screen
+  (§3), in `rem` so browser zoom and text size settings scale it. Colours go through the copied tokens (`--tal-edge`
+  for the input border, `--tal-saffron` for the dish in the wordmark via a CSS class, because an SVG `fill` attribute
+  is the wrong place for a token); tokens nobody uses are not copied. On board 68 the phone column is wider than Age,
+  so the phone grows 3:1 from an 11rem basis and Age from 5rem: "0100 555 0142" shows whole at 320px.
 - **What differs from the board, and why.**
   - Headlines and the wordmark use the §3 fallback fonts: the Baloo Bhaijaan 2 `woff2` isn't installed in the frontend
     (no `@fontsource` package), and downloading it needs the owner's permission. The `@font-face` rule is written and
@@ -149,7 +166,18 @@ markup. `AssertErrorOnceNextTo` checks the three things that make an error "next
 2. `feat(identity): give the sign-in pages the Otlob look (B3)` — green: 36 of 36 page tests, 108 of 108 Identity tests.
    The body records four temporary mutations proving the guards catch a regression (renamed checkbox id, Age as text,
    a missing vehicle, an ignored local ReturnUrl): each failed its guard, then was reverted.
-3. `docs(learning): add the P6b-B3 walkthrough` — this file.
+3. `docs(learning): add the P6b-B3 walkthrough` — the first version of this file.
+4. `test(identity): add failing tests for the register review points (B3)` — red: a refused email character, a taken
+   email in an unfinished form, and a lost race (`RacingCapabilityService`) are all blamed on the server or leak
+   whether an account exists.
+5. `fix(identity): explain email mistakes on the email field and keep account checks private (B3)` — green for the
+   three; the comment about the unique index corrected.
+6. `fix(identity): name a refused email character in words (B3)` — "an apostrophe ( ' )" instead of a nearly
+   invisible quoted character.
+7. `style(identity): follow DESIGN.md sizes and tokens on the sign-in pages (B3)` — title sizes, `--tal-edge` with its
+   test (which failed against the hard-coded colour first), unused tokens removed, the saffron dish, the wider phone
+   field. Identity tests: 111 of 111.
+8. `docs(learning): update the P6b-B3 walkthrough after review` — these sections.
 
 ## 6. Self-check questions
 
@@ -160,3 +188,4 @@ markup. `AssertErrorOnceNextTo` checks the three things that make an error "next
    need its own check, and what does a person see if only the service's check catches it?
 4. Why do the field errors use `aria-describedby` and `aria-invalid` rather than only red text?
 5. DESIGN.md says the button is 54px and the board draws 58px. Which wins, and where is that rule written?
+6. Why does the register page ask whether an email is taken only when the rest of the form is valid, and why does it ask again after the capability service refuses the account?
