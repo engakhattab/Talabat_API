@@ -87,6 +87,10 @@ public sealed class GetPendingDeliveriesHandlerTests
         var fulfillmentRepository = new FakeOrderFulfillmentRepository();
         fulfillmentRepository.Fulfillments.Add(fulfillment);
 
-        return new GetPendingDeliveriesHandler(deliveryRepository, fulfillmentRepository);
+        // The stored order behind the deliveries (Phase 6b B2 reads its total and dishes).
+        var orderRepository = new FakeOrderRepository();
+        orderRepository.Orders.Add(TestData.CreateOrder(1));
+
+        return new GetPendingDeliveriesHandler(deliveryRepository, fulfillmentRepository, orderRepository);
     }
 }

@@ -9,12 +9,15 @@ public sealed class GetActiveDeliveryHandler
     private readonly IDeliveryRepository _deliveryRepository;
     private readonly IUserRepository _userRepository;
     private readonly IOrderFulfillmentRepository _fulfillmentRepository;
+    private readonly IOrderRepository _orderRepository;
 
     public GetActiveDeliveryHandler(
         IDeliveryRepository deliveryRepository,
         IUserRepository userRepository,
-        IOrderFulfillmentRepository fulfillmentRepository)
+        IOrderFulfillmentRepository fulfillmentRepository,
+        IOrderRepository orderRepository)
     {
+        _orderRepository = orderRepository ?? throw new ArgumentNullException(nameof(orderRepository));
         _deliveryRepository = deliveryRepository ?? throw new ArgumentNullException(nameof(deliveryRepository));
         _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
         _fulfillmentRepository = fulfillmentRepository ?? throw new ArgumentNullException(nameof(fulfillmentRepository));
@@ -49,6 +52,7 @@ public sealed class GetActiveDeliveryHandler
         }
 
         var fulfillment = await _fulfillmentRepository.GetRequiredForDeliveryAsync(delivery, cancellationToken);
+        var order = await _orderRepository.GetRequiredSummaryAsync(delivery, cancellationToken);
 
         var dto = new ActiveDeliveryDto(
             delivery.Id,
@@ -66,7 +70,10 @@ public sealed class GetActiveDeliveryHandler
             delivery.DeliveryAddress.Floor,
             customer.PhoneNumber,
             delivery.AssignedAt,
-            fulfillment.Status);
+            fulfillment.Status,
+            order.Total,
+            order.DishCount,
+            customer.GetFirstName());
 
         return UseCaseResult<ActiveDeliveryDto>.Success(dto);
     }

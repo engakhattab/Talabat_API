@@ -19,4 +19,7 @@ public sealed record ActiveDeliveryDto(
     string? DropOffFloor,
     string? CustomerPhoneNumber,
     DateTime? AssignedAt,
-    OrderFulfillmentStatus FulfillmentStatus);
+    OrderFulfillmentStatus FulfillmentStatus,
+    decimal OrderTotal,
+    int DishCount,
+    string CustomerFirstName);

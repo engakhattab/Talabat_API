@@ -16,6 +16,18 @@ public sealed class FakeOrderRepository : IOrderRepository
         return Task.FromResult(Orders.SingleOrDefault(order => order.Id == orderId));
     }
 
+    public Task<IReadOnlyCollection<Order>> GetByIdsAsync(
+        IReadOnlyCollection<int> orderIds,
+        CancellationToken cancellationToken = default)
+    {
+        IReadOnlyCollection<Order> orders = Orders
+            .Where(order => orderIds.Contains(order.Id))
+            .ToList()
+            .AsReadOnly();
+
+        return Task.FromResult(orders);
+    }
+
     public Task<Order?> GetByIdForCustomerAsync(
         int orderId,
         int customerId,

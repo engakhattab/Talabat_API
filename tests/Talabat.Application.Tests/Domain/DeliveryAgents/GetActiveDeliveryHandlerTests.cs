@@ -102,6 +102,10 @@ public sealed class GetActiveDeliveryHandlerTests
         var fulfillmentRepository = new FakeOrderFulfillmentRepository();
         fulfillmentRepository.Fulfillments.Add(fulfillment);
 
-        return new GetActiveDeliveryHandler(deliveryRepository, userRepository, fulfillmentRepository);
+        // The stored order behind the delivery (Phase 6b B2 reads its total and dishes).
+        var orderRepository = new FakeOrderRepository();
+        orderRepository.Orders.Add(TestData.CreateOrder(1));
+
+        return new GetActiveDeliveryHandler(deliveryRepository, userRepository, fulfillmentRepository, orderRepository);
     }
 }

@@ -22,6 +22,19 @@ public sealed class OrderRepository : IOrderRepository
             .SingleOrDefaultAsync(order => order.Id == orderId, cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<Order>> GetByIdsAsync(
+        IReadOnlyCollection<int> orderIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(orderIds);
+
+        return await _dbContext.Orders
+            .AsNoTracking()
+            .Include("_items")
+            .Where(order => orderIds.Contains(order.Id))
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<Order?> GetByIdForCustomerAsync(
         int orderId,
         int customerId,
