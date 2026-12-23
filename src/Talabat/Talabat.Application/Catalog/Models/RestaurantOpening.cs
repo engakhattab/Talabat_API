@@ -6,21 +6,22 @@ namespace Talabat.Application.Catalog.Models;
 public static class RestaurantOpening
 {
     /// <summary>
-    /// A Paused (or unlisted) restaurant is <see cref="RestaurantOpenState.ClosedForNow"/> even outside its hours, so
-    /// the app never promises an opening time it may not keep. Agrees with <see cref="Restaurant.IsOpenAt"/>: the state
-    /// is <see cref="RestaurantOpenState.Open"/> exactly when that is true.
+    /// <see cref="RestaurantOpenState.Open"/> exactly when <see cref="Restaurant.IsOpenAt"/> is true, so the "Open"
+    /// rule lives only in the aggregate and <c>isOpen</c> and <c>openState</c> can never disagree. A closed restaurant
+    /// that is Paused (or no longer Listed) is <see cref="RestaurantOpenState.ClosedForNow"/> even outside its hours, so
+    /// the app never promises an opening time it may not keep; otherwise it is outside its Opening Hours.
     /// </summary>
     public static RestaurantOpenState StateAt(Restaurant restaurant, TimeOnly localTime)
     {
         ArgumentNullException.ThrowIfNull(restaurant);
 
-        if (!restaurant.IsActive || restaurant.IsPaused)
+        if (restaurant.IsOpenAt(localTime))
         {
-            return RestaurantOpenState.ClosedForNow;
+            return RestaurantOpenState.Open;
         }
 
-        return restaurant.OpeningHours.Contains(localTime)
-            ? RestaurantOpenState.Open
+        return !restaurant.IsActive || restaurant.IsPaused
+            ? RestaurantOpenState.ClosedForNow
             : RestaurantOpenState.OutsideOpeningHours;
     }
 }

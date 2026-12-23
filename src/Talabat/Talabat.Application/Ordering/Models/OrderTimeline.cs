@@ -12,7 +12,4 @@ public sealed record OrderTimeline(
     DateTime? ReadyAt,
     DateTime? OnTheWayAt,
     DateTime? DeliveredAt,
-    DateTime? EndedAt)
-{
-    public static readonly OrderTimeline Empty = new(null, null, null, null, null, null);
-}
+    DateTime? EndedAt);
