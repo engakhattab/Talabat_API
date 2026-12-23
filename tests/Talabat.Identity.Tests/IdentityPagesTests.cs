@@ -255,6 +255,34 @@ public sealed class IdentityPagesTests : IAsyncLifetime
         Assert.DoesNotMatch("text-align\\s*:\\s*(left|right)", css);
     }
 
+    [Fact]
+    public async Task Stylesheet_declares_Baloo_Bhaijaan_2_at_weight_800_and_the_host_serves_its_file()
+    {
+        // DESIGN.md §3: headlines are Baloo Bhaijaan 2, weight 800 only, self-hosted woff2. StylesheetAsync drops
+        // comments, so a rule that is only written down inside a comment doesn't count.
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var css = await StylesheetAsync(client, await GetStringAsync(client, "/auth/login"));
+
+        var baloo = Regex.Matches(css, "@font-face\\s*\\{([^}]*)\\}")
+            .Select(m => m.Groups[1].Value)
+            .Where(rule => Regex.IsMatch(rule, "font-family\\s*:\\s*['\"]Baloo Bhaijaan 2['\"]"))
+            .ToList();
+        var rule = Assert.Single(baloo);
+        Assert.Matches("font-weight\\s*:\\s*800\\s*;", rule);
+        Assert.Contains("font-display: swap", rule);
+
+        var url = Regex.Match(rule, "url\\(\\s*['\"]?([^'\")]+\\.woff2)['\"]?\\s*\\)").Groups[1].Value;
+        Assert.StartsWith("/fonts/", url);
+        var file = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, file.StatusCode);
+        Assert.Equal("font/woff2", file.Content.Headers.ContentType?.MediaType);
+        // A real woff2 file starts with the signature "wOF2".
+        var bytes = await file.Content.ReadAsByteArrayAsync();
+        Assert.Equal("wOF2", Encoding.ASCII.GetString(bytes, 0, 4));
+    }
+
     // ---------- 13. A wrong password shows one sentence that doesn't say which of the two is wrong ----------
 
     [Fact]
