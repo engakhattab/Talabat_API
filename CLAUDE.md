@@ -1,7 +1,7 @@
 # Talabat backend — project context
 
 Food-delivery platform (Talabat-style) built as a DDD / Clean Architecture modular monolith.
-Roles: Customer, Delivery Agent, Admin, Restaurant Owner (backend in progress, Phase 6).
+Roles: Customer, Delivery Agent, Admin, Restaurant Owner (backend complete; app is Phase 7).
 
 - Backend (this repo): `D:\link-dev\talabat` → `github.com/engakhattab/Talabat_API`, default branch `main`.
 - Frontend: `D:\link-dev\talabat-frontend` → `github.com/engakhattab/talabat-frontend`, default branch `master`
@@ -23,7 +23,7 @@ Roles: Customer, Delivery Agent, Admin, Restaurant Owner (backend in progress, P
 | `Talabat.API` | **Folder name ≠ assembly**: it builds `Talabat.Customer.API`. Routes `/api/me/*`, `/api/catalog/*`. |
 | `Talabat.Delivery.API` | Routes `/api/agent/*`. |
 | `Talabat.Admin.API` | Routes `/api/delivery-agent-applications/*` (approve/reject/suspend/reactivate agents) and `/api/orders/{id}/*` (act on a restaurant's behalf: accept, reject, start-preparing, mark-ready, cancel, release-agent). |
-| `Talabat.RestaurantOwner.API` | Owner host (Phase 6): audience `talabat.owner.api`, scope `owner.api`, policy = scope + `RestaurantOwner` role + persisted capability. Routes `/api/owner/*` (my restaurants and details so far). Reads go through `IRestaurantOwnerQueries` (Application contract, EF `AsNoTracking` projections in Infrastructure); a foreign restaurant is 404 like a missing one. Contract `openapi/owner-api.json`, not copied to the frontend yet. |
+| `Talabat.RestaurantOwner.API` | Owner host (Phase 6): audience `talabat.owner.api`, scope `owner.api`, policy = scope + `RestaurantOwner` role + persisted capability. Routes `/api/owner/*` (my restaurants, details, pause/resume, opening hours, description, product catalog, active board, history, order details and order commands). Reads go through `IRestaurantOwnerQueries` (Application contract, EF `AsNoTracking` projections in Infrastructure); a foreign restaurant is 404 like a missing one. Contract `openapi/owner-api.json`, not copied to the frontend yet. |
 | `Talabat.Identity` | OIDC provider + Razor login/register (`/auth/*`); `--e2e-provision` CLI: Customer/Admin/agent/Restaurant Owner test fixtures, `advance-order`, Delivery fixtures (`prepare-delivery` / `restore-delivery`). |
 | `tests/*` | Domain, Application, Architecture, Infrastructure, Identity, Customer.API, Delivery.API, Admin.API, RestaurantOwner.API. |
 
@@ -159,7 +159,7 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision restore-del
   "profile not created" scenarios.
 - SQL Server `datetime2` loses `DateTimeKind`; `Delivery` restores UTC before ordering checks.
 
-## Current status (2026-12-10)
+## Current status (2026-12-23)
 
 - Position, completed phases and next phase: see "Current position" in `ROADMAP.md` (kept up to date there only).
 - **Phase 2 (order lifecycle backend) is complete and on `main`**: checkout creates the fulfillment only, acceptance
@@ -168,8 +168,12 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision restore-del
 - **Phase 3 (Customer order tracking) is complete** (frontend `master` at `88368dd`, 2026-12-09), which completes M1.
 - **Phase 4 (Delivery app test & contract readiness, backend) is complete and on `main`** (PR #56): parity tests
   compare whole contracts; `prepare-delivery` / `restore-delivery` provide the Delivery E2E fixtures.
-- **Phase 5 (Delivery Agent app, frontend) is current**: see the Phase 5 row in `ROADMAP.md`; its preflight is the
-  real-token (PKCE) smoke test deferred from Phase 4.
+- **Phase 5 (Delivery Agent app, frontend) is complete** (frontend `master` at `02e609b`, 2026-12-11), which completes M2.
+- **Phase 6 (Restaurant Owner capability and API, backend) is complete** with its gate PR into `main`; PKCE sign-in
+  evidence: `docs/gate/phase-6/pkce-smoke.md`. `feature/phase-6-restaurant-owner` is finished; do not branch from it.
+- **Phase 7 (Restaurant Owner app, frontend) is current**: it starts by copying `owner-api.json` to the frontend.
+- A local `talabat` database from before Phase 6 needs `dotnet ef database update` (`AddRestaurantOwnership`,
+  `AddRestaurantPause`, `AddProductRemoval`), then `prepare` with `E2E_OWNER_PASSWORD` for the test owner.
 - Phase 2 needs the local `talabat` database dropped and recreated once (`AddOrderFulfillment`, no backfill; owner
   approved).
 
