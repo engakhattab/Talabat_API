@@ -127,9 +127,11 @@ The write side is untouched. No column, index or migration changes.
   so the ordering is proven in SQL, not in a fake. The class has its own fixture, and so its own database.
   - *Test 9:* an order of 2 × 80 + 1 × 35 must show `orderTotal` 195 and `dishCount` 3, both in the queue and on the
     active delivery.
-  - *Test 10:* four deliveries are arranged with explicit ages: a not-ready one 30 minutes old, ready ones 20 and 10
-    minutes old, and a not-ready one 5 minutes old. The test expects ready 20, ready 10, not-ready 30, not-ready 5. It
-    then checks that the **whole** queue obeys the rule, so deliveries other tests created cannot hide a bug.
+  - *Test 10:* five deliveries are arranged with explicit ages: ready ones 20 and 10 minutes old, Accepted ones 30 and
+    5 minutes old, and a Preparing one 15 minutes old. The test expects ready 20, ready 10, Accepted 30, Preparing 15,
+    Accepted 5. The Preparing order sits by age between the Accepted ones on purpose: "the rest" is **one** group, so
+    a sort that ranked Preparing before or after Accepted fails (added after code review). The test then checks that
+    the **whole** queue obeys the rule, so deliveries other tests created cannot hide a bug.
   - *Test 11:* the fixture's active delivery belongs to "Test Customer" and must say `Test`, and the body must never
     contain `Test Customer`. A one-word name ("Mona") is sent whole. The queue entry's members are compared with the
     exact expected list, and the body must not contain the customer's name, phone or drop-off street.
@@ -140,6 +142,9 @@ The write side is untouched. No column, index or migration changes.
 - **`tests/Talabat.Application.Tests/…/GetPendingDeliveriesHandlerTests.cs`**, **`GetActiveDeliveryHandlerTests.cs`**,
   **`DeliveryFulfillmentStatusTests.cs`**: these build the handlers by hand, so they now pass a `FakeOrderRepository`
   that holds the stored order. Only the arrangement changed; no assertion was touched.
+- **`DeliveryFulfillmentStatusTests.Delivery_without_its_order_is_reported_as_a_broken_invariant`** (added after code
+  review): with fulfillments but no orders, both the queue and the active delivery must throw, naming the missing order
+  (`has no order 398` / `has no order 399`). It is the twin of the missing-fulfillment test beside it.
 - **`tests/Talabat.Application.Tests/TestDoubles/FakeOrderRepository.cs`**: implements `GetByIdsAsync`.
 
 No existing test encoded the old queue order, so none had to be rewritten under ROADMAP working rule 3.
@@ -179,6 +184,19 @@ No existing test encoded the old queue order, so none had to be rewritten under 
 3. `chore(contract): regenerate the Delivery API contract with B2's fields`: the committed contract matches the runtime
    document again. The Customer, Admin and Owner contracts are unchanged.
 4. `docs(learning): add the P6b-B2 walkthrough`: this file.
+5. `test(delivery-agents): cover a delivery without its order and Preparing in the queue order`: code review follow-up.
+   Both tests passed at once (they add no production code), so each was proven with temporary mutations, all reverted:
+
+   | Mutation | Test that failed | How it failed |
+   |---|---|---|
+   | M1a: `RequiredSummaryFor` returns a zero summary instead of throwing | `Delivery_without_its_order_…` | No exception (queue) |
+   | M1b: `GetRequiredSummaryAsync` returns a zero summary for a missing order | `Delivery_without_its_order_…` | No exception (active) |
+   | M2a: the SQL sort ranks Preparing before Accepted | `Queue_lists_ready_orders_first_…` | `[5, 4, 7, 3, 6]` instead of `[5, 4, 3, 7, 6]` |
+   | M2b: the SQL sort ranks Preparing after Accepted | `Queue_lists_ready_orders_first_…` | `[5, 4, 3, 6, 7]` instead of `[5, 4, 3, 7, 6]` |
+
+6. `refactor(delivery-agents): read each queue entry's order summary once`: the queue handler looked the summary up
+   twice per entry. It now reads the fulfillment status, then the summary, once each; behaviour is unchanged.
+7. `docs(learning): record the P6b-B2 review follow-up`: this update.
 
 ## 6. Self-check questions
 
