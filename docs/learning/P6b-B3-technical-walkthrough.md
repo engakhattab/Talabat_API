@@ -78,6 +78,7 @@ markup. `AssertErrorOnceNextTo` checks the three things that make an error "next
 | `Pages/Shared/_Layout.cshtml` | `lang`/`dir`, title "… · Otlob", one `<link>` to `/css/otlob.css` (with `asp-append-version` so a changed file isn't served stale), the floor header with the wordmark, and a `<main>` sheet. | Every page shares the frame; the layout is the one place for it. |
 | `wwwroot/css/otlob.css` (new) | The Otlob values copied from DESIGN.md §2–§5 (Customer skin), the floor tile, sheet, inputs, button, note, checkbox, vehicle choice, focus ring, and the wide-screen layout. | §8.4: no build step shares tokens between the repositories, so the Identity project keeps one copy, with a header comment naming DESIGN.md. |
 | `wwwroot/fonts/readex-pro-latin-wght-normal.woff2`, `readex-pro-OFL.txt` (new) | Readex Pro, variable weight, Latin subset, copied from the frontend's `@fontsource-variable/readex-pro`, with its licence. | §3: fonts are self-hosted; nothing loads from Google. |
+| `wwwroot/fonts/baloo-bhaijaan-2-latin-800-normal.woff2`, `baloo-bhaijaan-2-OFL.txt` (new) | Baloo Bhaijaan 2, weight 800 only, Latin subset (19,848 bytes), from `@fontsource/baloo-bhaijaan-2` 5.3.1, with its licence. The owner approved the download; it was fetched with `npm pack` into a temporary folder (no install, no scripts) and only these two files were copied. | §3: the headline font, self-hosted. Its `@font-face` uses the same `unicode-range` as Readex Pro's Latin rule. |
 | `wwwroot/img/floor-tile.svg` (new) | One 66px Cairo cement-floor tile at 26% on hibiscus, generated from `tileG()` in the board's `lib.js`. | A repeated background image is the cheapest way to draw the pattern on any screen size. |
 | `Pages/Shared/_Field.cshtml` (new) | One labelled input; with an error it adds `aria-invalid`, `aria-describedby`, a warning icon and the message below. | Seven inputs share the same markup rule (§5.3 Input); a partial keeps it in one place. |
 | `Pages/Shared/_WarnIcon.cshtml` (new) | The warning triangle, hidden from screen readers (the words carry the meaning). | Used by the field and by the form note. |
@@ -140,10 +141,12 @@ markup. `AssertErrorOnceNextTo` checks the three things that make an error "next
   for the input border, `--tal-saffron` for the dish in the wordmark via a CSS class, because an SVG `fill` attribute
   is the wrong place for a token); tokens nobody uses are not copied. On board 68 the phone column is wider than Age,
   so the phone grows 3:1 from an 11rem basis and Age from 5rem: "0100 555 0142" shows whole at 320px.
+- **Why the font check ignores comments.** Until the Baloo file arrived, its `@font-face` rule sat inside a CSS
+  comment. A test that searched the raw text for `url(` would have counted it. The tests read the stylesheet with its
+  comments removed, so only a rule the browser actually applies counts, and the font test also fetches the file and
+  checks its `wOF2` signature. With Baloo loaded, the wordmark's ring lines up with "tlob" as on the board: the ring's
+  position is set in `em` against Baloo's own metrics (ascent 1.08em), which the fallback font didn't share.
 - **What differs from the board, and why.**
-  - Headlines and the wordmark use the §3 fallback fonts: the Baloo Bhaijaan 2 `woff2` isn't installed in the frontend
-    (no `@fontsource` package), and downloading it needs the owner's permission. The `@font-face` rule is written and
-    commented out in `otlob.css`, ready.
   - The main button is 54px (DESIGN.md §5.3), not the board's 58px: DESIGN.md wins on values.
   - The halo behind the wordmark on the floor is a radial gradient, copied from the board. DESIGN.md §7 allows
     gradients only for the sky and night fades; the board wins on layout, and the halo keeps the white wordmark
@@ -178,6 +181,10 @@ markup. `AssertErrorOnceNextTo` checks the three things that make an error "next
    test (which failed against the hard-coded colour first), unused tokens removed, the saffron dish, the wider phone
    field. Identity tests: 111 of 111.
 8. `docs(learning): update the P6b-B3 walkthrough after review` — these sections.
+9. `test(identity): require a self-hosted Baloo Bhaijaan 2 800 font (B3)` — red: the only Baloo rule was in a comment.
+10. `feat(identity): self-host Baloo Bhaijaan 2 for the headlines (B3)` — the woff2 and its licence, the rule switched
+    on. Identity tests: 112 of 112.
+11. `docs(learning): add the Baloo font to the P6b-B3 walkthrough` — these lines.
 
 ## 6. Self-check questions
 
