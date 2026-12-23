@@ -11,7 +11,7 @@ public sealed class GetRestaurantMenuHandlerTests
     {
         var restaurants = new FakeRestaurantRepository();
         restaurants.Restaurants.Add(TestData.CreateRestaurant());
-        var handler = new GetRestaurantMenuHandler(restaurants);
+        var handler = new GetRestaurantMenuHandler(restaurants, new FakeRestaurantLocalTimeProvider(), new FakeClock());
 
         var result = await handler.Handle(new GetRestaurantMenuQuery(1));
 
@@ -24,7 +24,7 @@ public sealed class GetRestaurantMenuHandlerTests
     [Fact]
     public async Task Handle_ReturnsNotFoundWhenRestaurantDoesNotExist()
     {
-        var handler = new GetRestaurantMenuHandler(new FakeRestaurantRepository());
+        var handler = new GetRestaurantMenuHandler(new FakeRestaurantRepository(), new FakeRestaurantLocalTimeProvider(), new FakeClock());
 
         var result = await handler.Handle(new GetRestaurantMenuQuery(404));
 

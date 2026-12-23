@@ -42,7 +42,8 @@ public sealed class CatalogController : ControllerBase
         return result.ToActionResult(restaurants =>
         {
             var items = restaurants.Items.Select(r => new RestaurantSummaryDto(
-                r.Id, r.Name, r.Description, _imageUrls.ToAbsolute(r.ImageUrl), r.IsOpen)).ToList();
+                r.Id, r.Name, r.Description, _imageUrls.ToAbsolute(r.ImageUrl), r.IsOpen,
+                r.OpensAt, r.ClosesAt, r.OpenState)).ToList();
 
             return Ok(new RestaurantListResponse(
                 items, restaurants.Page, restaurants.PageSize, restaurants.TotalCount));
@@ -67,7 +68,16 @@ public sealed class CatalogController : ControllerBase
                 new Contracts.Common.MoneyDto(p.CurrentPrice.Amount),
                 p.IsAvailable)).ToList();
 
-            return Ok(new MenuResponse(menu.RestaurantId, menu.RestaurantName, products));
+            return Ok(new MenuResponse(
+                menu.RestaurantId,
+                menu.RestaurantName,
+                products,
+                menu.Description,
+                _imageUrls.ToAbsolute(menu.ImageUrl),
+                menu.IsOpen,
+                menu.OpensAt,
+                menu.ClosesAt,
+                menu.OpenState));
         });
     }
 }

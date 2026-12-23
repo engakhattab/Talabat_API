@@ -32,7 +32,21 @@ public sealed record OrderDetailResponse(
     CustomerOrderStatus Status,
     bool DeliveryAgentAssigned,
     CancellationActor? CancelledBy,
-    FulfillmentReasonCode? ReasonCode);
+    FulfillmentReasonCode? ReasonCode,
+    OrderTimelineDto Timeline,
+    string? DeliveryAgentFirstName);
+
+/// <summary>
+/// When each stage of the order was reached, in UTC; <c>null</c> for a stage not reached (a kitchen may skip
+/// Preparing). <c>EndedAt</c> is the time of an early ending: rejected, cancelled or delivery failed. Phase 6b B1.
+/// </summary>
+public sealed record OrderTimelineDto(
+    DateTime? AcceptedAt,
+    DateTime? PreparingAt,
+    DateTime? ReadyAt,
+    DateTime? OnTheWayAt,
+    DateTime? DeliveredAt,
+    DateTime? EndedAt);
 
 public sealed record OrderDeliveryAddressDto(
     string Street,
@@ -44,7 +58,8 @@ public sealed record OrderLineItemDto(
     string ProductName,
     MoneyDto UnitPrice,
     int Quantity,
-    MoneyDto LineTotal);
+    MoneyDto LineTotal,
+    int ProductId);
 
 /// <summary>An optional customer reason code (design D13) and note; the note is required when the code is Other.</summary>
 public sealed record CancelOrderRequest(FulfillmentReasonCode? ReasonCode, string? Note);

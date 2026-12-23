@@ -45,7 +45,10 @@ public sealed class BrowseRestaurantsHandler
                     restaurant.Name,
                     restaurant.Description,
                     restaurant.ImageUrl,
-                    restaurant.IsOpenAt(localTime));
+                    restaurant.IsOpenAt(localTime),
+                    restaurant.OpeningHours.Start,
+                    restaurant.OpeningHours.End,
+                    RestaurantOpening.StateAt(restaurant, localTime));
             })
             .ToList()
             .AsReadOnly();

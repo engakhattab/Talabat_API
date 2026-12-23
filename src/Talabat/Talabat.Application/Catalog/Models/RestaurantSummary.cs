@@ -5,4 +5,7 @@ public sealed record RestaurantSummary(
     string Name,
     string Description,
     string? ImageUrl,
-    bool IsOpen);
+    bool IsOpen,
+    TimeOnly OpensAt,
+    TimeOnly ClosesAt,
+    RestaurantOpenState OpenState);

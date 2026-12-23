@@ -91,7 +91,8 @@ public sealed class OrderController : ControllerBase
                 i.ProductName,
                 new MoneyDto(i.UnitPrice.Amount),
                 i.Quantity,
-                new MoneyDto(i.LineTotal.Amount))).ToList();
+                new MoneyDto(i.LineTotal.Amount),
+                i.ProductId)).ToList();
 
             var deliveryAddress = new OrderDeliveryAddressDto(
                 order.DeliveryAddress.Street,
@@ -111,7 +112,15 @@ public sealed class OrderController : ControllerBase
                 order.Status,
                 order.DeliveryAgentAssigned,
                 order.CancelledBy,
-                order.ReasonCode));
+                order.ReasonCode,
+                new OrderTimelineDto(
+                    order.Timeline.AcceptedAt,
+                    order.Timeline.PreparingAt,
+                    order.Timeline.ReadyAt,
+                    order.Timeline.OnTheWayAt,
+                    order.Timeline.DeliveredAt,
+                    order.Timeline.EndedAt),
+                order.DeliveryAgentFirstName));
         });
     }
 
