@@ -69,6 +69,6 @@ public sealed class GetOrderDetailsHandler
         }
 
         var agent = await _userRepository.GetByIdReadOnlyAsync(agentId, cancellationToken);
-        return agent is null ? null : OrderMapper.FirstNameOf(agent.FullName);
+        return agent is null ? null : agent.GetFirstName();
     }
 }

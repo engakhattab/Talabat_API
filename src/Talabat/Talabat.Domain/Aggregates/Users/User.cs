@@ -66,6 +66,16 @@ public sealed class User : IdentityUser<int>, Common.Abstractions.IAuditable, Co
         };
     }
 
+    /// <summary>
+    /// The full name up to its first space, or the whole name when it is one word. A Customer and their Delivery Agent
+    /// know each other by this name only. The Restaurant Owner reads repeat the rule in SQL (RestaurantOwnerQueries).
+    /// </summary>
+    public string GetFirstName()
+    {
+        var firstSpace = FullName.IndexOf(' ');
+        return firstSpace > 0 ? FullName[..firstSpace] : FullName;
+    }
+
     public void InitializeCustomerProfile(string fullName, int age, string? phoneNumber)
     {
         var normalizedFullName = Guard.RequiredText(fullName, nameof(fullName));

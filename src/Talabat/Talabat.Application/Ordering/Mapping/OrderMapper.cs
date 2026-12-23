@@ -64,17 +64,4 @@ public static class OrderMapper
             timeline,
             deliveryAgentFirstName);
     }
-
-    /// <summary>
-    /// The first word of a full name: what a Customer may know of their Delivery Agent (frontend spec 008, D13). The
-    /// same rule as the Restaurant Owner's order queries: everything before the first space, or the whole name.
-    /// </summary>
-    public static string FirstNameOf(string fullName)
-    {
-        ArgumentNullException.ThrowIfNull(fullName);
-
-        var trimmed = fullName.Trim();
-        var space = trimmed.IndexOf(' ');
-        return space > 0 ? trimmed[..space] : trimmed;
-    }
 }
