@@ -196,9 +196,11 @@ capability is left out here and has a later phase in [Design coverage](#design-c
 **T0 comes first and goes straight into `master`,** because every later branch and session needs the new reference. It
 changes documents only.
 
-**Then the boards:** the Customer and Delivery boards mix today's features with later ones (search, maps, agent pay).
-The design session draws a first version of both, as boards 30–34 already do for the Owner app. It then confirms the
-tickets below and creates their issues.
+**Then the boards:** the older Customer and Delivery boards mix today's features with later ones (search, maps, agent
+pay). Boards 60–68 show the first version only, as boards 30–34 already do for the Owner app. **Every ticket below follows
+them.** The decisions behind them are in the frontend's
+[`specs/008-otlob-first-version/design.md`](https://github.com/engakhattab/talabat-frontend/blob/master/specs/008-otlob-first-version/design.md)
+(spec [FE #65](https://github.com/engakhattab/talabat-frontend/issues/65)).
 
 B1–B3 are branches off `main` with their own PRs into `main`. T1–T7 go into the integration branch
 `feature/phase-6b-otlob-design` off `master` (frontend), with one final PR into `master` after the gate. Merge commits
@@ -206,20 +208,20 @@ only, CI green, and a learning walkthrough for every ticket.
 
 Work order (strictly sequential): **T0 → Boards → B1 → B2 → B3 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → Gate.**
 
-| Ticket | Repo | Slice | Blocked by |
-|---|---|---|---|
-| T0 | FE | Docs only: the design report and boards in the repository; constitution v3.0.0 and ADR-0003 (Otlob replaces direction A); `talabat-web/DESIGN.md` rewritten as the rules for code; `CLAUDE.md` and `AGENTS.md`. Old specs and guides stay as history with a note at the top | — |
-| B1 | BE | Customer contract, additive: the time of each order stage, the agent's first name once assigned, and the product id on order lines; opening hours in the restaurant list and menu, and "open now" in the menu. Everything is stored already, so no migration | T0, boards |
-| B2 | BE | Delivery contract, additive: order total and number of dishes in the queue and on the active delivery; the customer's first name on the active delivery only. No migration | — (ordered after B1) |
-| B3 | BE | `Talabat.Identity` login, register, logout and error pages in the Otlob look; no behaviour change | — (ordered after B2) |
-| T1 | FE | Copy the Customer and Delivery contracts and regenerate both clients (own commit) | B1, B2 |
-| T2 | FE | Foundation: colours, fonts (Baloo Bhaijaan 2, Readex Pro), the shared primitives, a domain-free order ring in `shared-ui`, both app shells, and the name Otlob wherever users see "Talabat" | T1 |
-| T3 | FE | Customer: restaurants and menu with open and closed plates; includes [frontend #59](https://github.com/engakhattab/talabat-frontend/issues/59) | T2 |
-| T4 | FE | Customer: cart and checkout on one page | T3 |
-| T5 | FE | Customer: orders, tracking with the ring and stage times, ended orders, and "Order again" | T4 |
-| T6 | FE | Customer: welcome, onboarding, profile and addresses | T5 |
-| T7 | FE | Delivery: queue, active delivery, history and application status | T6 |
-| Gate | — | All suites, `api:verify`, both production builds, live E2E of both apps, screenshots at every width | T7 |
+| Ticket | Issue | Repo | Slice | Blocked by |
+|---|---|---|---|---|
+| T0 | — | FE | Docs only: the design report and boards in the repository; constitution v3.0.0 and ADR-0003 (Otlob replaces direction A); `talabat-web/DESIGN.md` rewritten as the rules for code; `CLAUDE.md` and `AGENTS.md`. Old specs and guides stay as history with a note at the top | — |
+| B1 | [#92](https://github.com/engakhattab/Talabat_API/issues/92) | BE | Customer contract, additive: the time of each order stage, the agent's first name once assigned, and the product id on order lines; opening hours and "closed for now" in the restaurant list and menu; "open now", photo and description in the menu. Everything is stored already, so no migration | T0, boards |
+| B2 | [#93](https://github.com/engakhattab/Talabat_API/issues/93) | BE | Delivery contract, additive: order total and number of dishes in the queue and on the active delivery; the customer's first name on the active delivery only. The queue is sorted: ready food first, then the oldest. No migration | — (ordered after B1) |
+| B3 | [#94](https://github.com/engakhattab/Talabat_API/issues/94) | BE | `Talabat.Identity` login, register, logout and error pages in the Otlob look (board 68); no behaviour change | — (ordered after B2) |
+| T1 | [FE #66](https://github.com/engakhattab/talabat-frontend/issues/66) | FE | Copy the Customer and Delivery contracts and regenerate both clients (own commit) | B1, B2 |
+| T2 | [FE #67](https://github.com/engakhattab/talabat-frontend/issues/67) | FE | Foundation: colours, fonts (Baloo Bhaijaan 2, Readex Pro), the shared primitives, a domain-free order ring in `shared-ui`, both app shells, and the name Otlob wherever users see "Talabat" | T1 |
+| T3 | [FE #68](https://github.com/engakhattab/talabat-frontend/issues/68) | FE | Customer (boards 60, 65): restaurants and menu, open kitchens first, closed kitchens that can be read, the guest's landing and remembered dish, the tray button; includes [frontend #59](https://github.com/engakhattab/talabat-frontend/issues/59) | T2 |
+| T4 | [FE #69](https://github.com/engakhattab/talabat-frontend/issues/69) | FE | Customer (boards 61, 65): cart and checkout on one page, with the first address asked there | T3 |
+| T5 | [FE #70](https://github.com/engakhattab/talabat-frontend/issues/70) | FE | Customer (boards 62–65): orders, tracking with the ring and stage times, ended orders, the receipt, and "Order again" | T4 |
+| T6 | [FE #71](https://github.com/engakhattab/talabat-frontend/issues/71) | FE | Customer (board 63): "You", with profile and addresses; onboarding only for an account without a customer profile. There is no welcome screen | T5 |
+| T7 | [FE #72](https://github.com/engakhattab/talabat-frontend/issues/72) | FE | Delivery (boards 66, 67): queue, active delivery, history and application status | T6 |
+| Gate | [FE #73](https://github.com/engakhattab/talabat-frontend/issues/73) | — | All suites, `api:verify`, both production builds, live E2E of both apps, screenshots at every width | T7, B3 |
 
 **Names:** "Otlob" is only for what users see. Repositories, namespaces, packages and Identity client ids keep
 "Talabat".
@@ -231,6 +233,8 @@ ticket):
 - T3: a guest's chosen dish disappears during sign-in. After adding a dish, nothing shows its quantity.
 - T3, T4: prices use two formats, "95.00 EGP" and "EGP 95.00". The cart button covers other buttons.
 - T5: "Ready for pickup" sounds as if the customer must go and collect the food.
+- T3: a closed kitchen says only "Unavailable" in the list, and its menu says nothing. A customer can fill a cart there
+  and learns it at checkout.
 - T7: one accidental tap on "Delivered" closes an order that is still in the bag. The address has no map link. "The
   kitchen isn't ready" is shown as an error. Food that is ready isn't first in the queue. A person who isn't an agent
   finds only "Sign out".
@@ -262,16 +266,19 @@ row.
 | Boards | First built in | What comes later |
 |---|---|---|
 | 00, 01 Cover, one order on four screens | The sum of 6b, 7 and 9 | — |
-| 10 Arriving | 6b (B3, T6) | Map pin, flat, landmark, voice note, "use my location": 15. Phone code: 18 |
-| 11 Choosing | 6b (T3): market and kitchen | Delivery fee: 14. "Near you": 15. Search, categories, dish page with options, ratings, hearts: 16. Minutes: 17 |
-| 12 Ordering and waiting | 6b (T4, T5): tray, cooking, on the way without the map | Which note, fee: 14. Live map: 15. Agent's rating: 16. Arrival range: 17. Message and call: 18. Lamma: 19 |
-| 13 After dinner | 6b (T5, T6): delivered, orders, order again, kitchen said no, account | Language and night mode: 9b. Tips, notes I carry: 14. "How was the food?", your usual, another kitchen, favourites: 16. Alerts, support: 18 |
+| 60–65 Customer, first version | 6b (T3–T6) | Everything in rows 10–18 |
+| 66, 67 Agent, first version | 6b (T7) | Everything in rows 20 and 21 |
+| 68 Sign-in pages | 6b (B3) | Phone code: 18 |
+| 10 Arriving | 6b: the first address, on board 61 | Map pin, flat, landmark, voice note, "use my location": 15. Phone code: 18 |
+| 11 Choosing | 6b: market and kitchen, on board 60 | Delivery fee: 14. "Near you": 15. Search, categories, dish page with options, ratings, hearts: 16. Minutes: 17 |
+| 12 Ordering and waiting | 6b: tray, cooking, on the way without the map, on boards 61 and 62 | Which note, fee: 14. Live map: 15. Agent's rating: 16. Arrival range: 17. Message and call: 18. Lamma: 19 |
+| 13 After dinner | 6b: delivered, orders, order again, kitchen said no, account, on boards 63 and 64 | Language and night mode: 9b. Tips, notes I carry: 14. "How was the food?", your usual, another kitchen, favourites: 16. Alerts, support: 18 |
 | 14 Moods and night | 9b | Slots and the rush discount: 17. "Tell me when it opens": 18 |
 | 15 Arabic | 9b | — |
-| 16, 17 Desktop | 6b (T3–T5) | As 11 and 12 |
-| 18 One dinner in five pictures | 6b (T5) | As 12 |
-| 20 The agent's evening | 6b (T7): queue, bag number, cash total at the door | Pay, note and change: 14. Map and distance: 15. "Food ready at": 17. Turn-by-turn: not built |
-| 21 The agent's hard moments | 6b (T7): address and call | Arabic: 9b. Nobody answers, shift: 14. Landmark, voice note: 15. Message, control room: 18 |
+| 16, 17 Desktop | 6b, on board 65 | As 11 and 12 |
+| 18 One dinner in five pictures | 6b, on boards 62 and 63 | As 12 |
+| 20 The agent's evening | 6b: queue, bag number, cash total at the door, on board 66 | Pay, note and change: 14. Map and distance: 15. "Food ready at": 17. Turn-by-turn: not built |
+| 21 The agent's hard moments | 6b: address, call and "I can't deliver this", on boards 66 and 67 | Arabic: 9b. Nobody answers, shift: 14. Landmark, voice note: 15. Message, control room: 18 |
 | 30–34 Owner, day one | 7 | — |
 | 35 Owner, later kitchen | — | Agent's distance: 15. Notes per dish: 16. Cooking time, waiting times: 17 |
 | 36 Owner, later menu | — | Dish photos: 8 and 9. Dishes by ingredient, menu sections, who a new price touches: 16 |
@@ -323,6 +330,7 @@ copy + client regeneration (own commit), then frontend screens.
 | 2026-12-22 | Phase 6 grilled (Q1–Q25) and specified (spec #68, `specs/013-restaurant-owner-api/design.md`); glossary terms *Listed*, *Opening Hours*, *Paused*, *Open*, *Unavailable* and *Removed* added; tickets T1–T7 + gate (#70–#77), one session per ticket |
 | 2026-12-23 | T1–T7 (#70–#76, PRs #78–#84) and T8 Acceptance Deadline (#86, PR #88) merged into `feature/phase-6-restaurant-owner`; Customer address fix (#85, PR #87) merged into `main`; scripted PKCE sign-in evidence recorded, not typed by hand by the owner ([`docs/gate/phase-6/pkce-smoke.md`](docs/gate/phase-6/pkce-smoke.md), #77) — **Phase 6 complete** with the gate PR into `main`; Phase 7 is current |
 | 2026-12-23 | The owner approved the Otlob design as the visual reference for all four apps. **Phase 6b added** before Phase 7, which had not started; Phases 8, 9, 9b and 11 extended; "14+" split into Phases 14–19; every board mapped to a phase in [Design coverage](#design-coverage); Phase 6b is current |
+| 2026-12-23 | T0 merged (backend PR #91, frontend PR #63). Phase 6b grilled (Q1–Q26): boards 60–68 drawn for the first version, decisions in frontend `specs/008-otlob-first-version/design.md`; B1, B2, T3 and T6 adjusted. Spec [FE #65](https://github.com/engakhattab/talabat-frontend/issues/65); tickets [#92](https://github.com/engakhattab/Talabat_API/issues/92) to [#94](https://github.com/engakhattab/Talabat_API/issues/94) and [FE #66](https://github.com/engakhattab/talabat-frontend/issues/66) to [FE #73](https://github.com/engakhattab/talabat-frontend/issues/73) |
 
 ## Superseded / reference documents
 
