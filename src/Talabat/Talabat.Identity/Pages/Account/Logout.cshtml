@@ -1,20 +1,27 @@
 @page "/auth/logout"
 @model Talabat.Identity.Pages.Account.LogoutModel
 @{
-    ViewData["Title"] = "Sign Out";
+    ViewData["Title"] = Model.ShowSignoutPrompt ? "Sign out" : "Signed out";
 }
-
-<h1>Sign Out</h1>
 
 @if (Model.ShowSignoutPrompt)
 {
-    <p>Are you sure you want to sign out?</p>
-    <form method="post">
+    @* Asked once, then done (board 68, "Signing out"). *@
+    <h1 class="tal-title">Sign out of Otlob?</h1>
+    <p class="tal-lead">You’ll need your email and password to come back.</p>
+    <form method="post" class="tal-form">
         <input type="hidden" name="LogoutId" value="@Model.LogoutId" />
-        <button type="submit">Sign out</button>
+        <button type="submit" class="tal-button btn-block">Sign out</button>
     </form>
 }
 else
 {
-    <p>You have been signed out successfully.</p>
+    <div class="tal-done">
+        <span class="tal-done-icon">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+        </span>
+        <h1 class="tal-title">You’re signed out</h1>
+    </div>
+    <p class="tal-lead">You can close this page.</p>
 }

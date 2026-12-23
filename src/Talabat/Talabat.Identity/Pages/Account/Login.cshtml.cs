@@ -46,23 +46,26 @@ public class LoginModel : PageModel
             return Redirect("~/");
         }
 
-        if (result.IsLockedOut)
-        {
-            ModelState.AddModelError(string.Empty, "Account locked out.");
-            return Page();
-        }
-
-        ModelState.AddModelError(string.Empty, "Invalid email or password.");
+        // One sentence for the form, never a field marked wrong: saying which of the two is wrong would tell a
+        // stranger which emails have an account (design 008, user story 60, test 13).
+        FormError = result.IsLockedOut ? LockedOut : WrongEmailOrPassword;
         return Page();
     }
 
+    public static readonly FormMessage WrongEmailOrPassword = new("Email or password is wrong", "Check both and try again.");
+
+    public static readonly FormMessage LockedOut = new("Too many tries", "Wait a few minutes, then try again.");
+
+    /// <summary>The one mistake about the whole form, shown above it; null when there is none.</summary>
+    public FormMessage? FormError { get; private set; }
+
     public class InputModel
     {
-        [Required]
-        [EmailAddress]
+        [Required(ErrorMessage = "Type your email.")]
+        [EmailAddress(ErrorMessage = "Type an email like name@example.com.")]
         public string Email { get; set; } = string.Empty;
 
-        [Required]
+        [Required(ErrorMessage = "Type your password.")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = string.Empty;
 

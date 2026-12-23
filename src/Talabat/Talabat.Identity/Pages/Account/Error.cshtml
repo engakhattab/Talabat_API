@@ -1,17 +1,9 @@
 @page "/auth/error"
 @model Talabat.Identity.Pages.Account.ErrorModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "Something went wrong";
 }
 
-<h1>Error</h1>
-
-@if (!string.IsNullOrEmpty(Model.Error))
-{
-    <p><strong>@Model.Error</strong></p>
-}
-
-@if (!string.IsNullOrEmpty(Model.ErrorDescription))
-{
-    <p>@Model.ErrorDescription</p>
-}
+@* No codes and no technical words (board 68, "Something broke"; design 008, test 15). The details go to the log. *@
+<h1 class="tal-title">We couldn’t sign you in</h1>
+<p class="tal-lead">Something went wrong on our side. Go back to Otlob and try again.</p>

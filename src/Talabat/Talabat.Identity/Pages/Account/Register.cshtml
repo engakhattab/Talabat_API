@@ -1,64 +1,89 @@
 @page "/auth/register"
 @model Talabat.Identity.Pages.Account.RegisterModel
+@using Talabat.Identity.Pages
+@using Talabat.Domain.Aggregates.Users
 @{
-    ViewData["Title"] = Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.DeliveryAgent
-        ? "Apply as Delivery Agent"
-        : "Create Account";
+    var isAgent = Model.Variant == RegisterModel.RegistrationVariant.DeliveryAgent;
+    ViewData["Title"] = isAgent ? "Apply to deliver" : "Create your account";
+    ViewData["Floor"] = "low";
+
+    FieldView Field(string name, string label, string type, string? value, string? autocomplete = null, bool wide = false) =>
+        new(name, label, type, value, FieldErrors.For(ModelState, name), autocomplete, wide);
+
+    var vehicleError = FieldErrors.For(ModelState, "Input.VehicleType");
 }
 
-<h1>@ViewData["Title"]</h1>
-
-@if (Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.DeliveryAgent)
+@if (isAgent)
 {
-    <p>Your application will be reviewed before delivery features are unlocked.</p>
+    <h1 class="tal-title">Deliver with Otlob</h1>
+    @* A person reads every application before the agent can start (design 008, user story 62). *@
+    <p class="tal-lead">We read every application before you start.</p>
+}
+else
+{
+    <h1 class="tal-title">Create your account</h1>
 }
 
-<div asp-validation-summary="All" class="validation-summary-errors"></div>
+@if (Model.FormError is not null)
+{
+    <div class="tal-note" role="alert">
+        <partial name="_WarnIcon" model="@("tal-note-icon")" />
+        <div>
+            <p class="tal-note-title">@Model.FormError.Title</p>
+            <p class="tal-note-text">@Model.FormError.Detail</p>
+        </div>
+    </div>
+}
 
-<form method="post">
+<form method="post" class="tal-form tal-form--fill" novalidate>
     <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl" />
 
-    <label asp-for="Input.FullName">Full Name</label>
-    <input asp-for="Input.FullName" type="text" class="form-control" />
-    <span asp-validation-for="Input.FullName" class="field-validation-error"></span>
+    <partial name="_Field" model="@Field("Input.FullName", "Full name", "text", Model.Input.FullName, "name")" />
+    <partial name="_Field" model="@Field("Input.Email", "Email", "email", Model.Input.Email, "username")" />
 
-    <label asp-for="Input.Email">Email</label>
-    <input asp-for="Input.Email" type="email" class="form-control" autocomplete="username" />
-    <span asp-validation-for="Input.Email" class="field-validation-error"></span>
-
-    <label asp-for="Input.Password">Password</label>
-    <input asp-for="Input.Password" type="password" class="form-control" autocomplete="new-password" />
-    <span asp-validation-for="Input.Password" class="field-validation-error"></span>
-
-    <label asp-for="Input.ConfirmPassword">Confirm Password</label>
-    <input asp-for="Input.ConfirmPassword" type="password" class="form-control" autocomplete="new-password" />
-    <span asp-validation-for="Input.ConfirmPassword" class="field-validation-error"></span>
-
-    <label asp-for="Input.PhoneNumber">Phone Number (optional)</label>
-    <input asp-for="Input.PhoneNumber" type="tel" class="form-control" />
-    <span asp-validation-for="Input.PhoneNumber" class="field-validation-error"></span>
-
-    @if (Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.Customer)
+    @if (isAgent)
     {
-        <label asp-for="Input.Age">Age</label>
-        <input asp-for="Input.Age" type="number" class="form-control" min="1" />
-        <span asp-validation-for="Input.Age" class="field-validation-error"></span>
+        <div class="tal-row">
+            <partial name="_Field" model="@Field("Input.Password", "Password", "password", null, "new-password")" />
+            <partial name="_Field" model="@Field("Input.ConfirmPassword", "Password again", "password", null, "new-password")" />
+        </div>
+        <partial name="_Field" model="@Field("Input.PhoneNumber", "Phone (optional)", "tel", Model.Input.PhoneNumber, "tel")" />
+
+        <fieldset class="tal-choice" id="Input_VehicleType" role="radiogroup"
+                  aria-invalid="@(vehicleError is null ? null : "true")"
+                  aria-describedby="@(vehicleError is null ? null : "Input_VehicleType-error")">
+            <legend>You ride</legend>
+            <div class="tal-choice-options">
+                @foreach (var vehicle in Enum.GetValues<VehicleType>())
+                {
+                    var id = $"Input_VehicleType_{(int)vehicle}";
+                    <div class="tal-choice-option">
+                        <input class="tal-choice-input" id="@id" name="Input.VehicleType" type="radio"
+                               value="@((int)vehicle)" checked="@(Model.Input.VehicleType == vehicle)" />
+                        <label class="tal-choice-label" for="@id">@vehicle</label>
+                    </div>
+                }
+            </div>
+            @if (vehicleError is not null)
+            {
+                <p class="tal-field-error" id="Input_VehicleType-error">@vehicleError</p>
+            }
+        </fieldset>
+    }
+    else
+    {
+        <partial name="_Field" model="@Field("Input.Password", "Password", "password", null, "new-password")" />
+        <partial name="_Field" model="@Field("Input.ConfirmPassword", "Password again", "password", null, "new-password")" />
+        <div class="tal-row">
+            <partial name="_Field" model="@Field("Input.PhoneNumber", "Phone (optional)", "tel", Model.Input.PhoneNumber, "tel", wide: true)" />
+            <partial name="_Field" model="@Field("Input.Age", "Age", "number", Model.Input.Age?.ToString(System.Globalization.CultureInfo.InvariantCulture))" />
+        </div>
     }
 
-    @if (Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.DeliveryAgent)
-    {
-        <label asp-for="Input.VehicleType">Vehicle Type</label>
-        <select asp-for="Input.VehicleType" class="form-control"
-                asp-items="Html.GetEnumSelectList<Talabat.Domain.Aggregates.Users.VehicleType>()">
-            <option value="">-- Select Vehicle --</option>
-        </select>
-        <span asp-validation-for="Input.VehicleType" class="field-validation-error"></span>
-    }
-
-    <button type="submit" class="btn-block">@(Model.Variant == Talabat.Identity.Pages.Account.RegisterModel.RegistrationVariant.DeliveryAgent ? "Submit Application" : "Create Account")</button>
+    <button type="submit" class="tal-button btn-block">@(isAgent ? "Send my application" : "Create my account")</button>
 </form>
 
-<p>
-    Already have an account?
-    <a href="/auth/login?ReturnUrl=@(Uri.EscapeDataString(Model.ReturnUrl ?? ""))">Sign in</a>
+<p class="tal-foot">
+    Have an account?
+    <a class="tal-link" href="/auth/login?ReturnUrl=@(Uri.EscapeDataString(Model.ReturnUrl ?? ""))">Sign in</a>
 </p>

@@ -1,27 +1,35 @@
+@* Otlob look for every Identity page (board 68, DESIGN.md §8.4). People see "Otlob"; code names stay "Talabat". *@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Talabat Identity</title>
-    <style>
-        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f5f5f5; }
-        .card { background: #fff; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); width: 100%; max-width: 400px; }
-        h1 { margin-top: 0; font-size: 1.4rem; }
-        label { display: block; margin-bottom: 4px; font-weight: 600; }
-        input[type="text"], input[type="password"], input[type="email"], .form-control { width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
-        button { background: #e63946; color: #fff; border: none; padding: 10px 16px; border-radius: 4px; cursor: pointer; font-size: 1rem; }
-        .btn-block { display: block; width: 100%; }
-        button:hover { background: #c1121f; }
-        .validation-summary-errors { color: #c1121f; margin-bottom: 12px; }
-        .field-validation-error { color: #c1121f; font-size: 0.85rem; }
-        .checkbox { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
-        .checkbox input { margin: 0; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#B5123E" />
+    <title>@ViewData["Title"] · Otlob</title>
+    <link rel="stylesheet" href="~/css/otlob.css" asp-append-version="true" />
 </head>
 <body>
-    <div class="card">
-        @RenderBody()
+    <div class="tal-id-page">
+        <header class="tal-id-floor@(ViewData["Floor"] as string == "low" ? " tal-id-floor--low" : "")">
+            <span class="tal-wordmark" role="img" aria-label="Otlob">
+                <svg class="tal-wordmark-ring" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+                    <mask id="tal-ring-cuts">
+                        <rect width="120" height="120" fill="#fff" />
+                        <path d="M44.16 34.87L62.42 -3.01M85.13 44.16L123.01 62.42M75.84 85.13L57.58 123.01M34.87 75.84L-3.01 57.58" stroke="#000" stroke-width="7" />
+                    </mask>
+                    <g mask="url(#tal-ring-cuts)" fill="currentColor">
+                        <path d="M60.00 2.00A58 58 0 0 1 118.00 60.00L90.15 46.58A33 33 0 0 0 46.58 29.85Z" />
+                        <path d="M118.00 60.00A58 58 0 0 1 60.00 118.00L73.42 90.15A33 33 0 0 0 90.15 46.58Z" />
+                        <path d="M60.00 118.00A58 58 0 0 1 2.00 60.00L29.85 73.42A33 33 0 0 0 73.42 90.15Z" />
+                        <path d="M2.00 60.00A58 58 0 0 1 60.00 2.00L46.58 29.85A33 33 0 0 0 29.85 73.42Z" />
+                    </g>
+                    <circle cx="60" cy="60" r="22" fill="#FFC233" />
+                </svg><span aria-hidden="true">tlob</span>
+            </span>
+        </header>
+        <main class="tal-id-sheet">
+            @RenderBody()
+        </main>
     </div>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
