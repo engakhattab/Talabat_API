@@ -41,7 +41,7 @@ Rules and decisions fulfilled:
   change afterwards; the cash the customer owes does not.
 - **First name = the full name up to its first space**, or the whole name when it is one word. That is exactly the
   rule the Restaurant Owner's reads already use (spec 013 Q20), so a person is called the same in every app. The full
-  name never leaves the API.
+  name never leaves the API. The rule lives once, on the `User` aggregate (`User.GetFirstName()`), shared with B1.
 
 ## 2. Layer-by-layer flow
 
@@ -65,7 +65,7 @@ GET /api/agent/deliveries/active
          ├─ IUserRepository.GetByIdReadOnlyAsync           (as before; already read for the phone)
          ├─ fulfillment lookup                              (as before)
          ├─ IOrderRepository.GetByIdAsync → DeliveryOrderSummary   NEW
-         └─ ActiveDeliveryDto(…, OrderTotal, DishCount, CustomerFirstName.Of(customer.FullName))
+         └─ ActiveDeliveryDto(…, OrderTotal, DishCount, customer.GetFirstName())   (Domain)
 ```
 
 The write side is untouched. No column, index or migration changes.
@@ -82,6 +82,12 @@ The write side is untouched. No column, index or migration changes.
 - **`Talabat.Domain/Interfaces/IOrderRepository.cs`**: new `GetByIdsAsync(orderIds)`. *Why:* the queue shows many
   deliveries; loading their orders one by one would be N+1 queries. The same batch shape already exists on
   `IDeliveryRepository.GetByOrderIdsAsync` and `IOrderFulfillmentRepository.GetByOrderIdsAsync`.
+- **`Talabat.Domain/Aggregates/Users/User.cs`**: new `GetFirstName()`, the full name up to its first space, or the
+  whole name when it is one word. *Why here:* it is a business rule about a person ("others know you by your first
+  name only"), and constitution principle 2 puts business rules in the Domain. B1 needs the same rule for the agent's
+  name in the Customer contract, so both tickets add this method letter for letter and git merges them into one. The
+  Restaurant Owner reads still repeat the rule in SQL, because they project straight from the database and never load
+  a `User`; the method's comment points there.
 
 ### Application
 
@@ -90,9 +96,6 @@ The write side is untouched. No column, index or migration changes.
   delivery whose order is missing throws `InvalidOperationException` naming the order. *Why:* that is corrupt data
   (a delivery is only ever created from an order), not a "404 not found" the caller can fix. It mirrors
   `DeliveryFulfillmentLookup`, which treats a missing fulfillment the same way.
-- **`DeliveryAgents/CustomerFirstName.cs`** (new): the first-name rule. It lives in the Application layer next to its
-  only caller rather than on `User`, because the parallel ticket B1 may add its own first-name rule for the agent's
-  name, and two tickets editing `User.cs` at once would collide. See section 4.
 - **`GetPendingDeliveries/GetPendingDeliveriesHandler.cs`** and **`PendingDeliveryDto.cs`**: the handler takes
   `IOrderRepository`, loads the summaries once, and fills `OrderTotal` and `DishCount`. The handler does **not** sort:
   the order comes from the repository, so it stays correct if the endpoint is ever paged.
@@ -139,6 +142,8 @@ The write side is untouched. No column, index or migration changes.
     active delivery (the filtered unique index `UX_Deliveries_AssignedAgentId_Active`).
 - **`tests/Talabat.Domain.Tests/Ordering/OrderDishCountTests.cs`** (new): `CountDishes()` across two lines and on one
   line with quantity 4.
+- **`tests/Talabat.Domain.Tests/UserFirstNameTests.cs`** (new, the same file as on the B1 branch): two words, three
+  words, one word, and a name with extra spaces, which `Register` trims first.
 - **`tests/Talabat.Application.Tests/…/GetPendingDeliveriesHandlerTests.cs`**, **`GetActiveDeliveryHandlerTests.cs`**,
   **`DeliveryFulfillmentStatusTests.cs`**: these build the handlers by hand, so they now pass a `FakeOrderRepository`
   that holds the stored order. Only the arrangement changed; no assertion was touched.
@@ -159,10 +164,12 @@ No existing test encoded the old queue order, so none had to be rewritten under 
 - **`orderTotal` is a plain number, not the Customer contract's `MoneyDto`.** The Delivery contract has never had a
   money type, and the Owner contract also sends `total` as a number. Everything is in EGP. A `MoneyDto` would need a
   new schema in this contract for no gain today; it can be added later without breaking anyone, under a new name.
-- **Where should the first-name rule live?** The cleanest home is the `User` aggregate. But ticket B1 runs at the same
-  time and needs the *agent's* first name for the Customer app. If both tickets added a method to `User.cs`, the second
-  merge would conflict or end with two copies. So the rule sits in `CustomerFirstName` in the Delivery Agents slice,
-  documented as "the same rule as spec 013 Q20". A later refactor can move all three (Owner, B1, B2) to one place.
+- **Where should the first-name rule live?** On the `User` aggregate, as `User.GetFirstName()`. It is a business rule,
+  and constitution principle 2 puts business rules in the Domain. The first version of this ticket kept it in an
+  Application helper (`CustomerFirstName`) so that B1, running at the same time and needing the *agent's* first name,
+  would not collide with B2 in `User.cs`. That left the same rule in two places. The owner chose one home instead: both
+  tickets add the same test and method letter for letter, so git merges the two copies into one without a conflict, and
+  the helper was deleted. The Restaurant Owner reads keep a SQL copy because they never load a `User`.
 - **Missing order → exception, not 404.** A 404 tells the client "this does not exist, change your request". A
   delivery without its order is a bug in our data that no client can fix, so it surfaces as a 500 with a message
   naming the order, the same policy `DeliveryFulfillmentLookup` uses.
@@ -196,7 +203,14 @@ No existing test encoded the old queue order, so none had to be rewritten under 
 
 6. `refactor(delivery-agents): read each queue entry's order summary once`: the queue handler looked the summary up
    twice per entry. It now reads the fulfillment status, then the summary, once each; behaviour is unchanged.
-7. `docs(learning): record the P6b-B2 review follow-up`: this update.
+7. `docs(learning): record the P6b-B2 review follow-up`: the mutations and these commits.
+8. `test(domain): one first-name rule on the User aggregate`: `UserFirstNameTests` (4 cases). Red: the Domain tests do
+   not compile, `User.GetFirstName()` does not exist.
+9. `refactor(domain): move the first-name rule to User.GetFirstName()`: the method, its use in
+   `GetActiveDeliveryHandler`, and `CustomerFirstName.cs` deleted. The new test passes; `customerFirstName` and the
+   contract are unchanged.
+10. `style(delivery-api-tests): wrap the long summary above ArrangePendingDeliveryAsync`: comment only.
+11. `docs(learning): the first-name rule now lives on User`: this update.
 
 ## 6. Self-check questions
 
