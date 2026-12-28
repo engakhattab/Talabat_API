@@ -246,23 +246,23 @@ suite.
 
 Design: the frontend's
 [`specs/009-restaurant-owner-app/design.md`](https://github.com/engakhattab/talabat-frontend/blob/master/specs/009-restaurant-owner-app/design.md)
-(accepted 2026-12-28). The issues aren't open yet. Frontend only: the Owner contract doesn't change.
+(accepted 2026-12-28). Spec: [FE #85](https://github.com/engakhattab/talabat-frontend/issues/85). Frontend only: the Owner contract doesn't change.
 T0 is a branch off `master` with its own PR. T1–T6 go into the integration branch `feature/phase-7-owner-app`, with one
 final PR into `master` after the gate. Merge commits only, CI green, one session per ticket, and a learning walkthrough
 for each.
 
 Work order (strictly sequential): **T0 → T1 → T2 → T3 → T4 → T5 → T6 → Gate.**
 
-| Ticket | Slice | Blocked by |
-|---|---|---|
-| T0 | Docs only: design, boards 38 and 39, constitution v3.1.0, ADR-0004, `DESIGN.md`, this file | — |
-| T1 | Shared parts: one poll scheduler for all apps, the ring's red state, a switch, a fixed-width number; the Owner contract and client (own commit) | T0 |
-| T2 | The app: shell, sign-in, access, choosing a kitchen, layouts by width, CI | T1 |
-| T3 | The order board: accept, start cooking, ready; polling; lost connection | T2 |
-| T4 | Reject, cancel, "which dish ran out", the order bar and the sounds | T3 |
-| T5 | The menu | T4 |
-| T6 | Hours, pause and past orders | T5 |
-| Gate | Live Owner E2E, screenshots at every width and in RTL, final PR | T6 |
+| Ticket | Issue | Slice | Blocked by |
+|---|---|---|---|
+| T0 | — (frontend PR [#84](https://github.com/engakhattab/talabat-frontend/pull/84)) | Docs only: design, boards 38 and 39, constitution v3.1.0, ADR-0004, `DESIGN.md`, this file | — |
+| T1 | [FE #86](https://github.com/engakhattab/talabat-frontend/issues/86) | Shared parts: one poll scheduler for all apps, the ring's red state, a switch, a fixed-width number; the Owner contract and client (own commit) | T0 |
+| T2 | [FE #87](https://github.com/engakhattab/talabat-frontend/issues/87) | The app: shell, sign-in, access, choosing a kitchen, layouts by width, CI | T1 |
+| T3 | [FE #88](https://github.com/engakhattab/talabat-frontend/issues/88) | The order board: accept, start cooking, ready; polling; lost connection | T2 |
+| T4 | [FE #89](https://github.com/engakhattab/talabat-frontend/issues/89) | Reject, cancel, "which dish ran out", the order bar and the sounds | T3 |
+| T5 | [FE #90](https://github.com/engakhattab/talabat-frontend/issues/90) | The menu | T4 |
+| T6 | [FE #91](https://github.com/engakhattab/talabat-frontend/issues/91) | Hours, pause and past orders | T5 |
+| Gate | [FE #92](https://github.com/engakhattab/talabat-frontend/issues/92) | Live Owner E2E, screenshots at every width and in RTL, final PR | T6 |
 
 **Rule from now on, for every phase:** a screen or state without an approved picture is drawn and approved before any code.
 
@@ -356,7 +356,7 @@ copy + client regeneration (own commit), then frontend screens.
 | 2026-12-23 | The owner approved the Otlob design as the visual reference for all four apps. **Phase 6b added** before Phase 7, which had not started; Phases 8, 9, 9b and 11 extended; "14+" split into Phases 14–19; every board mapped to a phase in [Design coverage](#design-coverage); Phase 6b is current |
 | 2026-12-23 | T0 merged (backend PR #91, frontend PR #63). Phase 6b grilled (Q1–Q26): boards 60–68 drawn for the first version, decisions in frontend `specs/008-otlob-first-version/design.md`; B1, B2, T3 and T6 adjusted. Spec [FE #65](https://github.com/engakhattab/talabat-frontend/issues/65); tickets [#92](https://github.com/engakhattab/Talabat_API/issues/92) to [#94](https://github.com/engakhattab/Talabat_API/issues/94) and [FE #66](https://github.com/engakhattab/talabat-frontend/issues/66) to [FE #73](https://github.com/engakhattab/talabat-frontend/issues/73) |
 | 2026-12-24 | Backend B1–B3 merged into `main` (PRs #96–#98); T1–T7 and the gate merged into `feature/phase-6b-otlob-design` (frontend PRs [#75](https://github.com/engakhattab/talabat-frontend/pull/75)–[#82](https://github.com/engakhattab/talabat-frontend/pull/82)); a two-axis review of the whole phase fixed in the gate; all suites, `api:verify` and both production builds green; live E2E Customer 4/4 and Delivery 5/5. **Phase 6b complete** with the final PR into `master` ([frontend PR #83](https://github.com/engakhattab/talabat-frontend/pull/83)); Phase 7 is current |
-| 2026-12-28 | Phase 7 grilled (Q1–Q20) and its design accepted (frontend `specs/009-restaurant-owner-app/design.md`); boards 38 and 39 drawn and approved; SignalR becomes required in Phase 11, Owner app first |
+| 2026-12-28 | Phase 7 grilled (Q1–Q20) and its design accepted (frontend `specs/009-restaurant-owner-app/design.md`); boards 38 and 39 drawn and approved; SignalR becomes required in Phase 11, Owner app first. T0 merged (frontend PR [#84](https://github.com/engakhattab/talabat-frontend/pull/84), backend PR #100); spec [FE #85](https://github.com/engakhattab/talabat-frontend/issues/85), tickets [FE #86](https://github.com/engakhattab/talabat-frontend/issues/86) to [FE #92](https://github.com/engakhattab/talabat-frontend/issues/92) |
 
 ## Superseded / reference documents
 
