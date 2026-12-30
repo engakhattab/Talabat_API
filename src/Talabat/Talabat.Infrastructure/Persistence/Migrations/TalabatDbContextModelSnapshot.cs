@@ -699,6 +699,42 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Talabat.Domain.Aggregates.Users.AvailabilityPeriod", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AgentId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("State")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AgentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AvailabilityPeriods_AgentId_Open")
+                        .HasFilter("[EndedAt] IS NULL");
+
+                    b.ToTable("AvailabilityPeriods", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AvailabilityPeriods_State", "[State] IN (1, 2, 3, 4)");
+                        });
+                });
+
             modelBuilder.Entity("Talabat.Domain.Aggregates.Users.User", b =>
                 {
                     b.Property<int>("Id")
@@ -1377,6 +1413,15 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                     b.HasOne("Talabat.Domain.Aggregates.Catalog.Restaurant", null)
                         .WithMany()
                         .HasForeignKey("RestaurantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Talabat.Domain.Aggregates.Users.AvailabilityPeriod", b =>
+                {
+                    b.HasOne("Talabat.Domain.Aggregates.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
