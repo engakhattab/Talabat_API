@@ -14,6 +14,9 @@ namespace Talabat.Admin.API.Tests;
 
 public sealed class DeliveryAgentApplicationsTests : IClassFixture<AdminWebApplicationFactory>
 {
+    // A suspension needs a note (spec 014 "Notes", Q29).
+    private static readonly object SuspendBody = new { note = "Missed three pickups" };
+
     private readonly AdminWebApplicationFactory _factory;
 
     public DeliveryAgentApplicationsTests(AdminWebApplicationFactory factory)
@@ -46,11 +49,11 @@ public sealed class DeliveryAgentApplicationsTests : IClassFixture<AdminWebAppli
         using var noScope = CreateClient(_factory.AdminUserId, "Admin", "delivery.api");
 
         Assert.Equal(HttpStatusCode.Unauthorized,
-            (await anonymous.PostAsync($"/api/delivery-agent-applications/{_factory.ApprovedDeliveryAgentUserId}/suspend", null)).StatusCode);
+            (await anonymous.PostAsJsonAsync($"/api/delivery-agent-applications/{_factory.ApprovedDeliveryAgentUserId}/suspend", SuspendBody)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await nonAdmin.PostAsync($"/api/delivery-agent-applications/{_factory.ApprovedDeliveryAgentUserId}/suspend", null)).StatusCode);
+            (await nonAdmin.PostAsJsonAsync($"/api/delivery-agent-applications/{_factory.ApprovedDeliveryAgentUserId}/suspend", SuspendBody)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden,
-            (await noScope.PostAsync($"/api/delivery-agent-applications/{_factory.ApprovedDeliveryAgentUserId}/suspend", null)).StatusCode);
+            (await noScope.PostAsJsonAsync($"/api/delivery-agent-applications/{_factory.ApprovedDeliveryAgentUserId}/suspend", SuspendBody)).StatusCode);
     }
 
     [Fact]
@@ -111,7 +114,7 @@ public sealed class DeliveryAgentApplicationsTests : IClassFixture<AdminWebAppli
         var approvedList = await client.GetFromJsonAsync<JsonElement>("/api/delivery-agent-applications?status=Approved");
         Assert.Contains(approvedList.EnumerateArray(), item => item.GetProperty("userId").GetInt32() == agentId);
 
-        var suspend = await client.PostAsync($"/api/delivery-agent-applications/{agentId}/suspend", null);
+        var suspend = await client.PostAsJsonAsync($"/api/delivery-agent-applications/{agentId}/suspend", SuspendBody);
         Assert.Equal(HttpStatusCode.OK, suspend.StatusCode);
 
         using (var scope = _factory.Services.CreateScope())
@@ -125,7 +128,7 @@ public sealed class DeliveryAgentApplicationsTests : IClassFixture<AdminWebAppli
         }
 
         Assert.Equal(HttpStatusCode.Conflict,
-            (await client.PostAsync($"/api/delivery-agent-applications/{agentId}/suspend", null)).StatusCode);
+            (await client.PostAsJsonAsync($"/api/delivery-agent-applications/{agentId}/suspend", SuspendBody)).StatusCode);
 
         var reactivate = await client.PostAsync($"/api/delivery-agent-applications/{agentId}/reactivate", null);
         Assert.Equal(HttpStatusCode.OK, reactivate.StatusCode);
@@ -154,14 +157,14 @@ public sealed class DeliveryAgentApplicationsTests : IClassFixture<AdminWebAppli
         using var client = CreateClient(_factory.AdminUserId, "Admin", "admin.api");
 
         Assert.Equal(HttpStatusCode.Conflict,
-            (await client.PostAsync($"/api/delivery-agent-applications/{userId}/suspend", null)).StatusCode);
+            (await client.PostAsJsonAsync($"/api/delivery-agent-applications/{userId}/suspend", SuspendBody)).StatusCode);
     }
 
     [Fact]
     public async Task Suspend_rejects_missing_target_safely()
     {
         using var client = CreateClient(_factory.AdminUserId, "Admin", "admin.api");
-        var response = await client.PostAsync("/api/delivery-agent-applications/999999/suspend", null);
+        var response = await client.PostAsJsonAsync("/api/delivery-agent-applications/999999/suspend", SuspendBody);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -170,8 +173,8 @@ public sealed class DeliveryAgentApplicationsTests : IClassFixture<AdminWebAppli
     public async Task Suspend_rejects_busy_agent_and_preserves_busy_status()
     {
         using var client = CreateClient(_factory.AdminUserId, "Admin", "admin.api");
-        var response = await client.PostAsync(
-            $"/api/delivery-agent-applications/{_factory.BusyDeliveryAgentUserId}/suspend", null);
+        var response = await client.PostAsJsonAsync(
+            $"/api/delivery-agent-applications/{_factory.BusyDeliveryAgentUserId}/suspend", SuspendBody);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         using var scope = _factory.Services.CreateScope();

@@ -29,6 +29,10 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
     [InlineData("mark-ready")]
     [InlineData("cancel")]
     [InlineData("release-agent")]
+    [InlineData("approve")]
+    [InlineData("reject-application")]
+    [InlineData("suspend")]
+    [InlineData("reactivate")]
     public async Task An_action_whose_entry_cannot_be_saved_does_not_happen(string action)
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
@@ -55,6 +59,11 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
 
     private async Task<Target> ArrangeAsync(HttpClient admin, string action)
     {
+        if (action is "approve" or "reject-application" or "suspend" or "reactivate")
+        {
+            return await ArrangePersonAsync(admin, action);
+        }
+
         var orderId = await _factory.PlaceOrderAsync();
         var order = $"/api/orders/{orderId}";
 
@@ -75,6 +84,25 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
             _ => null
         };
         return new Target($"{order}/{action}", body, orderId);
+    }
+
+    private async Task<Target> ArrangePersonAsync(HttpClient admin, string action)
+    {
+        var personId = action is "approve" or "reject-application"
+            ? await _factory.CreateApplicantAsync()
+            : await _factory.CreateAvailableAgentAsync();
+        var url = $"/api/delivery-agent-applications/{personId}";
+        var suspendBody = new { note = "Missed three pickups" };
+
+        if (action == "reactivate")
+        {
+            await admin.AssertOkAsync($"{url}/suspend", suspendBody);
+        }
+
+        return new Target(
+            $"{url}/{(action == "reject-application" ? "reject" : action)}",
+            action == "suspend" ? suspendBody : null,
+            PersonId: personId);
     }
 
     /// <summary>Everything an action could have changed, as one comparable text.</summary>

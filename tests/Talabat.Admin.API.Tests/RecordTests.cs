@@ -1,7 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
+using Talabat.Domain.Aggregates.Users;
+using Talabat.Infrastructure.Persistence;
 
 namespace Talabat.Admin.API.Tests;
 
@@ -176,6 +181,110 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
             Assert.Single(await EntriesOfOrderAsync(admin, orderId), entry => entry.Action == "DeliveryReleased"));
     }
 
+    // ---- Delivery Agent applications and agents ------------------------------------------------------------------
+
+    [Fact]
+    public async Task Approving_suspending_and_reactivating_an_agent_each_leave_one_entry()
+    {
+        var adminId = await _factory.CreateAdminAsync();
+        using var admin = _factory.CreateClientFor(adminId);
+        var agentId = await _factory.CreateApplicantAsync();
+
+        MoveClockTo(minute: 1);
+        await admin.AssertOkAsync(ApplicationUrl(agentId, "approve"));
+        MoveClockTo(minute: 2);
+        await admin.AssertOkAsync(ApplicationUrl(agentId, "suspend"), new { note = "  Missed three pickups  " });
+        MoveClockTo(minute: 3);
+        await admin.AssertOkAsync(ApplicationUrl(agentId, "reactivate"));
+
+        Assert.Equal(
+            [
+                new RecordRow(At(3), "Admin", adminId, "AgentReactivated", null, null, null, agentId),
+                new RecordRow(
+                    At(2), "Admin", adminId, "AgentSuspended", null, null, null, agentId,
+                    Note: "Missed three pickups"),
+                new RecordRow(At(1), "Admin", adminId, "ApplicationApproved", null, null, null, agentId)
+            ],
+            await EntriesAboutAsync(admin, agentId));
+    }
+
+    [Fact]
+    public async Task Rejecting_an_application_leaves_one_entry()
+    {
+        var adminId = await _factory.CreateAdminAsync();
+        using var admin = _factory.CreateClientFor(adminId);
+        var applicantId = await _factory.CreateApplicantAsync();
+
+        MoveClockTo(minute: 7);
+        await admin.AssertOkAsync(ApplicationUrl(applicantId, "reject"));
+        using var again = await admin.PostAsync(ApplicationUrl(applicantId, "reject"), null);
+
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal(
+            [new RecordRow(At(7), "Admin", adminId, "ApplicationRejected", null, null, null, applicantId)],
+            await EntriesAboutAsync(admin, applicantId));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"note":null}""")]
+    [InlineData("""{"note":"   "}""")]
+    public async Task Suspending_without_a_note_is_refused_and_changes_nothing(string body)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+
+        using var response = await admin.PostAsync(
+            ApplicationUrl(agentId, "suspend"), new StringContent(body, Encoding.UTF8, "application/json"));
+
+        await AssertNoteRequiredAsync(response);
+        Assert.Equal(DeliveryAgentStatus.Available, await AgentStatusAsync(agentId));
+        Assert.Empty(await EntriesAboutAsync(admin, agentId));
+    }
+
+    [Fact]
+    public async Task Suspending_with_no_body_at_all_is_refused_and_changes_nothing()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+
+        using var response = await admin.PostAsync(ApplicationUrl(agentId, "suspend"), null);
+
+        await AssertNoteRequiredAsync(response);
+        Assert.Equal(DeliveryAgentStatus.Available, await AgentStatusAsync(agentId));
+    }
+
+    /// <summary>The note is checked before the person is looked at.</summary>
+    [Fact]
+    public async Task A_missing_note_is_refused_for_an_unknown_user_and_for_a_busy_agent()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+
+        using var unknown = await admin.PostAsJsonAsync(ApplicationUrl(999999, "suspend"), new { });
+        using var busy = await admin.PostAsJsonAsync(
+            ApplicationUrl(_factory.BusyDeliveryAgentUserId, "suspend"), new { });
+
+        await AssertNoteRequiredAsync(unknown);
+        await AssertNoteRequiredAsync(busy);
+    }
+
+    [Theory]
+    [InlineData(500, HttpStatusCode.OK)]
+    [InlineData(501, HttpStatusCode.BadRequest)]
+    public async Task A_note_holds_at_most_500_characters(int length, HttpStatusCode expected)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+
+        using var response = await admin.PostAsJsonAsync(
+            ApplicationUrl(agentId, "suspend"), new { note = new string('a', length) });
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(
+            expected == HttpStatusCode.OK ? DeliveryAgentStatus.Suspended : DeliveryAgentStatus.Available,
+            await AgentStatusAsync(agentId));
+    }
+
     // ---- The list ----------------------------------------------------------------------------------------------
 
     [Fact]
@@ -224,6 +333,28 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Equal(HttpStatusCode.Forbidden, (await wrongScope.GetAsync("/api/record")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await wrongRole.GetAsync("/api/record")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await revoked.GetAsync("/api/record")).StatusCode);
+    }
+
+    private static string ApplicationUrl(int userId, string action) =>
+        $"/api/delivery-agent-applications/{userId}/{action}";
+
+    private static async Task<IReadOnlyList<RecordRow>> EntriesAboutAsync(HttpClient admin, int personId) =>
+        (await admin.ReadRecordAsync()).Where(entry => entry.PersonId == personId).ToList();
+
+    private static async Task AssertNoteRequiredAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("NoteRequired", problem.GetProperty("errorCode").GetString());
+    }
+
+    private async Task<DeliveryAgentStatus?> AgentStatusAsync(int agentId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<TalabatDbContext>().Users
+            .Where(user => user.Id == agentId)
+            .Select(user => user.DeliveryAgentStatus)
+            .SingleAsync();
     }
 
     private static DateTime At(int minute) => Evening.AddMinutes(minute);

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Talabat.Admin.API.Tests.Infrastructure;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Tests.Shared;
@@ -28,7 +29,8 @@ public sealed class AgentAvailabilityTests : IClassFixture<AdminWebApplicationFa
 
         foreach (var action in new[] { "approve", "suspend", "reactivate" })
         {
-            var response = await admin.PostAsync($"/api/delivery-agent-applications/{agentId}/{action}", null);
+            var response = await admin.PostAsJsonAsync(
+                $"/api/delivery-agent-applications/{agentId}/{action}", new { note = "Missed three pickups" });
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
