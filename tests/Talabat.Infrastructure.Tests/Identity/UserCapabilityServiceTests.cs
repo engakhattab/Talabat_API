@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Application.Abstractions;
@@ -405,6 +406,56 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DeactivateUserAsync_AvailableAgent_GoesOfflineAndEndsTheirPeriod()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var agentId = await CreateAvailableAgentAsync(provider);
+
+        var result = await DeactivateAsync(provider, agentId);
+
+        Assert.True(result.IsSuccess);
+        await using var dbContext = _database!.CreateContext();
+        var agent = await dbContext.Users.SingleAsync(user => user.Id == agentId);
+        Assert.False(agent.IsActive);
+        Assert.Equal(DeliveryAgentStatus.Offline, agent.DeliveryAgentStatus);
+        var periods = await ReadPeriodsAsync(dbContext, agentId);
+        Assert.Equal(
+            [DeliveryAgentStatus.Offline, DeliveryAgentStatus.Available, DeliveryAgentStatus.Offline],
+            periods.Select(period => period.State));
+        Assert.NotNull(periods[1].EndedAt);
+        Assert.Equal(periods[1].EndedAt, periods[2].StartedAt);
+        Assert.Null(periods[2].EndedAt);
+    }
+
+    [Fact]
+    public async Task DeactivateUserAsync_WhenThePeriodCannotBeSaved_KeepsTheAgentActiveAndAvailable()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var agentId = await CreateAvailableAgentAsync(provider);
+        await ExecuteSqlAsync(
+            "ALTER TABLE [AvailabilityPeriods] WITH NOCHECK ADD CONSTRAINT [CK_NoOfflinePeriod] CHECK ([State] <> 1)");
+
+        await Assert.ThrowsAsync<SqlException>(() => DeactivateAsync(provider, agentId));
+
+        await AssertStillActiveAndAvailableAsync(agentId);
+    }
+
+    /// <summary>The security stamp is written last, when the user and the period already are.</summary>
+    [Fact]
+    public async Task DeactivateUserAsync_WhenTheLastWriteFails_KeepsTheAgentActiveAndAvailable()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var agentId = await CreateAvailableAgentAsync(provider);
+        var stamp = await ReadSecurityStampAsync(agentId);
+        await ExecuteSqlAsync(
+            $"ALTER TABLE [AspNetUsers] WITH NOCHECK ADD CONSTRAINT [CK_SameStamp] CHECK ([SecurityStamp] = '{stamp}')");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => DeactivateAsync(provider, agentId));
+
+        await AssertStillActiveAndAvailableAsync(agentId);
+    }
+
+    [Fact]
     public async Task DeactivateUserAsync_PreservesCapabilitiesAndSecurityStampChanges()
     {
         await using var provider = await CreateServiceProviderAsync();
@@ -540,6 +591,50 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
         var user = User.Register(email, email, "Plain User");
         Assert.True((await userManager.CreateAsync(user, "P@ssw0rd123!")).Succeeded);
         return user.Id;
+    }
+
+    private async Task<int> CreateAvailableAgentAsync(ServiceProvider provider)
+    {
+        using var scope = provider.CreateScope();
+        var capabilityService = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
+        var application = await capabilityService.RegisterDeliveryAgentApplicantAsync(
+            "available.agent@test.com", "P@ssw0rd123!", "Available Agent", VehicleType.Motorcycle, "+201111111111");
+        Assert.True(application.IsSuccess);
+        Assert.True((await capabilityService.ApproveDeliveryAgentAsync(application.Value)).IsSuccess);
+
+        await using var dbContext = _database!.CreateContext();
+        var agent = await dbContext.Users.SingleAsync(user => user.Id == application.Value);
+        agent.GoOnline();
+        await dbContext.SaveChangesAsync();
+        return agent.Id;
+    }
+
+    private static async Task<UseCaseResult<int>> DeactivateAsync(ServiceProvider provider, int userId)
+    {
+        using var scope = provider.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IUserCapabilityService>().DeactivateUserAsync(userId);
+    }
+
+    private async Task AssertStillActiveAndAvailableAsync(int agentId)
+    {
+        await using var dbContext = _database!.CreateContext();
+        var agent = await dbContext.Users.SingleAsync(user => user.Id == agentId);
+        Assert.True(agent.IsActive);
+        Assert.Equal(DeliveryAgentStatus.Available, agent.DeliveryAgentStatus);
+        var openPeriod = Assert.Single(await ReadPeriodsAsync(dbContext, agentId), period => period.EndedAt is null);
+        Assert.Equal(DeliveryAgentStatus.Available, openPeriod.State);
+    }
+
+    private static Task<List<AvailabilityPeriod>> ReadPeriodsAsync(TalabatDbContext dbContext, int agentId) =>
+        dbContext.AvailabilityPeriods
+            .Where(period => period.AgentId == agentId)
+            .OrderBy(period => period.Id)
+            .ToListAsync();
+
+    private async Task ExecuteSqlAsync(string sql)
+    {
+        await using var dbContext = _database!.CreateContext();
+        await dbContext.Database.ExecuteSqlRawAsync(sql);
     }
 
     private async Task<string?> ReadSecurityStampAsync(int userId)
