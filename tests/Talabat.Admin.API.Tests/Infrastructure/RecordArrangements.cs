@@ -111,16 +111,16 @@ public static class RecordArrangements
         return applicant.Id;
     }
 
-    /// <summary>An order of restaurant 1, awaiting the restaurant, placed at the clock's time.</summary>
-    public static async Task<int> PlaceOrderAsync(this AdminWebApplicationFactory factory)
+    /// <summary>An order awaiting the restaurant, placed at the clock's time.</summary>
+    public static async Task<int> PlaceOrderAsync(this AdminWebApplicationFactory factory, int restaurantId = 1)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
         var placedAt = factory.Clock.UtcNow;
         var order = Order.CreateFromCheckout(
             factory.NonAdminUserId,
-            restaurantId: 1,
-            restaurantName: "Cairo Grill",
+            restaurantId,
+            restaurantName: restaurantId == 1 ? "Cairo Grill" : "Nile Pizza",
             [new CheckoutItemSnapshot(101, "Seeded item", new Money(50m), 1)],
             new DeliveryAddressSnapshot("Street", "Cairo", "10"),
             placedAt);

@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
+using Talabat.Application.Abstractions;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Persistence;
 
@@ -283,6 +284,25 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Equal(
             expected == HttpStatusCode.OK ? DeliveryAgentStatus.Suspended : DeliveryAgentStatus.Available,
             await AgentStatusAsync(agentId));
+    }
+
+    [Fact]
+    public async Task An_entry_about_a_deleted_person_still_names_them()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var agentId = await _factory.CreateAvailableAgentAsync("Gone Agent");
+        await admin.AssertOkAsync(ApplicationUrl(agentId, "suspend"), new { note = "Left the platform" });
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var capabilities = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
+            Assert.True((await capabilities.SoftDeleteUserAsync(agentId, "test")).IsSuccess);
+        }
+
+        var body = await admin.GetFromJsonAsync<JsonElement>($"/api/record?personId={agentId}");
+
+        var entry = Assert.Single(body.GetProperty("items").EnumerateArray());
+        Assert.Equal("Gone Agent", entry.GetProperty("personName").GetString());
     }
 
     // ---- The list ----------------------------------------------------------------------------------------------
