@@ -6,5 +6,8 @@ namespace Talabat.Application.RecordEntries;
 public interface IRecordQueries
 {
     /// <summary>Newest first; <see cref="PagedResult{T}.TotalCount"/> counts every page.</summary>
-    Task<PagedResult<RecordEntryDto>> BrowseAsync(PageRequest page, CancellationToken cancellationToken = default);
+    Task<PagedResult<RecordEntryDto>> BrowseAsync(
+        RecordFilter filter,
+        PageRequest page,
+        CancellationToken cancellationToken = default);
 }

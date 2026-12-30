@@ -15,4 +15,7 @@ public sealed record RecordEntryDto(
     int? RestaurantId,
     int? PersonId,
     FulfillmentReasonCode? ReasonCode,
-    string? Note);
+    string? Note,
+    string? ActorName,
+    string? PersonName,
+    string? RestaurantName);

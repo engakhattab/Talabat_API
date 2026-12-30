@@ -316,7 +316,7 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
         var tiedSecond = await AcceptOrderAtAsync(admin, minute: 5);
 
         var listed = (await admin.ReadRecordAsync())
-            .Select(entry => entry.OrderId!.Value)
+            .Select(entry => entry.OrderId)
             .Where(orderId => orderId == later || orderId == tiedFirst || orderId == tiedSecond);
 
         Assert.Equal([later, tiedSecond, tiedFirst], listed);

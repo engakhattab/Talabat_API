@@ -3,17 +3,23 @@ using Talabat.Domain.Aggregates.RestaurantOperations;
 
 namespace Talabat.Admin.API.Contracts.RecordEntries;
 
-/// <summary>One entry of the Record: who did what, when, to whom and why. <c>actorId</c> is null for the operator.</summary>
+/// <summary>
+/// One entry of the Record: who did what, when, to whom and why. <c>actorId</c> and <c>actorName</c> are null for the
+/// operator. A person who was deleted since is still named.
+/// </summary>
 public sealed record RecordEntryResponse(
     int Id,
     DateTime OccurredAt,
     RecordActor Actor,
     int? ActorId,
+    string? ActorName,
     RecordAction Action,
     int? OrderId,
     int? DeliveryId,
     int? RestaurantId,
+    string? RestaurantName,
     int? PersonId,
+    string? PersonName,
     FulfillmentReasonCode? ReasonCode,
     string? Note);
 
