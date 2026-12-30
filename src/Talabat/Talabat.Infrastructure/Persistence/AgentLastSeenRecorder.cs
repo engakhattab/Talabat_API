@@ -35,9 +35,12 @@ public sealed class AgentLastSeenRecorder : IAgentLastSeenRecorder
         }
         else if (openPeriod.IsDueForSighting(utcNow))
         {
-            // By key, and outside the open-period index, so this waits for nothing while it holds the row.
+            // By key, and outside the open-period index, so this waits for nothing while it holds the row. Only if the
+            // time is still the one that was read: a poll that arrived together with this one may have moved it.
             await _dbContext.AvailabilityPeriods
-                .Where(period => period.Id == openPeriod.Id && period.EndedAt == null)
+                .Where(period => period.Id == openPeriod.Id
+                    && period.EndedAt == null
+                    && period.LastSeenAt == openPeriod.LastSeenAt)
                 .ExecuteUpdateAsync(
                     period => period.SetProperty(item => item.LastSeenAt, utcNow),
                     cancellationToken);

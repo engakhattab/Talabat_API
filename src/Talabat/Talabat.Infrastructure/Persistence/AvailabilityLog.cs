@@ -14,6 +14,7 @@ namespace Talabat.Infrastructure.Persistence;
 /// </remarks>
 internal static class AvailabilityLog
 {
+    /// <summary>The hints below repeat this name, because a value inside the SQL becomes a parameter.</summary>
     public const string OpenPeriodIndex = "UX_AvailabilityPeriods_AgentId_Open";
 
     /// <summary>

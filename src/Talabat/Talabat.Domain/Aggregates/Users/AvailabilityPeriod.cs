@@ -3,7 +3,7 @@ namespace Talabat.Domain.Aggregates.Users;
 /// <summary>
 /// One stretch of time a Delivery Agent spent in one Availability state (ADR-0004). The current state stays on
 /// <see cref="User"/>, which decides who may claim. Periods are history: they decide only what is counted.
-/// They are written when the user is saved, never by a use case.
+/// No use case writes them: a change of state is written when the user is saved, a sighting when the agent's app asks.
 /// </summary>
 public sealed class AvailabilityPeriod
 {
@@ -12,6 +12,10 @@ public sealed class AvailabilityPeriod
 
     /// <summary>An Available agent away for longer than this had closed the app and could not work.</summary>
     private static readonly TimeSpan LongestAbsence = TimeSpan.FromMinutes(15);
+
+    private AvailabilityPeriod()
+    {
+    }
 
     public AvailabilityPeriod(
         int agentId,
