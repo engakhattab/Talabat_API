@@ -11,6 +11,7 @@ using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.ValueObjects;
 using Talabat.Infrastructure.Persistence;
 using Talabat.RestaurantOwner.API.Tests.Infrastructure;
+using Talabat.Tests.Shared;
 
 namespace Talabat.RestaurantOwner.API.Tests;
 
@@ -54,6 +55,19 @@ public sealed class OwnerOrderCommandsTests : IClassFixture<OwnerWebApplicationF
         Assert.Equal(delivery.Id, body.GetProperty("deliveryId").GetInt32());
         Assert.Equal(DeliveryStatus.PendingAssignment, delivery.Status);
         Assert.Equal(OrderFulfillmentStatus.Accepted, (await ReadFulfillmentAsync(orderId)).Status);
+    }
+
+    /// <summary>P8-T2: the Record holds Admin actions; a Restaurant Owner's own step is not one.</summary>
+    [Fact]
+    public async Task An_owners_accept_is_not_recorded()
+    {
+        var (ownerId, orderId) = await ArrangeOrderAsync(OrderStage.AwaitingRestaurant);
+        using var client = _factory.CreateAuthenticatedClient(ownerId);
+
+        var response = await client.PostAsync(Url(orderId, "accept"), null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(await StoredEntry.ReadOfOrderAsync(_factory.Services, orderId));
     }
 
     [Fact]
