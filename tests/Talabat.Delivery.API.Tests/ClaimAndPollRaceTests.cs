@@ -66,7 +66,7 @@ public sealed class ClaimAndPollRaceTests : IClassFixture<CustomWebApplicationFa
         await hold.Reached;
         MoveClockTo(minute: 25);
         var poll = PollAsync(agent);
-        await WaitUntilAConnectionIsBlockedAsync();
+        await WaitUntilBlockedAsync(connections: 1);
         hold.Release();
 
         await AssertOkAsync(claim);
@@ -98,6 +98,44 @@ public sealed class ClaimAndPollRaceTests : IClassFixture<CustomWebApplicationFa
         Assert.Empty(_factory.LostSightings.Warnings);
     }
 
+    /// <summary>
+    /// Both polls find the last sighting more than a minute old. The first one to write moves the time, and the second
+    /// one must then leave it alone.
+    /// </summary>
+    [Fact]
+    public async Task Polls_that_arrive_together_move_the_last_seen_time_once()
+    {
+        var (agentId, client, _) = await ArrangeAvailableAgentAndDeliveryAsync();
+        using var agent = client;
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var periodId = await db.AvailabilityPeriods
+            .Where(period => period.AgentId == agentId && period.EndedAt == null)
+            .Select(period => period.Id)
+            .SingleAsync();
+
+        // Others can still read the period, but they can't write it until this transaction ends.
+        await using var holding = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"""
+            DECLARE @seen datetime2;
+            SELECT @seen = [LastSeenAt] FROM [AvailabilityPeriods] WITH (UPDLOCK) WHERE [Id] = {periodId};
+            """);
+        MoveClockTo(minute: 5);
+        var first = PollAsync(agent);
+        await WaitUntilBlockedAsync(connections: 1);
+        _factory.Clock.Set(At(5).AddSeconds(30));
+        var second = PollAsync(agent);
+        await WaitUntilBlockedAsync(connections: 2);
+        await holding.CommitAsync();
+        await AssertOkAsync(first);
+        await AssertOkAsync(second);
+
+        Assert.Equal(
+            new StoredPeriod(DeliveryAgentStatus.Available, At(0), At(5), EndedAt: null),
+            (await _factory.ReadPeriodsAsync(agentId))[^1]);
+        Assert.Empty(_factory.LostSightings.Warnings);
+    }
+
     private static DateTime At(int minute) => Evening.AddMinutes(minute);
 
     private void MoveClockTo(int minute) => _factory.Clock.Set(At(minute));
@@ -122,8 +160,8 @@ public sealed class ClaimAndPollRaceTests : IClassFixture<CustomWebApplicationFa
             $"Answered {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
     }
 
-    /// <summary>Returns once SQL Server reports a connection to this database waiting for another one's lock.</summary>
-    private async Task WaitUntilAConnectionIsBlockedAsync()
+    /// <summary>Returns once SQL Server reports this many connections to the database waiting for a lock.</summary>
+    private async Task WaitUntilBlockedAsync(int connections)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
@@ -137,7 +175,7 @@ public sealed class ClaimAndPollRaceTests : IClassFixture<CustomWebApplicationFa
                     WHERE [resource_database_id] = DB_ID() AND [request_status] = 'WAIT'
                     """)
                 .SingleAsync();
-            if (blocked > 0)
+            if (blocked >= connections)
             {
                 return;
             }
@@ -145,6 +183,6 @@ public sealed class ClaimAndPollRaceTests : IClassFixture<CustomWebApplicationFa
             await Task.Delay(20);
         }
 
-        Assert.Fail("No connection was ever blocked, so the poll did not meet the claim.");
+        Assert.Fail($"There were never {connections} connections waiting, so the requests did not meet.");
     }
 }
