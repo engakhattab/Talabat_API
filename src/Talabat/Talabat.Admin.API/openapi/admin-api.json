@@ -313,38 +313,21 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/SuspendDeliveryAgentRequest"
-                  }
-                ],
-                "nullable": true
+                "$ref": "#/components/schemas/SuspendDeliveryAgentRequest"
               }
             },
             "text/json": {
               "schema": {
-                "type": "object",
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/SuspendDeliveryAgentRequest"
-                  }
-                ],
-                "nullable": true
+                "$ref": "#/components/schemas/SuspendDeliveryAgentRequest"
               }
             },
             "application/*+json": {
               "schema": {
-                "type": "object",
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/SuspendDeliveryAgentRequest"
-                  }
-                ],
-                "nullable": true
+                "$ref": "#/components/schemas/SuspendDeliveryAgentRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -1627,8 +1610,7 @@
         "type": "object",
         "properties": {
           "note": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           }
         }
       },
