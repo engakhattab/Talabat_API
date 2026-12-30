@@ -19,5 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Shared/OpenApiContract.cs" Link="Shared/OpenApiContract.cs" />
+    <Compile Include="../Shared/StoredEntry.cs" Link="Shared/StoredEntry.cs" />
   </ItemGroup>
 </Project>
