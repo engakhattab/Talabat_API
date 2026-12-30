@@ -59,7 +59,7 @@ dotnet Talabat.Identity.dll --bootstrap-admin <email>
 
 ```text
 GET /api/record?personId=&orderId=&restaurantId=&action=&from=&to=&page=&pageSize=
-  RecordController → BrowseRecordHandler (refuses an unknown action, makes the dates UTC)
+  RecordController → BrowseRecordHandler (makes the dates UTC)
                    → IRecordQueries → RecordQueries (AsNoTracking, filtered, ordered and paged in SQL, with names)
 ```
 
@@ -119,12 +119,15 @@ GET /api/record?personId=&orderId=&restaurantId=&action=&from=&to=&page=&pageSiz
 
 - **`Talabat.Api.Shared/Auth/TokenCurrentUser.cs`** (moved from the Owner host) with **`RestaurantOwner.API/Program.cs`**:
   the Admin host needs the same "who is calling", and shared plumbing is never copied into a host.
-- **`Admin.API/Program.cs`**: registers it.
+- **`Talabat.Api.Shared/Extensions/ValidationProblems.cs`** (moved from the Owner host): the answer to a request that
+  ASP.NET Core can't read, with an `errorCode` like every other error.
+- **`Admin.API/Program.cs`**: registers both, and corrects two things in the generated contract (see section 4, "A
+  contract that says required").
 - **`Controllers/OrdersController.cs`, `DeliveryAgentApplicationsController.cs`**: the Admin's id comes from the token,
   never from the request.
 - **`Controllers/RecordController.cs`**, **`Contracts/RecordEntries/RecordResponses.cs`** (new): `GET /api/record`.
 - **`Contracts/DeliveryAgentApplications/SuspendDeliveryAgentRequest.cs`** (new): the note.
-- **`openapi/admin-api.json`**: regenerated.
+- **`openapi/admin-api.json`**: regenerated, once for the Record and once for the required note.
 
 ### Identity
 
@@ -136,15 +139,16 @@ GET /api/record?personId=&orderId=&restaurantId=&action=&from=&to=&page=&pageSiz
 ### Tests
 
 - **`tests/Shared`**: `SaveGate.cs` (moved from the Delivery tests, to hold a save during a race), `StoredEntry.cs` (reads
-  stored entries for hosts that have no Record route), `TestAdmin.cs` (a real account for tests that act as an Admin,
-  because the Record has a foreign key to it).
+  stored entries for hosts that have no Record route), `RefusingRecord.cs` (makes the database refuse new entries until it
+  is disposed), `TestAdmin.cs` (a stored Admin for tests that act as one, because the Record has a foreign key to it).
 - **`Talabat.Admin.API.Tests`**: `RecordTests` (each action's entry, refusals, the race, the note, the list, access),
   `RecordFilterTests` (every filter and the names), `RecordAtomicityTests` (all ten Admin actions when the entry can't be
-  saved; its own class, because it adds a constraint to its database), `Infrastructure/RecordArrangements.cs`,
+  saved; its own class, because it adds a constraint to its database), `AdminErrorContractTests` (an error code on every
+  refused request, and the required note in the contract), `Infrastructure/RecordArrangements.cs`,
   `AdminWebApplicationFactory.cs` and the project file (clock and gate). `DeliveryAgentApplicationsTests` and
   `AgentAvailabilityTests` now send a note to suspend; the former also covers the two cases the Identity tests had.
 - **`Talabat.Delivery.API.Tests`**: `RecordOfClaimsTests` (new). `AvailabilityArrangements`, `PendingQueueTests`,
-  `CancelledUnderAgentTests`, `RealTokenPipelineTests` and the project file create real Admins.
+  `CancelledUnderAgentTests`, `RealTokenPipelineTests` and the project file: the Admin they act as is now a stored one.
 - **`Talabat.Identity.Tests`**: `BootstrapAdminCommandTests` (new), `RemovedApprovalRouteTests` (new) in place of
   `AgentApprovalEndpointTests` (deleted: Q15 removes the rule it tested), `MultiRoleJourneyTests` and the project file.
 - **`Talabat.RestaurantOwner.API.Tests`**: `OwnerOrderCommandsTests` (an owner's accept leaves no entry) and the project
@@ -152,10 +156,14 @@ GET /api/record?personId=&orderId=&restaurantId=&action=&from=&to=&page=&pageSiz
 - **`Talabat.Application.Tests`**: `FakeRecordEntryRepository` (new), `FakeUserCapabilityService`, `TestData`, and the
   handler tests (`AssignDeliveryHandlerTests`, `ReleaseDeliveryHandlerTests`, `AcceptOrderHandlerTests`,
   `CancelFulfillmentHandlerTests`, `RejectOrderHandlerTests`) pass the new argument. Accept now saves twice.
-- **`Talabat.Infrastructure.Tests`**: the two E2E tooling tests, the lifecycle test, the capability service tests
-  (`CapabilityRoleDriftTests`, `UserCapabilityServiceTests`), the two fulfillment persistence tests, their service and
-  data helpers and the project file: new arguments and real Admins. One new test: `advance-order` without a test Admin.
-- **`Talabat.ArchitectureTests`**: `TokenCurrentUser` is shared plumbing that no host may copy.
+- **`Talabat.Infrastructure.Tests`**: `E2EDeliveryFixturesTests`, `OrderLifecycleEndToEndTests`,
+  `AcceptOrderPersistenceTests`, `CancelFulfillmentPersistenceTests`, `InfrastructureTestServices` and the project file
+  pass the new arguments and a stored Admin. New cases: `E2EOrderAdvancerTests` (`advance-order` without a test Admin),
+  `UserCapabilityServiceTests` (the first Admin when the role is missing) and `CapabilityRoleDriftTests` (an approval that
+  fails after its entry was saved).
+- **`Talabat.ArchitectureTests`**: `HostArchitectureTests` lists `TokenCurrentUser` and `ValidationProblems` as shared
+  plumbing that no host may copy. `ApiArchitectureTests` finds the Owner host's assembly by another type, because the one
+  it used has moved.
 
 ### Documents
 
@@ -184,11 +192,22 @@ answer also for an unknown or busy agent. The factory checks it again, so no oth
 **An empty request body.** ASP.NET Core answers a missing body with 415 before any of our code runs.
 `EmptyBodyBehavior.Allow` lets it through as `null`, and the domain answers 400 `NoteRequired`.
 
+**A contract that says required.** To give that answer, the body and its note are nullable in the code, and the generator
+then calls both optional. A client written from such a contract could leave the note out and learn only at run time. Two
+small transformers in `Program.cs` make the document say what the server insists on: the body is required, and the note is
+never null.
+
+**Errors before our code runs.** A filter like `action=Nonsense` is refused by model binding, so no controller and no
+domain rule sees it. ASP.NET Core's default answer has no `errorCode`, which every error of the API promises.
+`ValidationProblems` gives it one. Model binding also refuses a number that is no action (`action=99`), so the handler
+does not check it again.
+
 **Dates.** The query binder turns an offset into UTC but leaves a time without an offset "unspecified". The handler marks
 it as UTC. `from` is included and `to` is not, so two neighbouring ranges never show an entry twice.
 
 **The command prints only the exception's type** when something unexpected fails, because a database error message can
-carry data or connection details.
+carry data or connection details. It does not say "nothing was changed": it may have made the roles, or lost the
+connection while it committed. It says that running it again is safe, which is true in both cases.
 
 **Known limits.** Two bootstrap runs at the same moment for two different accounts could both succeed: each sees no Admin.
 A lock could stop it, but one operator runs this once. Actions done before this change have no entries. An Admin made
@@ -218,9 +237,18 @@ earlier by hand has no `AdminGranted` entry.
 | `chore(contract): regenerate the Admin API contract …` | The contract |
 | `docs(admin): describe the first-Admin command …` | The runbook |
 | `docs(learning): …` | This walkthrough |
+| `test(admin): every refused request has an error code, …` | Red, from the review |
+| `test(identity): a first-Admin run that fails …` | Red, from the review |
+| `refactor(api): share the validation error response …` | No behaviour change |
+| `fix(admin): give every refused request an error code, …` | The error code and the required note |
+| `chore(contract): regenerate … with the required suspension note` | The contract |
+| `fix(identity): handle a failed first-Admin run …` | Rollback, error code and message |
+| `test(record): an approval that fails after its entry was saved …` | Coverage, proved by a mutation |
+| `test(support): keep one way to make an Admin …` | Test tools only |
+| `refactor(e2e): ask for the test Admin only …` | No behaviour change |
 
-The Admin API's contract parity test fails from the first `feat(record)` commit until the `chore(contract)` commit, where the contract
-is regenerated once.
+The Admin API's contract parity test fails between a commit that changes the API and the `chore(contract)` commit that
+follows: from the first `feat(record)`, and again for one commit after `fix(admin)`.
 
 **Mutations.** For tests that passed at once, the code was broken on purpose, the test seen to fail, and the change
 reverted:
@@ -231,6 +259,7 @@ reverted:
 | Approve keeps the old security stamp | `Approving_changes_the_applicants_security_stamp` |
 | Approve answers an unknown user with a conflict | `Approving_an_unknown_user_is_not_found` |
 | A refused reject still writes an entry | `A_reject_without_the_note_its_reason_needs_leaves_no_entry` |
+| A failed approval saves an entry after its rollback | `Missing_role_definition_during_approval_rolls_back_flags` |
 
 ## 6. Self-check questions
 
