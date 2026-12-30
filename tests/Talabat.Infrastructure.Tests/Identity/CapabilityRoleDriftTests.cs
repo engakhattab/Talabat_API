@@ -251,6 +251,9 @@ public sealed class CapabilityRoleDriftTests
         Assert.False(await userManager.IsInRoleAsync(user, "DeliveryAgent"));
         Assert.Equal(AgentApprovalStatus.PendingApproval, user.AgentApprovalStatus);
         Assert.Null(user.DeliveryAgentStatus);
+
+        // P8-T2, ADR-0003: the entry was saved before the role failed, so only the rollback removes it.
+        Assert.Empty(await freshProvider.GetRequiredService<TalabatDbContext>().RecordEntries.ToListAsync());
     }
 
     private static IUserCapabilityService capabilityService(ServiceProvider provider)
