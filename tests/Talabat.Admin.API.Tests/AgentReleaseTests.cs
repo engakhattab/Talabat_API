@@ -13,6 +13,7 @@ using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.ValueObjects;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Admin.API.Tests;
 
@@ -80,19 +81,12 @@ public sealed class AgentReleaseTests : IClassFixture<AdminWebApplicationFactory
 
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync(Url(orderId), null)).StatusCode);
 
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-        var openPeriod = await db.Database
-            .SqlQuery<OpenPeriod>($"""
-                SELECT [State], [LastSeenAt]
-                FROM [AvailabilityPeriods]
-                WHERE [AgentId] = {agentId} AND [EndedAt] IS NULL
-                """)
-            .SingleAsync();
-        Assert.Equal(new OpenPeriod(DeliveryAgentStatus.Available, LastSeenAt: null), openPeriod);
+        var openPeriod = Assert.Single(
+            await StoredPeriod.ReadAllAsync(_factory.Services, agentId),
+            period => period.EndedAt is null);
+        Assert.Equal(DeliveryAgentStatus.Available, openPeriod.State);
+        Assert.Null(openPeriod.LastSeenAt);
     }
-
-    private sealed record OpenPeriod(DeliveryAgentStatus State, DateTime? LastSeenAt);
 
     [Fact]
     public async Task Admin_release_after_pickup_conflicts()

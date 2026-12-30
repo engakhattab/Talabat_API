@@ -7,15 +7,9 @@ using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.ValueObjects;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Delivery.API.Tests.Infrastructure;
-
-/// <summary>One stored availability period, as the table holds it.</summary>
-public sealed record StoredPeriod(
-    DeliveryAgentStatus State,
-    DateTime StartedAt,
-    DateTime? LastSeenAt,
-    DateTime? EndedAt);
 
 /// <summary>Arranges agents and deliveries at the test clock's time, and reads the availability log back.</summary>
 public static class AvailabilityArrangements
@@ -76,18 +70,7 @@ public static class AvailabilityArrangements
     private static DeliveryAddressSnapshot Address() => new("1 Test Street", "Cairo", "1");
 
     /// <summary>The agent's periods, oldest first.</summary>
-    public static async Task<IReadOnlyList<StoredPeriod>> ReadPeriodsAsync(
-        this CustomWebApplicationFactory factory, int agentId)
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-        return await db.Database
-            .SqlQuery<StoredPeriod>($"""
-                SELECT [State], [StartedAt], [LastSeenAt], [EndedAt]
-                FROM [AvailabilityPeriods]
-                WHERE [AgentId] = {agentId}
-                ORDER BY [Id]
-                """)
-            .ToListAsync();
-    }
+    public static Task<IReadOnlyList<StoredPeriod>> ReadPeriodsAsync(
+        this CustomWebApplicationFactory factory, int agentId) =>
+        StoredPeriod.ReadAllAsync(factory.Services, agentId);
 }

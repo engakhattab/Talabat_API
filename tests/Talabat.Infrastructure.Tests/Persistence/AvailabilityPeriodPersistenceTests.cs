@@ -58,10 +58,9 @@ public sealed class AvailabilityPeriodPersistenceTests
         secondAgent.GoOnline();
         await secondContext.SaveChangesAsync();
 
-        var openStates = await secondContext.AvailabilityPeriods
+        var openPeriods = await secondContext.AvailabilityPeriods
             .Where(period => period.AgentId == secondAgent.Id && period.EndedAt == null)
-            .Select(period => period.Id)
             .CountAsync();
-        Assert.Equal(1, openStates);
+        Assert.Equal(1, openPeriods);
     }
 }

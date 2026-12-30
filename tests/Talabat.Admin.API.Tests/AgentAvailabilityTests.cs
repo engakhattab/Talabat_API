@@ -1,10 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
 using Talabat.Domain.Aggregates.Users;
-using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Admin.API.Tests;
 
@@ -34,7 +32,7 @@ public sealed class AgentAvailabilityTests : IClassFixture<AdminWebApplicationFa
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        var periods = await ReadPeriodsAsync(agentId);
+        var periods = await StoredPeriod.ReadAllAsync(_factory.Services, agentId);
         Assert.Equal(
             [DeliveryAgentStatus.Offline, DeliveryAgentStatus.Suspended, DeliveryAgentStatus.Offline],
             periods.Select(period => period.State));
@@ -51,27 +49,7 @@ public sealed class AgentAvailabilityTests : IClassFixture<AdminWebApplicationFa
         var response = await admin.PostAsync($"/api/delivery-agent-applications/{applicantId}/reject", null);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Empty(await ReadPeriodsAsync(applicantId));
-    }
-
-    private sealed record StoredPeriod(
-        DeliveryAgentStatus State,
-        DateTime StartedAt,
-        DateTime? LastSeenAt,
-        DateTime? EndedAt);
-
-    private async Task<IReadOnlyList<StoredPeriod>> ReadPeriodsAsync(int agentId)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-        return await db.Database
-            .SqlQuery<StoredPeriod>($"""
-                SELECT [State], [StartedAt], [LastSeenAt], [EndedAt]
-                FROM [AvailabilityPeriods]
-                WHERE [AgentId] = {agentId}
-                ORDER BY [Id]
-                """)
-            .ToListAsync();
+        Assert.Empty(await StoredPeriod.ReadAllAsync(_factory.Services, applicantId));
     }
 
     private HttpClient CreateAdminClient()

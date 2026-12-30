@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Talabat.Delivery.API.Tests.Infrastructure;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Delivery.API.Tests;
 

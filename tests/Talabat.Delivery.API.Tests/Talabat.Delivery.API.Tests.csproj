@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <Compile Include="../Shared/OpenApiContract.cs" Link="Shared/OpenApiContract.cs" />
+    <Compile Include="../Shared/StoredPeriod.cs" Link="Shared/StoredPeriod.cs" />
     <Compile Include="../Shared/TestClock.cs" Link="Shared/TestClock.cs" />
   </ItemGroup>
 </Project>
