@@ -13,15 +13,20 @@ using Talabat.Infrastructure.Persistence;
 
 namespace Talabat.Identity.Tests.Infrastructure;
 
+/// <summary>
+/// The identity host on a database of its own, in the SQL Server the test collection shares. It never starts a server:
+/// in CI each one is a container, and one per test used up the runner's memory.
+/// </summary>
 public sealed class IdentityWebApplicationFactory : IAsyncLifetime
 {
-    private SqlServerDatabaseFixture? _fixture;
+    private readonly SqlServerDatabaseFixture _server;
     private TestDatabase? _database;
     private readonly string _environment;
     private bool _zeroValidationInterval;
 
-    public IdentityWebApplicationFactory(string environment = "Development")
+    public IdentityWebApplicationFactory(SqlServerDatabaseFixture server, string environment = "Development")
     {
+        _server = server;
         _environment = environment;
     }
 
@@ -29,9 +34,7 @@ public sealed class IdentityWebApplicationFactory : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _fixture = new SqlServerDatabaseFixture();
-        await _fixture.InitializeAsync();
-        _database = await _fixture.CreateDatabaseAsync();
+        _database = await _server.CreateDatabaseAsync();
 
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {

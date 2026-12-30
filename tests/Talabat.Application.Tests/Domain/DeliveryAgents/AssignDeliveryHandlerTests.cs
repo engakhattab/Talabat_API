@@ -74,6 +74,7 @@ public sealed class AssignDeliveryHandlerTests
             deliveryRepository,
             userRepository,
             domainService,
+            new FakeRecordEntryRepository(),
             new FakeUnitOfWork(),
             new FakeClock());
 
@@ -120,6 +121,7 @@ public sealed class AssignDeliveryHandlerTests
             deliveryRepository,
             userRepository,
             new DeliveryAssignmentDomainService(),
+            new FakeRecordEntryRepository(),
             new FakeUnitOfWork(),
             clock);
 

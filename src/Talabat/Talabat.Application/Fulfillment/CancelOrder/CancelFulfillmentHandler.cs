@@ -3,6 +3,7 @@ using Talabat.Application.Common.Results;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.DomainServices.DeliveryManagement;
+using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
 
@@ -18,6 +19,7 @@ public sealed class CancelFulfillmentHandler
     private readonly IDeliveryRepository _deliveryRepository;
     private readonly IUserRepository _userRepository;
     private readonly DeliveryAssignmentDomainService _domainService;
+    private readonly IRecordEntryRepository _records;
     private readonly IClock _clock;
     private readonly IUnitOfWork _unitOfWork;
 
@@ -26,6 +28,7 @@ public sealed class CancelFulfillmentHandler
         IDeliveryRepository deliveryRepository,
         IUserRepository userRepository,
         DeliveryAssignmentDomainService domainService,
+        IRecordEntryRepository records,
         IClock clock,
         IUnitOfWork unitOfWork)
     {
@@ -33,6 +36,7 @@ public sealed class CancelFulfillmentHandler
         _deliveryRepository = deliveryRepository ?? throw new ArgumentNullException(nameof(deliveryRepository));
         _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
         _domainService = domainService ?? throw new ArgumentNullException(nameof(domainService));
+        _records = records ?? throw new ArgumentNullException(nameof(records));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
@@ -88,9 +92,18 @@ public sealed class CancelFulfillmentHandler
             return UseCaseResult<CancelledFulfillment>.Failure(DomainExceptionMapper.Map(exception));
         }
 
-        await _unitOfWork.ExecuteInTransactionAsync(
-            ct => _unitOfWork.SaveChangesAsync(ct),
-            cancellationToken);
+        await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await _records.AddIfAdminAsync(
+                command.Actor,
+                RecordAction.OrderCancelled,
+                now,
+                new RecordSubject(fulfillment.OrderId, delivery?.Id, fulfillment.RestaurantId, agent?.Id),
+                ct,
+                fulfillment.ReasonCode,
+                fulfillment.ReasonNote);
+            await _unitOfWork.SaveChangesAsync(ct);
+        }, cancellationToken);
 
         return UseCaseResult<CancelledFulfillment>.Success(new CancelledFulfillment(
             fulfillment.OrderId,

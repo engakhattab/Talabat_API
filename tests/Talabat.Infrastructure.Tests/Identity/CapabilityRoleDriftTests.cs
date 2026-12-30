@@ -6,6 +6,7 @@ using Talabat.Application.Abstractions;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Tests.Persistence;
 using Xunit;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Infrastructure.Tests.Identity;
 
@@ -78,7 +79,7 @@ public sealed class CapabilityRoleDriftTests
             $"drift_{Guid.NewGuid():N}@test.com", "P@ssw0rd123!", "Drift Agent", VehicleType.Motorcycle, null);
         Assert.True(registerResult.IsSuccess);
 
-        var approveResult = await capabilityService.ApproveDeliveryAgentAsync(registerResult.Value);
+        var approveResult = await capabilityService.ApproveDeliveryAgentAsync(registerResult.Value, await TestAdmin.AddAsync(provider));
         Assert.True(approveResult.IsSuccess);
 
         await using var freshProvider = await CreateServiceProviderAsync(database.ConnectionString);
@@ -104,7 +105,7 @@ public sealed class CapabilityRoleDriftTests
         var regResult = await capabilityService.RegisterDeliveryAgentApplicantAsync(
             $"drift_{Guid.NewGuid():N}@test.com", "P@ssw0rd123!", "Dual Agent", VehicleType.Bike, null);
         Assert.True(regResult.IsSuccess);
-        await capabilityService.ApproveDeliveryAgentAsync(regResult.Value);
+        await capabilityService.ApproveDeliveryAgentAsync(regResult.Value, await TestAdmin.AddAsync(provider));
 
         var grantResult = await capabilityService.GrantCustomerCapabilityAsync(
             regResult.Value, "Dual Agent", 30, null);
@@ -140,7 +141,7 @@ public sealed class CapabilityRoleDriftTests
         Assert.True((await userManager.AddToRoleAsync(driftedUser!, "Customer")).Succeeded);
         Assert.False(driftedUser.UserType.HasFlag(UserType.Customer));
 
-        var approveResult = await capabilityService.ApproveDeliveryAgentAsync(registerResult.Value);
+        var approveResult = await capabilityService.ApproveDeliveryAgentAsync(registerResult.Value, await TestAdmin.AddAsync(provider));
         Assert.True(approveResult.IsSuccess);
 
         await using var freshProvider = await CreateServiceProviderAsync(database.ConnectionString);
@@ -163,7 +164,7 @@ public sealed class CapabilityRoleDriftTests
             $"drift_{Guid.NewGuid():N}@test.com", "P@ssw0rd123!", "Rejected Agent", VehicleType.Car, null);
         Assert.True(regResult.IsSuccess);
 
-        var rejectResult = await capabilityService.RejectDeliveryAgentAsync(regResult.Value);
+        var rejectResult = await capabilityService.RejectDeliveryAgentAsync(regResult.Value, await TestAdmin.AddAsync(provider));
         Assert.True(rejectResult.IsSuccess);
 
         await using var freshProvider = await CreateServiceProviderAsync(database.ConnectionString);
@@ -220,6 +221,8 @@ public sealed class CapabilityRoleDriftTests
         })
             .AddRoles<IdentityRole<int>>()
             .AddEntityFrameworkStores<TalabatDbContext>();
+        services.AddScoped<Talabat.Domain.Interfaces.IRecordEntryRepository, Talabat.Infrastructure.Persistence.Repositories.RecordEntryRepository>();
+        services.AddSingleton<Talabat.Application.Abstractions.IClock, Talabat.Infrastructure.Time.SystemClock>();
         services.AddScoped<IUserCapabilityService, UserCapabilityService>();
         var provider = services.BuildServiceProvider();
 
@@ -236,7 +239,7 @@ public sealed class CapabilityRoleDriftTests
                 await roleManager.DeleteAsync(deliveryRole);
         }
 
-        var approveResult = await capabilityService(provider).ApproveDeliveryAgentAsync(userId);
+        var approveResult = await capabilityService(provider).ApproveDeliveryAgentAsync(userId, await TestAdmin.AddAsync(provider));
         Assert.False(approveResult.IsSuccess);
 
         await using var freshProvider = await CreateServiceProviderAsync(database.ConnectionString);
@@ -248,6 +251,9 @@ public sealed class CapabilityRoleDriftTests
         Assert.False(await userManager.IsInRoleAsync(user, "DeliveryAgent"));
         Assert.Equal(AgentApprovalStatus.PendingApproval, user.AgentApprovalStatus);
         Assert.Null(user.DeliveryAgentStatus);
+
+        // P8-T2, ADR-0003: the entry was saved before the role failed, so only the rollback removes it.
+        Assert.Empty(await freshProvider.GetRequiredService<TalabatDbContext>().RecordEntries.ToListAsync());
     }
 
     private static IUserCapabilityService capabilityService(ServiceProvider provider)
@@ -269,6 +275,8 @@ public sealed class CapabilityRoleDriftTests
         })
             .AddRoles<IdentityRole<int>>()
             .AddEntityFrameworkStores<TalabatDbContext>();
+        services.AddScoped<Talabat.Domain.Interfaces.IRecordEntryRepository, Talabat.Infrastructure.Persistence.Repositories.RecordEntryRepository>();
+        services.AddSingleton<Talabat.Application.Abstractions.IClock, Talabat.Infrastructure.Time.SystemClock>();
         services.AddScoped<IUserCapabilityService, UserCapabilityService>();
         var provider = services.BuildServiceProvider();
 

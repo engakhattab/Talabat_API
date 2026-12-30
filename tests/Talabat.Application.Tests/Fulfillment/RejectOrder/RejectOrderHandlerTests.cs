@@ -29,7 +29,7 @@ public sealed class RejectOrderHandlerTests
     public async Task Reject_from_awaiting_restaurant_records_the_reason_and_saves()
     {
         var result = await CreateHandler().Handle(new RejectOrderCommand(
-            1, new FulfillmentActor.Admin(), FulfillmentReasonCode.ItemsUnavailable, "No more koshari"));
+            1, new FulfillmentActor.Admin(TestData.AdminId), FulfillmentReasonCode.ItemsUnavailable, "No more koshari"));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(new RejectedOrder(1, FulfillmentReasonCode.ItemsUnavailable, RejectedAt), result.Value);
@@ -48,7 +48,7 @@ public sealed class RejectOrderHandlerTests
         fulfillment.Accept(1, TestData.UtcNow.AddMinutes(1));
 
         var result = await CreateHandler().Handle(new RejectOrderCommand(
-            1, new FulfillmentActor.Admin(), FulfillmentReasonCode.RestaurantBusy, Note: null));
+            1, new FulfillmentActor.Admin(TestData.AdminId), FulfillmentReasonCode.RestaurantBusy, Note: null));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCategory.Conflict, result.Error!.Category);
@@ -67,7 +67,7 @@ public sealed class RejectOrderHandlerTests
         string expectedCode)
     {
         var result = await CreateHandler().Handle(new RejectOrderCommand(
-            1, new FulfillmentActor.Admin(), reasonCode, note));
+            1, new FulfillmentActor.Admin(TestData.AdminId), reasonCode, note));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCategory.Validation, result.Error!.Category);
@@ -80,7 +80,7 @@ public sealed class RejectOrderHandlerTests
     public async Task Reject_unknown_order_returns_not_found()
     {
         var result = await CreateHandler().Handle(new RejectOrderCommand(
-            404, new FulfillmentActor.Admin(), FulfillmentReasonCode.RestaurantBusy, Note: null));
+            404, new FulfillmentActor.Admin(TestData.AdminId), FulfillmentReasonCode.RestaurantBusy, Note: null));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCategory.NotFound, result.Error!.Category);
@@ -102,6 +102,7 @@ public sealed class RejectOrderHandlerTests
 
     private RejectOrderHandler CreateHandler()
     {
-        return new RejectOrderHandler(_fulfillments, new FakeClock { UtcNow = RejectedAt }, _unitOfWork);
+        return new RejectOrderHandler(
+            _fulfillments, new FakeRecordEntryRepository(), new FakeClock { UtcNow = RejectedAt }, _unitOfWork);
     }
 }

@@ -47,6 +47,7 @@ using Talabat.Application.Ordering.CancelOrder;
 using Talabat.Application.Ordering.Checkout;
 using Talabat.Application.Ordering.GetOrderDetails;
 using Talabat.Application.Ordering.GetOrderHistory;
+using Talabat.Application.RecordEntries;
 using Talabat.Domain.DomainServices.Checkout;
 using Talabat.Domain.DomainServices.DeliveryManagement;
 
@@ -147,6 +148,9 @@ public static class DependencyInjection
         services.AddScoped<UpdateProductHandler>();
         services.AddScoped<SetProductAvailabilityHandler>();
         services.AddScoped<RemoveProductHandler>();
+
+        // The Record
+        services.AddScoped<BrowseRecordHandler>();
 
         // Domain Services
         services.AddScoped<CheckoutDomainService>();

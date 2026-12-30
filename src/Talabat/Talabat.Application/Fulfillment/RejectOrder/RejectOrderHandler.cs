@@ -1,5 +1,6 @@
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
+using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
 
@@ -9,15 +10,18 @@ namespace Talabat.Application.Fulfillment.RejectOrder;
 public sealed class RejectOrderHandler
 {
     private readonly IOrderFulfillmentRepository _fulfillmentRepository;
+    private readonly IRecordEntryRepository _records;
     private readonly IClock _clock;
     private readonly IUnitOfWork _unitOfWork;
 
     public RejectOrderHandler(
         IOrderFulfillmentRepository fulfillmentRepository,
+        IRecordEntryRepository records,
         IClock clock,
         IUnitOfWork unitOfWork)
     {
         _fulfillmentRepository = fulfillmentRepository ?? throw new ArgumentNullException(nameof(fulfillmentRepository));
+        _records = records ?? throw new ArgumentNullException(nameof(records));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
@@ -50,6 +54,14 @@ public sealed class RejectOrderHandler
             return UseCaseResult<RejectedOrder>.Failure(DomainExceptionMapper.Map(exception));
         }
 
+        await _records.AddIfAdminAsync(
+            command.Actor,
+            RecordAction.OrderRejected,
+            now,
+            new RecordSubject(fulfillment.OrderId, RestaurantId: fulfillment.RestaurantId),
+            cancellationToken,
+            fulfillment.ReasonCode,
+            fulfillment.ReasonNote);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return UseCaseResult<RejectedOrder>.Success(new RejectedOrder(fulfillment.OrderId, fulfillment.ReasonCode!.Value, now));

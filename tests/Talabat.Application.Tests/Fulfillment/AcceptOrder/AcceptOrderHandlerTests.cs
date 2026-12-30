@@ -33,7 +33,7 @@ public sealed class AcceptOrderHandlerTests
     [Fact]
     public async Task Accept_creates_pending_delivery_with_pickup_snapshot_in_one_transaction()
     {
-        var result = await CreateHandler().Handle(new AcceptOrderCommand(1, new FulfillmentActor.Admin()));
+        var result = await CreateHandler().Handle(new AcceptOrderCommand(1, new FulfillmentActor.Admin(TestData.AdminId)));
 
         Assert.True(result.IsSuccess);
 
@@ -57,7 +57,8 @@ public sealed class AcceptOrderHandlerTests
 
         Assert.Equal(new AcceptedOrder(1, delivery.Id, AcceptedAt), result.Value);
         Assert.Equal(1, _unitOfWork.TransactionCount);
-        Assert.Equal(1, _unitOfWork.SaveChangesInsideTransactionCount);
+        // The delivery, then the Record entry that names it.
+        Assert.Equal(2, _unitOfWork.SaveChangesInsideTransactionCount);
         Assert.Equal(_unitOfWork.SaveChangesCount, _unitOfWork.SaveChangesInsideTransactionCount);
     }
 
@@ -69,7 +70,7 @@ public sealed class AcceptOrderHandlerTests
         var restaurant = _restaurants.Restaurants.Single();
         restaurant.UpdatePickupDetails("Renamed Before Accept", new Address("2 New Pickup Street", "Giza", "2", "1"));
 
-        var result = await CreateHandler().Handle(new AcceptOrderCommand(1, new FulfillmentActor.Admin()));
+        var result = await CreateHandler().Handle(new AcceptOrderCommand(1, new FulfillmentActor.Admin(TestData.AdminId)));
         restaurant.UpdatePickupDetails("Renamed After Accept", new Address("3 Later Street", "Alexandria", "3"));
 
         Assert.True(result.IsSuccess);
@@ -86,7 +87,7 @@ public sealed class AcceptOrderHandlerTests
     public async Task Accept_twice_conflicts()
     {
         var handler = CreateHandler();
-        var command = new AcceptOrderCommand(1, new FulfillmentActor.Admin());
+        var command = new AcceptOrderCommand(1, new FulfillmentActor.Admin(TestData.AdminId));
 
         var first = await handler.Handle(command);
         var second = await handler.Handle(command);
@@ -101,7 +102,7 @@ public sealed class AcceptOrderHandlerTests
     [Fact]
     public async Task Accept_unknown_order_returns_not_found()
     {
-        var result = await CreateHandler().Handle(new AcceptOrderCommand(404, new FulfillmentActor.Admin()));
+        var result = await CreateHandler().Handle(new AcceptOrderCommand(404, new FulfillmentActor.Admin(TestData.AdminId)));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCategory.NotFound, result.Error!.Category);
@@ -141,6 +142,7 @@ public sealed class AcceptOrderHandlerTests
             _fulfillments,
             _deliveries,
             _restaurants,
+            new FakeRecordEntryRepository(),
             new FakeClock { UtcNow = AcceptedAt },
             _unitOfWork);
     }

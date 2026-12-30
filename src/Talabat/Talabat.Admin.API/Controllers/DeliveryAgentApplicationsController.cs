@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Talabat.Admin.API.Auth;
 using Talabat.Admin.API.Contracts.DeliveryAgentApplications;
 using Talabat.Api.Shared.Extensions;
@@ -18,13 +19,16 @@ public sealed class DeliveryAgentApplicationsController : ControllerBase
 {
     private readonly ListDeliveryAgentApplicationsHandler _listHandler;
     private readonly GetDeliveryAgentApplicationHandler _getHandler;
+    private readonly ICurrentUser _currentUser;
     private readonly IUserCapabilityService _capabilityService;
 
     public DeliveryAgentApplicationsController(
+        ICurrentUser currentUser,
         ListDeliveryAgentApplicationsHandler listHandler,
         GetDeliveryAgentApplicationHandler getHandler,
         IUserCapabilityService capabilityService)
     {
+        _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _listHandler = listHandler ?? throw new ArgumentNullException(nameof(listHandler));
         _getHandler = getHandler ?? throw new ArgumentNullException(nameof(getHandler));
         _capabilityService = capabilityService ?? throw new ArgumentNullException(nameof(capabilityService));
@@ -70,7 +74,12 @@ public sealed class DeliveryAgentApplicationsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Approve(int userId, CancellationToken cancellationToken)
     {
-        var result = await _capabilityService.ApproveDeliveryAgentAsync(userId, cancellationToken);
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _capabilityService.ApproveDeliveryAgentAsync(userId, adminId, cancellationToken);
         return result.ToActionResult(id => Ok(new ApplicationActionResponse(id, AgentApprovalStatus.Approved.ToString())));
     }
 
@@ -82,19 +91,34 @@ public sealed class DeliveryAgentApplicationsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Reject(int userId, CancellationToken cancellationToken)
     {
-        var result = await _capabilityService.RejectDeliveryAgentAsync(userId, cancellationToken);
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _capabilityService.RejectDeliveryAgentAsync(userId, adminId, cancellationToken);
         return result.ToActionResult(id => Ok(new ApplicationActionResponse(id, AgentApprovalStatus.Rejected.ToString())));
     }
 
     [HttpPost("{userId:int}/suspend", Name = "SuspendDeliveryAgent")]
     [ProducesResponseType<DeliveryAgentStatusActionResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Suspend(int userId, CancellationToken cancellationToken)
+    public async Task<IActionResult> Suspend(
+        int userId,
+        // Allowed empty, so that a request with no body is told a note is required, not that its type is wrong.
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SuspendDeliveryAgentRequest? request,
+        CancellationToken cancellationToken)
     {
-        var result = await _capabilityService.SuspendDeliveryAgentAsync(userId, cancellationToken);
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _capabilityService.SuspendDeliveryAgentAsync(userId, adminId, request?.Note, cancellationToken);
         return result.ToActionResult(id => Ok(new DeliveryAgentStatusActionResponse(id, DeliveryAgentStatus.Suspended.ToString())));
     }
 
@@ -106,7 +130,12 @@ public sealed class DeliveryAgentApplicationsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Reactivate(int userId, CancellationToken cancellationToken)
     {
-        var result = await _capabilityService.ReactivateDeliveryAgentAsync(userId, cancellationToken);
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _capabilityService.ReactivateDeliveryAgentAsync(userId, adminId, cancellationToken);
         return result.ToActionResult(id => Ok(new DeliveryAgentStatusActionResponse(id, DeliveryAgentStatus.Offline.ToString())));
     }
 

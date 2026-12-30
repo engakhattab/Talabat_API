@@ -62,10 +62,8 @@ internal sealed class E2EStaffFixtures
 
             if (!admin.UserType.HasFlag(UserType.Admin))
             {
-                // There is no domain operation that grants Admin (docs/admin-first-user-bootstrap.md is a manual
-                // database step); this dev-only fixture performs that same step for its own marker-owned account.
-                _dbContext.Entry(admin).Property(user => user.UserType).CurrentValue =
-                    admin.UserType | UserType.Admin;
+                // The first-Admin command refuses a second Admin; this dev-only fixture grants it to its own account anyway.
+                admin.GrantAdmin();
             }
 
             await EnsureRoleAsync(admin, IdentityRoleNames.Admin, "admin");

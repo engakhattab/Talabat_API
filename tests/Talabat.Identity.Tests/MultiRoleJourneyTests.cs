@@ -19,6 +19,7 @@ using Talabat.Identity.Tests.Infrastructure;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence;
 using Xunit;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Identity.Tests;
 
@@ -38,7 +39,7 @@ public sealed class MultiRoleJourneyTests : IAsyncLifetime
     [Fact]
     public async Task Approved_agent_granted_customer_has_both_flags_roles_and_one_ID()
     {
-        var factory = new IdentityWebApplicationFactory();
+        var factory = new IdentityWebApplicationFactory(_fixture);
         await factory.InitializeAsync();
 
         try
@@ -65,7 +66,7 @@ public sealed class MultiRoleJourneyTests : IAsyncLifetime
             using (var scope = factory.Factory.Services.CreateScope())
             {
                 var capabilityService = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
-                var result = await capabilityService.ApproveDeliveryAgentAsync(userId);
+                var result = await capabilityService.ApproveDeliveryAgentAsync(userId, await TestAdmin.AddAsync(scope.ServiceProvider));
                 Assert.True(result.IsSuccess, $"ApproveDeliveryAgent failed: {result.Error?.Message ?? "unknown"}");
             }
 
@@ -115,7 +116,7 @@ public sealed class MultiRoleJourneyTests : IAsyncLifetime
     [Fact]
     public async Task Multi_role_journey_preserves_one_integer_ID()
     {
-        var factory = new IdentityWebApplicationFactory();
+        var factory = new IdentityWebApplicationFactory(_fixture);
         await factory.InitializeAsync();
 
         try
@@ -141,7 +142,7 @@ public sealed class MultiRoleJourneyTests : IAsyncLifetime
             using (var scope = factory.Factory.Services.CreateScope())
             {
                 var capabilityService = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
-                await capabilityService.ApproveDeliveryAgentAsync(userId);
+                await capabilityService.ApproveDeliveryAgentAsync(userId, await TestAdmin.AddAsync(scope.ServiceProvider));
                 await capabilityService.GrantCustomerCapabilityAsync(userId, "Journey Agent", 25, null);
             }
 

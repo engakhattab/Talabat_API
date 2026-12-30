@@ -45,8 +45,6 @@ public sealed class OrderLifecycleEndToEndTests
         "e2e.lifecycle.agent@talabat.test",
         Password);
 
-    private static readonly FulfillmentActor Admin = new FulfillmentActor.Admin();
-
     private readonly SqlServerDatabaseFixture _fixture;
 
     public OrderLifecycleEndToEndTests(SqlServerDatabaseFixture fixture)
@@ -70,7 +68,7 @@ public sealed class OrderLifecycleEndToEndTests
         Assert.Null(await FindPendingDeliveryAsync(provider, agentId, orderId));
 
         Succeeded(await Step(provider, s => s.GetRequiredService<AcceptOrderHandler>()
-            .Handle(new AcceptOrderCommand(orderId, Admin))));
+            .Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Admin(prepared.Admin!.Id)))));
         await AssertCustomerSeesAsync(
             provider, customerId, orderId, CustomerOrderStatus.Accepted, agentAssigned: false);
 
@@ -82,7 +80,7 @@ public sealed class OrderLifecycleEndToEndTests
             provider, customerId, orderId, CustomerOrderStatus.Accepted, agentAssigned: true);
 
         Succeeded(await Step(provider, s => s.GetRequiredService<StartPreparingHandler>()
-            .Handle(new StartPreparingCommand(orderId, Admin))));
+            .Handle(new StartPreparingCommand(orderId, new FulfillmentActor.Admin(prepared.Admin!.Id)))));
         await AssertCustomerSeesAsync(
             provider, customerId, orderId, CustomerOrderStatus.Preparing, agentAssigned: true);
 
@@ -97,7 +95,7 @@ public sealed class OrderLifecycleEndToEndTests
             provider, customerId, orderId, CustomerOrderStatus.Preparing, agentAssigned: true);
 
         Succeeded(await Step(provider, s => s.GetRequiredService<MarkReadyHandler>()
-            .Handle(new MarkReadyCommand(orderId, Admin))));
+            .Handle(new MarkReadyCommand(orderId, new FulfillmentActor.Admin(prepared.Admin!.Id)))));
         await AssertCustomerSeesAsync(
             provider, customerId, orderId, CustomerOrderStatus.ReadyForPickup, agentAssigned: true);
 
@@ -131,7 +129,7 @@ public sealed class OrderLifecycleEndToEndTests
         var (customerId, orderId) = await PlaceOrderAsync(provider, prepared);
 
         Succeeded(await Step(provider, s => s.GetRequiredService<AcceptOrderHandler>()
-            .Handle(new AcceptOrderCommand(orderId, Admin))));
+            .Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Admin(prepared.Admin!.Id)))));
         var deliveryId = (await FindPendingDeliveryAsync(provider, firstAgentId, orderId))!.Id;
         Succeeded(await Step(provider, s => s.GetRequiredService<AssignDeliveryAgentHandler>()
             .Handle(new AssignDeliveryCommand(deliveryId, firstAgentId))));
@@ -169,7 +167,7 @@ public sealed class OrderLifecycleEndToEndTests
             provider, customerId, orderId, CustomerOrderStatus.Accepted, agentAssigned: true);
 
         Succeeded(await Step(provider, s => s.GetRequiredService<MarkReadyHandler>()
-            .Handle(new MarkReadyCommand(orderId, Admin))));
+            .Handle(new MarkReadyCommand(orderId, new FulfillmentActor.Admin(prepared.Admin!.Id)))));
         Succeeded(await Step(provider, s => s.GetRequiredService<ArrivedAtRestaurantHandler>()
             .Handle(new ArrivedAtRestaurantCommand(deliveryId, secondAgentId))));
         Succeeded(await Step(provider, s => s.GetRequiredService<PickUpOrderHandler>()

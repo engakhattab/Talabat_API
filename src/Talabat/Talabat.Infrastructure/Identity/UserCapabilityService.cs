@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
+using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.Exceptions;
+using Talabat.Domain.Interfaces;
 using Talabat.Infrastructure.Persistence;
 
 namespace Talabat.Infrastructure.Identity;
@@ -14,11 +16,19 @@ public sealed class UserCapabilityService : IUserCapabilityService
 {
     private readonly TalabatDbContext _dbContext;
     private readonly UserManager<User> _userManager;
+    private readonly IRecordEntryRepository _records;
+    private readonly IClock _clock;
 
-    public UserCapabilityService(TalabatDbContext dbContext, UserManager<User> userManager)
+    public UserCapabilityService(
+        TalabatDbContext dbContext,
+        UserManager<User> userManager,
+        IRecordEntryRepository records,
+        IClock clock)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
+        _records = records ?? throw new ArgumentNullException(nameof(records));
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
     public async Task<UseCaseResult<int>> RegisterCustomerAsync(
@@ -306,6 +316,7 @@ public sealed class UserCapabilityService : IUserCapabilityService
 
     public async Task<UseCaseResult<int>> ApproveDeliveryAgentAsync(
         int userId,
+        int adminId,
         CancellationToken ct = default)
     {
         try
@@ -323,6 +334,7 @@ public sealed class UserCapabilityService : IUserCapabilityService
             }
 
             user.ApproveDeliveryAgentApplication();
+            await RecordAsync(adminId, RecordAction.ApplicationApproved, userId, ct);
             await _dbContext.SaveChangesAsync(ct);
 
             IdentityResult roleResult;
@@ -377,6 +389,7 @@ public sealed class UserCapabilityService : IUserCapabilityService
 
     public async Task<UseCaseResult<int>> RejectDeliveryAgentAsync(
         int userId,
+        int adminId,
         CancellationToken ct = default)
     {
         try
@@ -394,6 +407,7 @@ public sealed class UserCapabilityService : IUserCapabilityService
             }
 
             user.RejectDeliveryAgentApplication();
+            await RecordAsync(adminId, RecordAction.ApplicationRejected, userId, ct);
             await _dbContext.SaveChangesAsync(ct);
 
             var roleResult = await SynchronizeCapabilityRolesAsync(user);
@@ -429,16 +443,102 @@ public sealed class UserCapabilityService : IUserCapabilityService
 
     public async Task<UseCaseResult<int>> SuspendDeliveryAgentAsync(
         int userId,
+        int adminId,
+        string? note,
         CancellationToken ct = default)
     {
-        return await ChangeDeliveryAgentStatusAsync(userId, user => user.Suspend(), ct);
+        // Refused before the user is loaded, so a missing note is the answer also for an unknown user or a busy agent.
+        try
+        {
+            RecordEntry.NormalizeNote(RecordAction.AgentSuspended, note);
+        }
+        catch (DomainException ex)
+        {
+            return UseCaseResult<int>.Failure(DomainExceptionMapper.Map(ex));
+        }
+
+        return await ChangeDeliveryAgentStatusAsync(
+            userId, user => user.Suspend(), adminId, RecordAction.AgentSuspended, note, ct);
     }
 
     public async Task<UseCaseResult<int>> ReactivateDeliveryAgentAsync(
         int userId,
+        int adminId,
         CancellationToken ct = default)
     {
-        return await ChangeDeliveryAgentStatusAsync(userId, user => user.Reactivate(), ct);
+        return await ChangeDeliveryAgentStatusAsync(
+            userId, user => user.Reactivate(), adminId, RecordAction.AgentReactivated, note: null, ct);
+    }
+
+    public async Task<UseCaseResult<int>> BootstrapFirstAdminAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+
+        try
+        {
+            var transaction = await EnsureTransactionAsync(ct);
+
+            var hasActiveAdmin = await _userManager.Users.AnyAsync(
+                u => u.UserType.HasFlag(UserType.Admin) && u.IsActive && !u.IsDeleted, ct);
+            if (hasActiveAdmin)
+            {
+                await RollbackAsync(transaction);
+                return UseCaseResult<int>.Failure(new ApplicationError(
+                    ApplicationErrorCodes.ActiveAdminExists,
+                    ApplicationErrorCategory.Conflict,
+                    "An active Admin already exists; further Admins are not made from the command line."));
+            }
+
+            var normalizedEmail = _userManager.NormalizeEmail(email);
+            var user = await _userManager.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
+            if (user is null || !user.IsActive || user.IsDeleted)
+            {
+                await RollbackAsync(transaction);
+                return UseCaseResult<int>.Failure(new ApplicationError(
+                    ApplicationErrorCodes.UserNotFound,
+                    ApplicationErrorCategory.NotFound,
+                    "No active account has this email."));
+            }
+
+            user.GrantAdmin();
+            await _records.AddAsync(
+                RecordEntry.ByOperator(RecordAction.AdminGranted, _clock.UtcNow, new RecordSubject(PersonId: user.Id)),
+                ct);
+            await _dbContext.SaveChangesAsync(ct);
+
+            IdentityResult roleResult;
+            try
+            {
+                roleResult = await SynchronizeCapabilityRolesAsync(user);
+            }
+            catch (InvalidOperationException ex)
+            {
+                await RollbackAsync(transaction);
+                return UseCaseResult<int>.Failure(new ApplicationError(
+                    ApplicationErrorCodes.IdentityOperationFailed, ApplicationErrorCategory.Conflict, ex.Message));
+            }
+
+            if (roleResult.Succeeded)
+            {
+                roleResult = await _userManager.UpdateSecurityStampAsync(user);
+            }
+
+            if (!roleResult.Succeeded)
+            {
+                await RollbackAsync(transaction);
+                return UseCaseResult<int>.Failure(MapIdentityErrors(roleResult, ApplicationErrorCategory.Conflict));
+            }
+
+            await CommitOrReleaseAsync(transaction);
+            return UseCaseResult<int>.Success(user.Id);
+        }
+        catch
+        {
+            await RollbackAfterExceptionAsync();
+            throw;
+        }
     }
 
     public async Task<UseCaseResult<int>> DeactivateUserAsync(
@@ -560,6 +660,12 @@ public sealed class UserCapabilityService : IUserCapabilityService
         }
     }
 
+    /// <summary>Adds the entry to the change being made; the next save writes both, inside the same transaction.</summary>
+    private Task RecordAsync(int adminId, RecordAction action, int personId, CancellationToken ct, string? note = null) =>
+        _records.AddAsync(
+            RecordEntry.ByAdmin(adminId, action, _clock.UtcNow, new RecordSubject(PersonId: personId), note: note),
+            ct);
+
     private async Task<IDbContextTransaction> EnsureTransactionAsync(CancellationToken ct)
     {
         if (_dbContext.Database.CurrentTransaction is not null)
@@ -579,6 +685,9 @@ public sealed class UserCapabilityService : IUserCapabilityService
     private async Task<UseCaseResult<int>> ChangeDeliveryAgentStatusAsync(
         int userId,
         Action<User> change,
+        int adminId,
+        RecordAction action,
+        string? note,
         CancellationToken ct)
     {
         try
@@ -594,6 +703,7 @@ public sealed class UserCapabilityService : IUserCapabilityService
             }
 
             change(user);
+            await RecordAsync(adminId, action, user.Id, ct, note);
             await _dbContext.SaveChangesAsync(ct);
             await CommitOrReleaseAsync(transaction);
             return UseCaseResult<int>.Success(user.Id);

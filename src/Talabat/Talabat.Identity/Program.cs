@@ -7,6 +7,14 @@ using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence;
 using Talabat.Infrastructure.Development.E2E;
 
+var bootstrapCommand = BootstrapAdminCommand.Parse(args);
+if (bootstrapCommand.Error is not null)
+{
+    Console.Error.WriteLine($"Admin bootstrap failed [invalid_command]: {bootstrapCommand.Error}");
+    Environment.ExitCode = 2;
+    return;
+}
+
 var e2eCommand = E2EProvisioningCommand.Parse(args);
 if (e2eCommand.IsRequested && e2eCommand.Error is not null)
 {
@@ -17,7 +25,7 @@ if (e2eCommand.IsRequested && e2eCommand.Error is not null)
 
 var builder = WebApplication.CreateBuilder(args);
 
-if (e2eCommand.IsRequested)
+if (e2eCommand.IsRequested || bootstrapCommand.IsRequested)
 {
     builder.Logging.ClearProviders();
 }
@@ -114,6 +122,12 @@ else
 }
 
 var app = builder.Build();
+
+if (bootstrapCommand.IsRequested)
+{
+    Environment.ExitCode = await bootstrapCommand.RunAsync(app.Services, Console.Out, Console.Error);
+    return;
+}
 
 if (e2eCommand.Operation is not null)
 {

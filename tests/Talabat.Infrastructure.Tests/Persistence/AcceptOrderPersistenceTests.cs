@@ -6,6 +6,7 @@ using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Infrastructure.Tests.Persistence;
 
@@ -27,6 +28,7 @@ public sealed class AcceptOrderPersistenceTests
         await using var provider = InfrastructureTestServices.CreateServiceProvider(database.ConnectionString);
         var setupContext = provider.GetRequiredService<TalabatDbContext>();
         var customer = await PersistenceTestData.AddCustomerAsync(setupContext);
+        var adminId = await TestAdmin.AddAsync(setupContext);
         var order = await PersistenceTestData.AddOrderAsync(setupContext, customer.Id);
         await setupContext.OrderFulfillments.AddAsync(
             new OrderFulfillment(order.Id, order.RestaurantId, PersistenceTestData.Now, TimeSpan.FromMinutes(10)));
@@ -52,11 +54,12 @@ public sealed class AcceptOrderPersistenceTests
                 services.GetRequiredService<IOrderFulfillmentRepository>(),
                 services.GetRequiredService<IDeliveryRepository>(),
                 services.GetRequiredService<IRestaurantRepository>(),
+                services.GetRequiredService<IRecordEntryRepository>(),
                 new FixedClock(PersistenceTestData.Now.AddMinutes(2)),
                 services.GetRequiredService<IUnitOfWork>());
 
             await Assert.ThrowsAsync<ConcurrencyConflictException>(() =>
-                handler.Handle(new AcceptOrderCommand(order.Id, new FulfillmentActor.Admin())));
+                handler.Handle(new AcceptOrderCommand(order.Id, new FulfillmentActor.Admin(adminId))));
         }
 
         await using var verificationContext = database.CreateContext();

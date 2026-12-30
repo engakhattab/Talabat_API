@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Talabat.Admin.API.Auth;
 using Talabat.Admin.API.Contracts.Orders;
 using Talabat.Api.Shared.Extensions;
+using Talabat.Application.Abstractions;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.Fulfillment;
 using Talabat.Application.Fulfillment.AcceptOrder;
@@ -23,6 +24,7 @@ namespace Talabat.Admin.API.Controllers;
 [Produces("application/json")]
 public sealed class OrdersController : ControllerBase
 {
+    private readonly ICurrentUser _currentUser;
     private readonly AcceptOrderHandler _acceptHandler;
     private readonly StartPreparingHandler _startPreparingHandler;
     private readonly MarkReadyHandler _markReadyHandler;
@@ -31,6 +33,7 @@ public sealed class OrdersController : ControllerBase
     private readonly CancelFulfillmentHandler _cancelHandler;
 
     public OrdersController(
+        ICurrentUser currentUser,
         AcceptOrderHandler acceptHandler,
         StartPreparingHandler startPreparingHandler,
         MarkReadyHandler markReadyHandler,
@@ -38,6 +41,7 @@ public sealed class OrdersController : ControllerBase
         ReleaseDeliveryHandler releaseDeliveryHandler,
         CancelFulfillmentHandler cancelHandler)
     {
+        _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
         _startPreparingHandler = startPreparingHandler ?? throw new ArgumentNullException(nameof(startPreparingHandler));
         _markReadyHandler = markReadyHandler ?? throw new ArgumentNullException(nameof(markReadyHandler));
@@ -54,8 +58,13 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Accept(int orderId, CancellationToken cancellationToken)
     {
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
         var result = await _acceptHandler.Handle(
-            new AcceptOrderCommand(orderId, new FulfillmentActor.Admin()),
+            new AcceptOrderCommand(orderId, new FulfillmentActor.Admin(adminId)),
             cancellationToken);
 
         return result.ToActionResult(accepted => Ok(new AcceptOrderResponse(
@@ -83,8 +92,13 @@ public sealed class OrdersController : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
         var result = await _rejectHandler.Handle(
-            new RejectOrderCommand(orderId, new FulfillmentActor.Admin(), request.ReasonCode, request.Note),
+            new RejectOrderCommand(orderId, new FulfillmentActor.Admin(adminId), request.ReasonCode, request.Note),
             cancellationToken);
 
         return result.ToActionResult(rejected => Ok(new RejectOrderResponse(
@@ -112,8 +126,13 @@ public sealed class OrdersController : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
         var result = await _cancelHandler.Handle(
-            new CancelFulfillmentCommand(orderId, new FulfillmentActor.Admin(), request.ReasonCode, request.Note),
+            new CancelFulfillmentCommand(orderId, new FulfillmentActor.Admin(adminId), request.ReasonCode, request.Note),
             cancellationToken);
 
         return result.ToActionResult(cancelled => Ok(new CancelOrderResponse(
@@ -132,8 +151,13 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> StartPreparing(int orderId, CancellationToken cancellationToken)
     {
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
         var result = await _startPreparingHandler.Handle(
-            new StartPreparingCommand(orderId, new FulfillmentActor.Admin()),
+            new StartPreparingCommand(orderId, new FulfillmentActor.Admin(adminId)),
             cancellationToken);
 
         return result.ToActionResult(preparing => Ok(new StartPreparingResponse(
@@ -150,8 +174,13 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> MarkReady(int orderId, CancellationToken cancellationToken)
     {
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
         var result = await _markReadyHandler.Handle(
-            new MarkReadyCommand(orderId, new FulfillmentActor.Admin()),
+            new MarkReadyCommand(orderId, new FulfillmentActor.Admin(adminId)),
             cancellationToken);
 
         return result.ToActionResult(ready => Ok(new MarkReadyResponse(
@@ -172,8 +201,13 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ReleaseAgent(int orderId, CancellationToken cancellationToken)
     {
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
         var result = await _releaseDeliveryHandler.Handle(
-            new ReleaseDeliveryCommand.ByAdmin(orderId),
+            new ReleaseDeliveryCommand.ByAdmin(orderId, adminId),
             cancellationToken);
 
         return result.ToActionResult(released => Ok(new ReleaseAgentResponse(

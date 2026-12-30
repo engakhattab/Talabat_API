@@ -196,6 +196,15 @@ public sealed class User : IdentityUser<int>, Common.Abstractions.IAuditable, Co
         UserType |= UserType.RestaurantOwner;
     }
 
+    /// <summary>
+    /// Grants the Admin capability. Idempotent. Apply it only through a path that keeps the role and security stamp
+    /// in step (<c>IUserCapabilityService.BootstrapFirstAdminAsync</c>, or the dev-only E2E fixtures).
+    /// </summary>
+    public void GrantAdmin()
+    {
+        UserType |= UserType.Admin;
+    }
+
     public void ApproveDeliveryAgentApplication()
     {
         if (AgentApprovalStatus != AgentApproval.PendingApproval)

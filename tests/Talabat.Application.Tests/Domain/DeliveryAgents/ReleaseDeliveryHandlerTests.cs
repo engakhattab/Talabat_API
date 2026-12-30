@@ -41,7 +41,7 @@ public sealed class ReleaseDeliveryHandlerTests
         var fixture = new Fixture();
         var delivery = fixture.AddAssignedDelivery(arrived: false);
 
-        var result = await fixture.Handler.Handle(new ReleaseDeliveryCommand.ByAdmin(OrderId));
+        var result = await fixture.Handler.Handle(new ReleaseDeliveryCommand.ByAdmin(OrderId, TestData.AdminId));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(new ReleasedDelivery(DeliveryId, OrderId, AgentId), result.Value);
@@ -87,7 +87,7 @@ public sealed class ReleaseDeliveryHandlerTests
         var fixture = new Fixture();
         fixture.AddPendingDelivery();
 
-        var result = await fixture.Handler.Handle(new ReleaseDeliveryCommand.ByAdmin(OrderId));
+        var result = await fixture.Handler.Handle(new ReleaseDeliveryCommand.ByAdmin(OrderId, TestData.AdminId));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCategory.Conflict, result.Error!.Category);
@@ -100,7 +100,7 @@ public sealed class ReleaseDeliveryHandlerTests
     {
         var fixture = new Fixture();
 
-        var result = await fixture.Handler.Handle(new ReleaseDeliveryCommand.ByAdmin(OrderId));
+        var result = await fixture.Handler.Handle(new ReleaseDeliveryCommand.ByAdmin(OrderId, TestData.AdminId));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCategory.NotFound, result.Error!.Category);
@@ -121,6 +121,7 @@ public sealed class ReleaseDeliveryHandlerTests
                 _deliveries,
                 _users,
                 new DeliveryAssignmentDomainService(),
+                new FakeRecordEntryRepository(),
                 UnitOfWork,
                 new FakeClock { UtcNow = Now.AddMinutes(10) });
         }

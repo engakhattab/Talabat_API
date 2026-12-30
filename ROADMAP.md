@@ -386,7 +386,7 @@ copy + client regeneration (own commit), then frontend screens.
 | `PROJECT_IMPLEMENTATION_ROADMAP.md` | Historical (2026-07); superseded |
 | `docs/delivery-backend-readiness-plan.md` | Blueprint for Phase 4 (its Phases 1–4 are done) |
 | `docs/restaurant-owner-and-admin-api-implementation-plan.md` | Blueprint for Phases 6 and 8 (lifecycle parts superseded by `specs/011-order-lifecycle/design.md`; its §16 puts off analytics, but the figures in the [Phase 8 plan](#phase-8-plan) are in scope; for Phase 8 superseded where it differs by `specs/014-admin-operations/design.md`) |
-| `docs/admin-first-user-bootstrap.md` | Current manual procedure; replaced by the Phase 8 CLI |
+| `docs/admin-first-user-bootstrap.md` | How to make the first Admin with `--bootstrap-admin` (P8-T2) |
 | Frontend `docs/talabat-delivery-frontend-roadmap.md` | Blueprint for Phase 5; superseded where it differs by frontend `specs/007-delivery-agent-app/design.md` |
 | Frontend `docs/design/otlob-design-report-2026-12.md` | What every screen looks like; part of the UI's source of truth (frontend ADR-0003) |
 | Frontend `talabat-web/DESIGN.md` | Values and rules for UI code; the other part of the source of truth |

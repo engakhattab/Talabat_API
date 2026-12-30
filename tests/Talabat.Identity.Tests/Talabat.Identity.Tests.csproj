@@ -21,4 +21,9 @@
     <ProjectReference Include="..\..\src\Talabat\Talabat.Infrastructure\Talabat.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/RefusingRecord.cs" Link="Shared/RefusingRecord.cs" />
+    <Compile Include="../Shared/TestAdmin.cs" Link="Shared/TestAdmin.cs" />
+  </ItemGroup>
+
 </Project>

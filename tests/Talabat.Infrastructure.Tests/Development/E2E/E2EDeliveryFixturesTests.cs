@@ -200,7 +200,7 @@ public sealed class E2EDeliveryFixturesTests
     {
         await using var database = await _fixture.CreateDatabaseAsync();
         await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, Accounts);
-        await E2ETestHost.PrepareAsync(provider);
+        var prepared = await E2ETestHost.PrepareAsync(provider);
         var result = await PrepareDeliveryAsync(provider);
 
         // Simulate a run interrupted after the first order: only one fixture order is left active.
@@ -209,7 +209,7 @@ public sealed class E2EDeliveryFixturesTests
             var cancelled = await scope.ServiceProvider.GetRequiredService<CancelFulfillmentHandler>().Handle(
                 new CancelFulfillmentCommand(
                     result.Orders.ReadyForPickup.OrderId,
-                    new FulfillmentActor.Admin(),
+                    new FulfillmentActor.Admin(prepared.Admin!.Id),
                     FulfillmentReasonCode.Other,
                     "simulated interruption"));
             Assert.True(cancelled.IsSuccess);

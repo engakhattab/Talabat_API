@@ -54,7 +54,7 @@ public sealed class FakeUserCapabilityService : IUserCapabilityService
         return Task.FromResult(UseCaseResult<int>.Success(userId));
     }
 
-    public Task<UseCaseResult<int>> ApproveDeliveryAgentAsync(int userId, CancellationToken ct = default)
+    public Task<UseCaseResult<int>> ApproveDeliveryAgentAsync(int userId, int adminId, CancellationToken ct = default)
     {
         var user = RegisteredUsers.FirstOrDefault(u => u.Id == userId);
         if (user is null)
@@ -64,7 +64,7 @@ public sealed class FakeUserCapabilityService : IUserCapabilityService
         return Task.FromResult(UseCaseResult<int>.Success(userId));
     }
 
-    public Task<UseCaseResult<int>> RejectDeliveryAgentAsync(int userId, CancellationToken ct = default)
+    public Task<UseCaseResult<int>> RejectDeliveryAgentAsync(int userId, int adminId, CancellationToken ct = default)
     {
         var user = RegisteredUsers.FirstOrDefault(u => u.Id == userId);
         if (user is null)
@@ -74,7 +74,7 @@ public sealed class FakeUserCapabilityService : IUserCapabilityService
         return Task.FromResult(UseCaseResult<int>.Success(userId));
     }
 
-    public Task<UseCaseResult<int>> SuspendDeliveryAgentAsync(int userId, CancellationToken ct = default)
+    public Task<UseCaseResult<int>> SuspendDeliveryAgentAsync(int userId, int adminId, string? note, CancellationToken ct = default)
     {
         var user = RegisteredUsers.FirstOrDefault(u => u.Id == userId);
         if (user is null)
@@ -92,7 +92,7 @@ public sealed class FakeUserCapabilityService : IUserCapabilityService
         }
     }
 
-    public Task<UseCaseResult<int>> ReactivateDeliveryAgentAsync(int userId, CancellationToken ct = default)
+    public Task<UseCaseResult<int>> ReactivateDeliveryAgentAsync(int userId, int adminId, CancellationToken ct = default)
     {
         var user = RegisteredUsers.FirstOrDefault(u => u.Id == userId);
         if (user is null)
@@ -109,6 +109,9 @@ public sealed class FakeUserCapabilityService : IUserCapabilityService
             return Task.FromResult(UseCaseResult<int>.Failure(DomainExceptionMapper.Map(exception)));
         }
     }
+
+    public Task<UseCaseResult<int>> BootstrapFirstAdminAsync(string email, CancellationToken ct = default) =>
+        throw new NotSupportedException();
 
     public Task<UseCaseResult<int>> DeactivateUserAsync(int userId, CancellationToken ct = default)
     {

@@ -12,7 +12,7 @@ public abstract record FulfillmentActor
     {
     }
 
-    public sealed record Admin : FulfillmentActor;
+    public sealed record Admin(int AdminId) : FulfillmentActor;
 
     public sealed record Restaurant(int RestaurantId) : FulfillmentActor;
 

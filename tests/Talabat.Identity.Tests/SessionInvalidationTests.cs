@@ -26,7 +26,7 @@ public sealed class SessionInvalidationTests : IAsyncLifetime
     [Fact]
     public async Task Login_then_deactivate_user_rejects_next_request_with_401()
     {
-        var factory = new IdentityWebApplicationFactory();
+        var factory = new IdentityWebApplicationFactory(_fixture);
         factory.ConfigureZeroValidationInterval();
         await factory.InitializeAsync();
 
@@ -68,7 +68,7 @@ public sealed class SessionInvalidationTests : IAsyncLifetime
     [Fact]
     public async Task Login_then_soft_delete_user_rejects_next_request_with_401()
     {
-        var factory = new IdentityWebApplicationFactory();
+        var factory = new IdentityWebApplicationFactory(_fixture);
         factory.ConfigureZeroValidationInterval();
         await factory.InitializeAsync();
 
@@ -110,7 +110,7 @@ public sealed class SessionInvalidationTests : IAsyncLifetime
     [Fact]
     public async Task Logout_then_use_old_cookie_rejects_with_401()
     {
-        var factory = new IdentityWebApplicationFactory();
+        var factory = new IdentityWebApplicationFactory(_fixture);
         factory.ConfigureZeroValidationInterval();
         await factory.InitializeAsync();
 

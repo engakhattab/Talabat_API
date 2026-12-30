@@ -598,6 +598,67 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Talabat.Domain.Aggregates.RecordEntries.RecordEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Action")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Actor")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ActorId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DeliveryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PersonId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReasonCode")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RestaurantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("DeliveryId");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("PersonId");
+
+                    b.HasIndex("RestaurantId");
+
+                    b.ToTable("RecordEntries", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RecordEntries_Actor", "[Actor] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_RecordEntries_ActorId", "([Actor] = 3 AND [ActorId] IS NULL) OR ([Actor] <> 3 AND [ActorId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Talabat.Domain.Aggregates.RestaurantOperations.OrderFulfillment", b =>
                 {
                     b.Property<int>("Id")
@@ -1400,6 +1461,34 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("_items");
+                });
+
+            modelBuilder.Entity("Talabat.Domain.Aggregates.RecordEntries.RecordEntry", b =>
+                {
+                    b.HasOne("Talabat.Domain.Aggregates.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Talabat.Domain.Aggregates.DeliveryManagement.Delivery", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Talabat.Domain.Aggregates.Ordering.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Talabat.Domain.Aggregates.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Talabat.Domain.Aggregates.Catalog.Restaurant", null)
+                        .WithMany()
+                        .HasForeignKey("RestaurantId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Talabat.Domain.Aggregates.RestaurantOperations.OrderFulfillment", b =>

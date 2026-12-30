@@ -9,6 +9,8 @@ namespace Talabat.Application.Tests.TestDoubles;
 
 public static class TestData
 {
+    public const int AdminId = 900;
+
     public static readonly DateTime UtcNow = new(2026, 7, 11, 10, 0, 0, DateTimeKind.Utc);
 
     public static Restaurant CreateRestaurant(
