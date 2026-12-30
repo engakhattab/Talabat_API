@@ -8,6 +8,7 @@ using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence;
 using Talabat.Infrastructure.Tests.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Infrastructure.Tests.Identity;
 
@@ -85,7 +86,7 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
             "agent-customer@test.com", "P@ssw0rd123!", "Agent Customer", VehicleType.Motorcycle, "+201111111111");
         Assert.True(agentResult.IsSuccess);
 
-        var approveResult = await capabilityService.ApproveDeliveryAgentAsync(agentResult.Value);
+        var approveResult = await capabilityService.ApproveDeliveryAgentAsync(agentResult.Value, await TestAdmin.AddAsync(provider));
         Assert.True(approveResult.IsSuccess);
 
         var customerResult = await capabilityService.GrantCustomerCapabilityAsync(
@@ -210,7 +211,7 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
             "approve@test.com", "P@ssw0rd123!", "Approve Agent", VehicleType.Motorcycle, null);
         Assert.True(regResult.IsSuccess);
 
-        var approveResult = await capabilityService.ApproveDeliveryAgentAsync(regResult.Value);
+        var approveResult = await capabilityService.ApproveDeliveryAgentAsync(regResult.Value, await TestAdmin.AddAsync(provider));
 
         Assert.True(approveResult.IsSuccess);
         Assert.Equal(regResult.Value, approveResult.Value);
@@ -234,7 +235,7 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
             "reject@test.com", "P@ssw0rd123!", "Reject Agent", VehicleType.Bike, null);
         Assert.True(regResult.IsSuccess);
 
-        var rejectResult = await capabilityService.RejectDeliveryAgentAsync(regResult.Value);
+        var rejectResult = await capabilityService.RejectDeliveryAgentAsync(regResult.Value, await TestAdmin.AddAsync(provider));
 
         Assert.True(rejectResult.IsSuccess);
 
@@ -256,9 +257,9 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
         var regResult = await capabilityService.RegisterDeliveryAgentApplicantAsync(
             "nonpending@test.com", "P@ssw0rd123!", "Non Pending", VehicleType.Car, null);
         Assert.True(regResult.IsSuccess);
-        await capabilityService.RejectDeliveryAgentAsync(regResult.Value);
+        await capabilityService.RejectDeliveryAgentAsync(regResult.Value, await TestAdmin.AddAsync(provider));
 
-        var result = await capabilityService.ApproveDeliveryAgentAsync(regResult.Value);
+        var result = await capabilityService.ApproveDeliveryAgentAsync(regResult.Value, await TestAdmin.AddAsync(provider));
 
         Assert.True(result.IsFailure);
     }
@@ -269,7 +270,7 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
         await using var provider = await CreateServiceProviderAsync();
         var capabilityService = provider.GetRequiredService<IUserCapabilityService>();
 
-        var result = await capabilityService.ApproveDeliveryAgentAsync(999999);
+        var result = await capabilityService.ApproveDeliveryAgentAsync(999999, await TestAdmin.AddAsync(provider));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCodes.UserNotFound, result.Error?.Code);
@@ -281,7 +282,7 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
         await using var provider = await CreateServiceProviderAsync();
         var capabilityService = provider.GetRequiredService<IUserCapabilityService>();
 
-        var result = await capabilityService.RejectDeliveryAgentAsync(999999);
+        var result = await capabilityService.RejectDeliveryAgentAsync(999999, await TestAdmin.AddAsync(provider));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCodes.UserNotFound, result.Error?.Code);
@@ -313,7 +314,7 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
         var agentResult = await capabilityService.RegisterDeliveryAgentApplicantAsync(
             "agent-to-customer@test.com", "P@ssw0rd123!", "Dual User", VehicleType.Motorcycle, "+201777777777");
         Assert.True(agentResult.IsSuccess);
-        await capabilityService.ApproveDeliveryAgentAsync(agentResult.Value);
+        await capabilityService.ApproveDeliveryAgentAsync(agentResult.Value, await TestAdmin.AddAsync(provider));
 
         var customerResult = await capabilityService.GrantCustomerCapabilityAsync(
             agentResult.Value, "Dual User Customer", 30, "+201888888888");
@@ -350,7 +351,7 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
             "norole-agent@test.com", "P@ssw0rd123!", "No Role Agent", VehicleType.Car, null);
         Assert.True(regResult.IsSuccess);
 
-        var result = await capabilityService.ApproveDeliveryAgentAsync(regResult.Value);
+        var result = await capabilityService.ApproveDeliveryAgentAsync(regResult.Value, await TestAdmin.AddAsync(provider));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCodes.IdentityOperationFailed, result.Error?.Code);
@@ -600,7 +601,7 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
         var application = await capabilityService.RegisterDeliveryAgentApplicantAsync(
             "available.agent@test.com", "P@ssw0rd123!", "Available Agent", VehicleType.Motorcycle, "+201111111111");
         Assert.True(application.IsSuccess);
-        Assert.True((await capabilityService.ApproveDeliveryAgentAsync(application.Value)).IsSuccess);
+        Assert.True((await capabilityService.ApproveDeliveryAgentAsync(application.Value, await TestAdmin.AddAsync(provider))).IsSuccess);
 
         await using var dbContext = _database!.CreateContext();
         var agent = await dbContext.Users.SingleAsync(user => user.Id == application.Value);
@@ -662,6 +663,8 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
             .AddRoles<IdentityRole<int>>()
             .AddEntityFrameworkStores<TalabatDbContext>();
 
+        services.AddScoped<Talabat.Domain.Interfaces.IRecordEntryRepository, Talabat.Infrastructure.Persistence.Repositories.RecordEntryRepository>();
+        services.AddSingleton<Talabat.Application.Abstractions.IClock, Talabat.Infrastructure.Time.SystemClock>();
         services.AddScoped<IUserCapabilityService, UserCapabilityService>();
 
         var provider = services.BuildServiceProvider();

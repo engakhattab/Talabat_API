@@ -13,6 +13,7 @@ using Talabat.Application.Abstractions;
 using Microsoft.IdentityModel.Tokens;
 using Talabat.Domain.Aggregates.Users;
 using Xunit;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Delivery.API.Tests;
 
@@ -105,7 +106,8 @@ public sealed class RealTokenPipelineTests : IClassFixture<RealTokenPipelineTest
         using (var scope = _factory.Services.CreateScope())
         {
             var capabilityService = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
-            var approval = await capabilityService.ApproveDeliveryAgentAsync(_pendingApplicantId);
+            var approval = await capabilityService.ApproveDeliveryAgentAsync(
+                _pendingApplicantId, await TestAdmin.AddAsync(_factory.Services));
             Assert.True(approval.IsSuccess, approval.Error?.Message);
         }
 

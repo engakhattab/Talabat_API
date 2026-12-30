@@ -35,6 +35,7 @@ public static class DomainExceptionMapper
             InvalidOpeningHoursException ex => Validation(ApplicationErrorCodes.InvalidOpeningHours, ex.Message),
             InvalidQuantityException ex => Validation(ApplicationErrorCodes.InvalidQuantity, ex.Message),
             MissingDeliveryAddressException ex => NotFound(ApplicationErrorCodes.AddressNotFound, ex.Message),
+            NoteRequiredException ex => Validation(ApplicationErrorCodes.NoteRequired, ex.Message),
             OrderFulfillmentRestaurantMismatchException ex => OwnershipMismatch(ex.GetType().Name, ex.Message),
             OrderNoLongerCancellableException ex => Conflict(ApplicationErrorCodes.OrderNoLongerCancellable, ex.Message),
             ProductNotFoundException ex => NotFound(ApplicationErrorCodes.ProductNotFound, ex.Message),

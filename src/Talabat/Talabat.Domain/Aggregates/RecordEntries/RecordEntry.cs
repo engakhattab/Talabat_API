@@ -12,6 +12,9 @@ public sealed class RecordEntry
 {
     public const int MaxNoteLength = 500;
 
+    // Spec 014 "Notes" (Q29): these actions must say why. Later tickets add to the set.
+    private static readonly HashSet<RecordAction> ActionsThatNeedANote = [RecordAction.AgentSuspended];
+
     private RecordEntry()
     {
     }
@@ -83,15 +86,24 @@ public sealed class RecordEntry
             RestaurantId = IdOrNone(about.RestaurantId, nameof(about.RestaurantId)),
             PersonId = IdOrNone(about.PersonId, nameof(about.PersonId)),
             ReasonCode = reasonCode,
-            Note = ValidNote(note)
+            Note = NormalizeNote(action, note)
         };
     }
 
     private static int? IdOrNone(int? id, string name) => id is { } value ? Guard.Positive(value, name) : null;
 
-    private static string? ValidNote(string? note)
+    /// <summary>
+    /// The note as an entry for <paramref name="action"/> keeps it. A use case may call this before it looks anything
+    /// up, so a missing note is refused as such.
+    /// </summary>
+    public static string? NormalizeNote(RecordAction action, string? note)
     {
         var trimmed = Guard.OptionalText(note);
+
+        if (trimmed is null && ActionsThatNeedANote.Contains(action))
+        {
+            throw new NoteRequiredException();
+        }
 
         return trimmed?.Length > MaxNoteLength
             ? throw new ReasonNoteTooLongException(MaxNoteLength)
