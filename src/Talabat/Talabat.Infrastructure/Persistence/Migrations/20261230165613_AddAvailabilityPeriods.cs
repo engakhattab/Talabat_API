@@ -41,6 +41,15 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                 column: "AgentId",
                 unique: true,
                 filter: "[EndedAt] IS NULL");
+
+            // The log starts now: agents already have a state, and it is not known since when. Nobody has been seen
+            // yet, so an Available period counts for nothing until the agent's app asks again.
+            migrationBuilder.Sql("""
+                INSERT INTO [AvailabilityPeriods] ([AgentId], [State], [StartedAt])
+                SELECT [Id], [DeliveryAgentStatus], SYSUTCDATETIME()
+                FROM [AspNetUsers]
+                WHERE [AgentApprovalStatus] = 2 AND [DeliveryAgentStatus] IS NOT NULL;
+                """);
         }
 
         /// <inheritdoc />
