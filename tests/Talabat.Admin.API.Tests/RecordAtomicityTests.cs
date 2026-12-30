@@ -24,6 +24,11 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
 
     [Theory]
     [InlineData("accept")]
+    [InlineData("reject")]
+    [InlineData("start-preparing")]
+    [InlineData("mark-ready")]
+    [InlineData("cancel")]
+    [InlineData("release-agent")]
     public async Task An_action_whose_entry_cannot_be_saved_does_not_happen(string action)
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
@@ -33,7 +38,9 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
         await ExecuteAsync("ALTER TABLE [RecordEntries] WITH NOCHECK ADD CONSTRAINT [CK_Test_RefuseEntries] CHECK ([Id] < 0)");
         try
         {
-            using var response = await admin.PostAsJsonAsync(target.Url, target.Body);
+            using var response = target.Body is null
+                ? await admin.PostAsync(target.Url, null)
+                : await admin.PostAsJsonAsync(target.Url, target.Body);
 
             Assert.False(response.IsSuccessStatusCode, $"{action} answered {response.StatusCode}.");
             Assert.Equal(before, await ReadStateAsync(target));
@@ -49,11 +56,25 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
     private async Task<Target> ArrangeAsync(HttpClient admin, string action)
     {
         var orderId = await _factory.PlaceOrderAsync();
-        return action switch
+        var order = $"/api/orders/{orderId}";
+
+        if (action is "start-preparing" or "mark-ready" or "cancel" or "release-agent")
         {
-            "accept" => new Target($"/api/orders/{orderId}/accept", null, orderId),
-            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null)
+            await admin.AssertOkAsync($"{order}/accept");
+        }
+
+        if (action is "cancel" or "release-agent")
+        {
+            await _factory.ClaimWithoutRecordingAsync(orderId, await _factory.CreateAvailableAgentAsync());
+        }
+
+        object? body = action switch
+        {
+            "reject" => new { reasonCode = "RestaurantBusy" },
+            "cancel" => new { reasonCode = "CustomerRequested" },
+            _ => null
         };
+        return new Target($"{order}/{action}", body, orderId);
     }
 
     /// <summary>Everything an action could have changed, as one comparable text.</summary>

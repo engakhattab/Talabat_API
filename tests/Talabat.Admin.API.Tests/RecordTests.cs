@@ -71,6 +71,111 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Equal(secondAdminId, entry.ActorId);
     }
 
+    [Fact]
+    public async Task Rejecting_an_order_leaves_one_entry_with_the_reason_and_the_note()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+
+        MoveClockTo(minute: 4);
+        await admin.AssertOkAsync(
+            $"/api/orders/{orderId}/reject", new { reasonCode = "ItemsUnavailable", note = "No more koshari" });
+
+        Assert.Equal(
+            [new RecordRow(
+                At(4), "Admin", _factory.AdminUserId, "OrderRejected", orderId, null, 1, null,
+                "ItemsUnavailable", "No more koshari")],
+            await EntriesOfOrderAsync(admin, orderId));
+    }
+
+    [Fact]
+    public async Task A_reject_without_the_note_its_reason_needs_leaves_no_entry()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+
+        using var refused = await admin.PostAsJsonAsync($"/api/orders/{orderId}/reject", new { reasonCode = "Other" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Empty(await EntriesOfOrderAsync(admin, orderId));
+    }
+
+    [Fact]
+    public async Task Each_kitchen_step_an_admin_takes_leaves_one_entry()
+    {
+        var adminId = await _factory.CreateAdminAsync();
+        using var admin = _factory.CreateClientFor(adminId);
+        var orderId = await AcceptOrderAtAsync(admin, minute: 1);
+        var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
+
+        MoveClockTo(minute: 2);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/start-preparing");
+        MoveClockTo(minute: 6);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+
+        Assert.Equal(
+            [
+                new RecordRow(At(6), "Admin", adminId, "OrderMarkedReady", orderId, null, 1, null),
+                new RecordRow(At(2), "Admin", adminId, "PreparationStarted", orderId, null, 1, null),
+                new RecordRow(At(1), "Admin", adminId, "OrderAccepted", orderId, deliveryId, 1, null)
+            ],
+            await EntriesOfOrderAsync(admin, orderId));
+    }
+
+    [Fact]
+    public async Task Cancelling_an_order_leaves_one_entry_naming_the_agent_it_was_taken_from()
+    {
+        var adminId = await _factory.CreateAdminAsync();
+        using var admin = _factory.CreateClientFor(adminId);
+        var orderId = await AcceptOrderAtAsync(admin, minute: 1);
+        var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        await _factory.ClaimWithoutRecordingAsync(orderId, agentId);
+
+        MoveClockTo(minute: 8);
+        await admin.AssertOkAsync(
+            $"/api/orders/{orderId}/cancel", new { reasonCode = "CustomerRequested", note = "  Called support  " });
+
+        Assert.Equal(
+            new RecordRow(
+                At(8), "Admin", adminId, "OrderCancelled", orderId, deliveryId, 1, agentId,
+                "CustomerRequested", "Called support"),
+            Assert.Single(await EntriesOfOrderAsync(admin, orderId), entry => entry.Action == "OrderCancelled"));
+    }
+
+    [Fact]
+    public async Task Cancelling_an_order_without_a_delivery_names_no_delivery_and_no_agent()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+
+        MoveClockTo(minute: 2);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/cancel", new { reasonCode = "CustomerRequested" });
+
+        Assert.Equal(
+            [new RecordRow(
+                At(2), "Admin", _factory.AdminUserId, "OrderCancelled", orderId, null, 1, null, "CustomerRequested")],
+            await EntriesOfOrderAsync(admin, orderId));
+    }
+
+    [Fact]
+    public async Task Releasing_an_agents_delivery_leaves_one_entry_naming_the_agent()
+    {
+        var adminId = await _factory.CreateAdminAsync();
+        using var admin = _factory.CreateClientFor(adminId);
+        var orderId = await AcceptOrderAtAsync(admin, minute: 1);
+        var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        await _factory.ClaimWithoutRecordingAsync(orderId, agentId);
+
+        MoveClockTo(minute: 12);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/release-agent");
+
+        Assert.Equal(
+            new RecordRow(At(12), "Admin", adminId, "DeliveryReleased", orderId, deliveryId, 1, agentId),
+            Assert.Single(await EntriesOfOrderAsync(admin, orderId), entry => entry.Action == "DeliveryReleased"));
+    }
+
     // ---- The list ----------------------------------------------------------------------------------------------
 
     [Fact]
