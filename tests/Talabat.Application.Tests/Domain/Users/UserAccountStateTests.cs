@@ -107,6 +107,41 @@ public class UserAccountStateTests
     }
 
     [Fact]
+    public void Deactivate_ShouldTakeAnAvailableAgentOffline()
+    {
+        var agent = ApprovedAgent();
+        agent.GoOnline();
+
+        agent.Deactivate();
+
+        Assert.False(agent.IsActive);
+        Assert.Equal(DeliveryAgentStatus.Offline, agent.DeliveryAgentStatus);
+    }
+
+    [Fact]
+    public void Deactivate_ShouldKeepASuspensionInForce()
+    {
+        var agent = ApprovedAgent();
+        agent.Suspend();
+
+        agent.Deactivate();
+
+        Assert.Equal(DeliveryAgentStatus.Suspended, agent.DeliveryAgentStatus);
+    }
+
+    [Fact]
+    public void Deactivate_ShouldNotFreeAnAgentWhoHoldsADelivery()
+    {
+        var agent = ApprovedAgent();
+        agent.GoOnline();
+        agent.MarkBusy();
+
+        agent.Deactivate();
+
+        Assert.Equal(DeliveryAgentStatus.Busy, agent.DeliveryAgentStatus);
+    }
+
+    [Fact]
     public void Activate_ShouldPreserveExistingState()
     {
         var user = User.Register("john_doe", "john@example.com", "John Doe");
@@ -234,5 +269,13 @@ public class UserAccountStateTests
 
         Assert.NotNull(user.Addresses);
         Assert.Empty(user.Addresses);
+    }
+
+    private static User ApprovedAgent()
+    {
+        var agent = User.Register("agent", "agent@example.com", "Agent");
+        agent.SubmitDeliveryAgentApplication(VehicleType.Bike);
+        agent.ApproveDeliveryAgentApplication();
+        return agent;
     }
 }

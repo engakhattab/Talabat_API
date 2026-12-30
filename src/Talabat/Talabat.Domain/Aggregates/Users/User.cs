@@ -337,9 +337,18 @@ public sealed class User : IdentityUser<int>, Common.Abstractions.IAuditable, Co
         IsActive = true;
     }
 
+    /// <summary>
+    /// Closes the account. An Available agent goes Offline with it; a suspension stays in force, and an agent who holds
+    /// a delivery keeps it.
+    /// </summary>
     public void Deactivate()
     {
         IsActive = false;
+
+        if (DeliveryAgentStatus == Users.DeliveryAgentStatus.Available)
+        {
+            DeliveryAgentStatus = Users.DeliveryAgentStatus.Offline;
+        }
     }
 
     // IAuditable

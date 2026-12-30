@@ -10,13 +10,14 @@ using Talabat.Api.Shared.Middleware;
 using Talabat.Application;
 using Talabat.Application.Abstractions;
 using Talabat.Delivery.API.Auth;
+using Talabat.Delivery.API.Filters;
 using Talabat.Infrastructure;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Filters.Add<AgentLastSeenFilter>(order: int.MinValue))
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());

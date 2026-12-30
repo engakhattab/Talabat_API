@@ -275,25 +275,29 @@ figures, and a log of when agents are online. Backend only: Phase 9 copies the c
 
 Each ticket is its own branch and PR into `feature/phase-8-admin-operations` off `main`, with one final PR into `main`
 after the gate, merged by the owner. Merge commits only, CI green. One session per ticket, using the `tdd` skill. Every
-ticket ships `docs/learning/P8-<ticket>-technical-walkthrough.md`. The GitHub issues aren't created yet.
+ticket ships `docs/learning/P8-<ticket>-technical-walkthrough.md`. The spec is issue
+[#105](https://github.com/engakhattab/Talabat_API/issues/105), with one issue per ticket below.
 
-Work order (strictly sequential): **T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T11 → T12 → Gate.**
+Work order (strictly sequential): **T1 → T2 → T3 → T4a → T4b → T5a → T5b → T6 → T7 → T8 → T9 → T10 → T11a → T11b → T12 → Gate.**
 
-| Ticket | Slice |
-|---|---|
-| T1 | Availability log and last seen |
-| T2 | The Record, `--bootstrap-admin`, Identity's development approval routes removed |
-| T3 | Orders list, and one order with both timelines |
-| T4 | Stuck Orders, Handling, Tonight's counts |
-| T5 | Send an agent, fail or deliver for an agent, Resolution |
-| T6 | People, roles and the search box |
-| T7 | Restaurants: list, add, edit, owner, listing |
-| T8 | File storage and photos (the owner approves the image package and its licence first) |
-| T9 | Readiness and First Opening |
-| T10 | Applicants' papers, rejection reason, applying again |
-| T11 | Figures and the daily receipt |
-| T12 | `prepare-admin` and `restore-admin` |
-| Gate | Access and race tests; contracts; figures checked by hand; Admin PKCE sign-in evidence; the other apps still pass |
+| Ticket | Issue | Slice |
+|---|---|---|
+| T1 | [#106](https://github.com/engakhattab/Talabat_API/issues/106) | Availability log and last seen |
+| T2 | [#107](https://github.com/engakhattab/Talabat_API/issues/107) | The Record, `--bootstrap-admin`, Identity's development approval routes removed |
+| T3 | [#111](https://github.com/engakhattab/Talabat_API/issues/111) | Orders list, and one order with both timelines |
+| T4a | [#114](https://github.com/engakhattab/Talabat_API/issues/114) | Stuck Orders and Tonight's counts |
+| T4b | [#116](https://github.com/engakhattab/Talabat_API/issues/116) | Handling |
+| T5a | [#120](https://github.com/engakhattab/Talabat_API/issues/120) | Send an agent |
+| T5b | [#122](https://github.com/engakhattab/Talabat_API/issues/122) | Fail or deliver for an agent, and Resolution |
+| T6 | [#126](https://github.com/engakhattab/Talabat_API/issues/126) | People, roles and the search box |
+| T7 | [#131](https://github.com/engakhattab/Talabat_API/issues/131) | Restaurants: list, add, edit, owner, listing; the count of restaurants not yet opened |
+| T8 | [#133](https://github.com/engakhattab/Talabat_API/issues/133) | File storage and photos (the owner approves the image package and its licence first) |
+| T9 | [#135](https://github.com/engakhattab/Talabat_API/issues/135) | Readiness and First Opening |
+| T10 | [#136](https://github.com/engakhattab/Talabat_API/issues/136) | Applicants' papers, rejection reason, applying again |
+| T11a | [#139](https://github.com/engakhattab/Talabat_API/issues/139) | Admin figures, also on the restaurant list |
+| T11b | [#141](https://github.com/engakhattab/Talabat_API/issues/141) | The owner's daily receipt |
+| T12 | [#143](https://github.com/engakhattab/Talabat_API/issues/143) | `prepare-admin` and `restore-admin` |
+| Gate | [#144](https://github.com/engakhattab/Talabat_API/issues/144) | Access and race tests; contracts; figures checked by hand; Admin PKCE sign-in evidence; the other apps still pass |
 
 ## Design coverage
 

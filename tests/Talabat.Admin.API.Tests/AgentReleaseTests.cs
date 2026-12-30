@@ -13,6 +13,7 @@ using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.ValueObjects;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Admin.API.Tests;
 
@@ -66,6 +67,25 @@ public sealed class AgentReleaseTests : IClassFixture<AdminWebApplicationFactory
         Assert.Null(delivery.AssignedAgentId);
         Assert.Equal(DeliveryAgentStatus.Available, await ReadAgentStatusAsync(agentId));
         Assert.Equal(OrderFulfillmentStatus.Accepted, await ReadFulfillmentStatusAsync(orderId));
+    }
+
+    /// <summary>
+    /// P8-T1 (ADR-0004): the freed agent is Available, but an Admin's action is not the agent being seen. The new
+    /// period has no last-seen time, so it counts for nothing until the agent's app is back.
+    /// </summary>
+    [Fact]
+    public async Task Admin_release_starts_an_available_period_in_which_the_agent_has_not_been_seen()
+    {
+        var (orderId, agentId) = await PlaceOrderClaimedByAgentAsync();
+        using var admin = CreateClient(_factory.AdminUserId, "Admin", "admin.api");
+
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync(Url(orderId), null)).StatusCode);
+
+        var openPeriod = Assert.Single(
+            await StoredPeriod.ReadAllAsync(_factory.Services, agentId),
+            period => period.EndedAt is null);
+        Assert.Equal(DeliveryAgentStatus.Available, openPeriod.State);
+        Assert.Null(openPeriod.LastSeenAt);
     }
 
     [Fact]

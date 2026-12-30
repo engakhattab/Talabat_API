@@ -40,7 +40,8 @@ through query services (blueprint D9), and apps poll (SignalR is Phase 11).
   minute. It never touches the user row: that row's version guards claims, and a poll must not make a claim fail.
 - **15-minute rule, `Available` only.** When a request arrives more than 15 minutes after the last-seen time, the old
   period ends at that time and a new `Available` period starts now. A `Busy` period has no such rule: an agent on the
-  road has a locked screen.
+  road has a locked screen. While there is no last-seen time the 15 minutes run from the period's start, and the old
+  period ends there. (Added by T1: an agent freed by an Admin at night would otherwise count until the morning.)
 - **What counts as capacity:** all of a `Busy` period; an `Available` period from its start to its last-seen time, also
   while it is still open, never to "now". An `Available` period with no last-seen time counts for nothing. That is the
   case after an Admin frees an agent: an Admin's action is not the agent being seen.
@@ -71,13 +72,13 @@ through query services (blueprint D9), and apps poll (SignalR is Phase 11).
 
 ### Orders (T3, Q23)
 
-- A paged list with filters: customer status, restaurant, agent, dates, and "stuck" from T4.
+- A paged list with filters: customer status, restaurant, agent, dates, and "stuck" from T4a.
 - One order: lines, total, customer, restaurant, agent, address, the two timelines (kitchen and delivery) with their
   times, the reason code and note, the Resolution, and its Record entries.
 - Admins see full names, phones, emails and delivery addresses. A restaurant has no phone, so "call the kitchen" is the
   owner's number, and null when there is no owner or number.
 
-### Stuck Orders and Handling (T4, Q3, Q7, Q17)
+### Stuck Orders and Handling (T4a, T4b, Q3, Q7, Q17)
 
 Worked out on read and never stored. The limits are configuration. An order has at most one problem, because each needs
 a different state.
@@ -99,9 +100,9 @@ a different state.
 - Taking an order that someone else is Handling needs an explicit take-over; without it the answer is
   `409 OrderAlreadyHandled` with the name. Two Admins who press at the same moment can't both believe they have it.
 - Tonight's counts: orders moving by stage, agents free and on the road, applicants waiting, and restaurants not yet
-  opened. "Free" uses the 15-minute rule.
+  opened (added by T7, which first stores that fact). "Free" uses the 15-minute rule.
 
-### Acting for others (T5, Q4–Q6, Q27, Q28)
+### Acting for others (T5a, T5b, Q4–Q6, Q27, Q28)
 
 - **Send an agent:** an Admin assigns an unclaimed delivery to an agent, who isn't asked and can still release it.
   "Release Hassan, send Dalia" is one transaction: if Dalia can't take it, Hassan keeps it.
@@ -138,7 +139,7 @@ a different state.
   opened. Unlisting stops new orders only (lifecycle design G7).
 - The migration marks existing restaurants as already opened, with their hours set. The two seeded ones keep working
   without an owner.
-- The list shows open state, orders in progress, and T11's figures.
+- The list shows open state, orders in progress, and the figures from T11a.
 
 ### Files and photos (T8, Q10, Q21)
 
@@ -176,7 +177,7 @@ person, unlisting a restaurant, marking a delivery failed or delivered for an ag
 `Other`. It is optional for every other action. Reject and suspend take no body today, so those two Admin routes change;
 no app uses them yet.
 
-### Figures and the receipt (T11, Q13, Q25, Q26)
+### Figures and the receipt (T11a, T11b, Q13, Q25, Q26)
 
 - A Business Day runs 05:00 to 05:00 Cairo time, and an order belongs to the one it was placed in. Figures are calculated
   live over the last 7 or 30 complete Business Days.
@@ -261,15 +262,18 @@ only, CI green.
 | T1 | Availability log and last seen | — |
 | T2 | The Record, `--bootstrap-admin`, Identity's development approval routes removed | T1 |
 | T3 | Orders list, and one order with both timelines | T2 |
-| T4 | Stuck Orders, Handling, Tonight's counts | T3 |
-| T5 | Send an agent, fail or deliver for an agent, Resolution | T4 |
+| T4a | Stuck Orders and Tonight's counts | T1, T3 |
+| T4b | Handling | T4a |
+| T5a | Send an agent | T1, T4b |
+| T5b | Fail or deliver for an agent, and Resolution | T4b |
 | T6 | People, roles and the search box | T2 |
-| T7 | Restaurants: list, add, edit, owner, listing | T6 |
+| T7 | Restaurants: list, add, edit, owner, listing; the count of restaurants not yet opened | T6 |
 | T8 | File storage and photos | T7 |
-| T9 | Readiness and First Opening | T8 |
-| T10 | Applicants' papers, rejection reason, applying again | T8 |
-| T11 | Figures and the daily receipt | T1, T2, T8 |
-| T12 | `prepare-admin` and `restore-admin` | T1–T11 |
+| T9 | Readiness and First Opening | T7, T8 |
+| T10 | Applicants' papers, rejection reason, applying again | T2, T8 |
+| T11a | Admin figures, also on the restaurant list | T1, T2, T7 |
+| T11b | The owner's daily receipt | T8, T11a |
+| T12 | `prepare-admin` and `restore-admin` | T1–T11b |
 | Gate | Below, then one PR into `main`, merged by the owner | T12 |
 
 ## Gate
