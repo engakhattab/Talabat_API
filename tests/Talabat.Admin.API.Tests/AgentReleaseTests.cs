@@ -68,6 +68,32 @@ public sealed class AgentReleaseTests : IClassFixture<AdminWebApplicationFactory
         Assert.Equal(OrderFulfillmentStatus.Accepted, await ReadFulfillmentStatusAsync(orderId));
     }
 
+    /// <summary>
+    /// P8-T1 (ADR-0004): the freed agent is Available, but an Admin's action is not the agent being seen. The new
+    /// period has no last-seen time, so it counts for nothing until the agent's app is back.
+    /// </summary>
+    [Fact]
+    public async Task Admin_release_starts_an_available_period_in_which_the_agent_has_not_been_seen()
+    {
+        var (orderId, agentId) = await PlaceOrderClaimedByAgentAsync();
+        using var admin = CreateClient(_factory.AdminUserId, "Admin", "admin.api");
+
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync(Url(orderId), null)).StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var openPeriod = await db.Database
+            .SqlQuery<OpenPeriod>($"""
+                SELECT [State], [LastSeenAt]
+                FROM [AvailabilityPeriods]
+                WHERE [AgentId] = {agentId} AND [EndedAt] IS NULL
+                """)
+            .SingleAsync();
+        Assert.Equal(new OpenPeriod(DeliveryAgentStatus.Available, LastSeenAt: null), openPeriod);
+    }
+
+    private sealed record OpenPeriod(DeliveryAgentStatus State, DateTime? LastSeenAt);
+
     [Fact]
     public async Task Admin_release_after_pickup_conflicts()
     {

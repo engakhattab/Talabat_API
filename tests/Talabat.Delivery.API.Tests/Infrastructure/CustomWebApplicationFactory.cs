@@ -6,7 +6,9 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Talabat.Application.Abstractions;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.Aggregates.Catalog;
 using Talabat.Domain.Aggregates.DeliveryManagement;
@@ -15,6 +17,7 @@ using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.ValueObjects;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Delivery.API.Tests.Infrastructure;
 
@@ -32,6 +35,12 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public int RoleOnlyAgentUserId { get; private set; }
     public int PendingApplicantUserId { get; private set; }
     public int RejectedApplicantUserId { get; private set; }
+
+    /// <summary>The host's clock. It follows the real time until a test sets it.</summary>
+    public TestClock Clock { get; } = new();
+
+    /// <summary>Holds a save at a chosen point. Idle unless a test asks for a hold.</summary>
+    public SaveGate SaveGate { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -62,7 +71,12 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
                 {
                     options.AddInterceptors(interceptor);
                 }
+
+                options.AddInterceptors(SaveGate);
             });
+
+            services.RemoveAll<IClock>();
+            services.AddSingleton<IClock>(Clock);
 
             services.AddIdentityCore<User>()
                 .AddRoles<IdentityRole<int>>()
