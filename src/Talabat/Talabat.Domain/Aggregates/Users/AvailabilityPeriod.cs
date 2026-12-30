@@ -58,5 +58,24 @@ public sealed class AvailabilityPeriod
     public bool IsDueForSighting(DateTime seenAt) =>
         LastSeenAt is not { } lastSeenAt || seenAt - lastSeenAt >= SightingInterval;
 
-    public TimeSpan GetCountedTime(DateTime from, DateTime to) => throw new NotImplementedException();
+    /// <summary>
+    /// How much of the time between <paramref name="from"/> and <paramref name="to"/> the agent could work. A Busy
+    /// period counts whole. An Available one counts until the agent was last seen, also while it is open, so one in
+    /// which nobody saw them counts for nothing.
+    /// </summary>
+    /// <param name="to">Never later than now: an open Busy period counts up to this moment.</param>
+    public TimeSpan GetCountedTime(DateTime from, DateTime to)
+    {
+        var countedUntil = State switch
+        {
+            DeliveryAgentStatus.Busy => EndedAt ?? to,
+            DeliveryAgentStatus.Available => LastKnownAt,
+            _ => StartedAt
+        };
+
+        var start = StartedAt > from ? StartedAt : from;
+        var end = countedUntil < to ? countedUntil : to;
+
+        return end > start ? end - start : TimeSpan.Zero;
+    }
 }
