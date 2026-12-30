@@ -199,6 +199,37 @@ public sealed class DeliveryAgentApplicationsTests : IClassFixture<AdminWebAppli
         Assert.Equal("DeliveryAgentApplicationNotFound", json.RootElement.GetProperty("errorCode").GetString());
     }
 
+    [Fact]
+    public async Task Approving_changes_the_applicants_security_stamp()
+    {
+        using var client = CreateClient(_factory.AdminUserId, "Admin", "admin.api");
+        var applicantId = await _factory.CreateApplicantAsync();
+        var before = await SecurityStampAsync(applicantId);
+
+        await client.AssertOkAsync($"/api/delivery-agent-applications/{applicantId}/approve");
+
+        Assert.NotEqual(before, await SecurityStampAsync(applicantId));
+    }
+
+    [Fact]
+    public async Task Approving_an_unknown_user_is_not_found()
+    {
+        using var client = CreateClient(_factory.AdminUserId, "Admin", "admin.api");
+
+        var response = await client.PostAsync("/api/delivery-agent-applications/999999/approve", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    private async Task<string?> SecurityStampAsync(int userId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<TalabatDbContext>().Users
+            .Where(user => user.Id == userId)
+            .Select(user => user.SecurityStamp)
+            .SingleAsync();
+    }
+
     private HttpClient CreateClient(int subject, string? role, string scope)
     {
         var client = _factory.CreateClient();
