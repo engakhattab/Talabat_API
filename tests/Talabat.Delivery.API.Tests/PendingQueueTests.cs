@@ -38,8 +38,9 @@ public sealed class PendingQueueTests : IClassFixture<CustomWebApplicationFactor
 
         using (var scope = _factory.Services.CreateScope())
         {
+            var adminId = await _factory.CreateAdminAsync();
             var accept = scope.ServiceProvider.GetRequiredService<AcceptOrderHandler>();
-            var result = await accept.Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Admin()));
+            var result = await accept.Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Admin(adminId)));
             Assert.True(result.IsSuccess);
         }
 
@@ -53,8 +54,9 @@ public sealed class PendingQueueTests : IClassFixture<CustomWebApplicationFactor
         var orderId = await PlaceOrderAsync();
         using (var scope = _factory.Services.CreateScope())
         {
+            var adminId = await _factory.CreateAdminAsync();
             var accept = scope.ServiceProvider.GetRequiredService<AcceptOrderHandler>();
-            Assert.True((await accept.Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Admin()))).IsSuccess);
+            Assert.True((await accept.Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Admin(adminId)))).IsSuccess);
         }
 
         var response = await _client.GetAsync("/api/agent/deliveries/pending");

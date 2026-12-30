@@ -30,6 +30,7 @@ public sealed class CancelFulfillmentPersistenceTests
         var setupContext = provider.GetRequiredService<TalabatDbContext>();
         var customer = await PersistenceTestData.AddCustomerAsync(setupContext);
         var agent = await PersistenceTestData.AddAvailableAgentAsync(setupContext);
+        var admin = await PersistenceTestData.AddAdminAsync(setupContext);
         var order = await PersistenceTestData.AddOrderAsync(setupContext, customer.Id);
 
         var fulfillment = new OrderFulfillment(order.Id, order.RestaurantId, PersistenceTestData.Now, TimeSpan.FromMinutes(10));
@@ -60,7 +61,7 @@ public sealed class CancelFulfillmentPersistenceTests
                 services.GetRequiredService<IUnitOfWork>());
 
             var result = await handler.Handle(new CancelFulfillmentCommand(
-                order.Id, new FulfillmentActor.Admin(), FulfillmentReasonCode.CustomerRequested, "Called support"));
+                order.Id, new FulfillmentActor.Admin(admin.Id), FulfillmentReasonCode.CustomerRequested, "Called support"));
 
             Assert.True(result.IsSuccess);
         }

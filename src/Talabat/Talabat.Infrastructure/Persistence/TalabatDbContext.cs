@@ -7,6 +7,7 @@ using Talabat.Domain.Aggregates.Basket;
 using Talabat.Domain.Aggregates.Catalog;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.Ordering;
+using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Persistence.Configurations;
@@ -39,6 +40,8 @@ public sealed class TalabatDbContext : IdentityDbContext<User, IdentityRole<int>
     public DbSet<OrderFulfillment> OrderFulfillments => Set<OrderFulfillment>();
 
     public DbSet<AvailabilityPeriod> AvailabilityPeriods => Set<AvailabilityPeriod>();
+
+    public DbSet<RecordEntry> RecordEntries => Set<RecordEntry>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

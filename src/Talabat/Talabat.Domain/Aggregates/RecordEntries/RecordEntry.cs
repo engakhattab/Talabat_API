@@ -1,0 +1,90 @@
+using Talabat.Domain.Aggregates.RestaurantOperations;
+using Talabat.Domain.Common;
+using Talabat.Domain.Exceptions;
+
+namespace Talabat.Domain.Aggregates.RecordEntries;
+
+/// <summary>
+/// One line of the Record: who did what, when, to whom and why (ADR-0003). Entries are only ever added, so nothing
+/// here changes one.
+/// </summary>
+public sealed class RecordEntry
+{
+    public const int MaxNoteLength = 500;
+
+    private RecordEntry()
+    {
+    }
+
+    public int Id { get; private set; }
+
+    public DateTime OccurredAt { get; private set; }
+
+    public RecordActor Actor { get; private set; }
+
+    /// <summary>The Admin's or agent's user id; null for the operator.</summary>
+    public int? ActorId { get; private set; }
+
+    public RecordAction Action { get; private set; }
+
+    public int? OrderId { get; private set; }
+
+    public int? DeliveryId { get; private set; }
+
+    public int? RestaurantId { get; private set; }
+
+    public int? PersonId { get; private set; }
+
+    public FulfillmentReasonCode? ReasonCode { get; private set; }
+
+    public string? Note { get; private set; }
+
+    public static RecordEntry ByAdmin(
+        int adminId,
+        RecordAction action,
+        DateTime occurredAt,
+        RecordSubject about,
+        FulfillmentReasonCode? reasonCode = null,
+        string? note = null)
+    {
+        return Create(
+            RecordActor.Admin, Guard.Positive(adminId, nameof(adminId)), action, occurredAt, about, reasonCode, note);
+    }
+
+    private static RecordEntry Create(
+        RecordActor actor,
+        int? actorId,
+        RecordAction action,
+        DateTime occurredAt,
+        RecordSubject about,
+        FulfillmentReasonCode? reasonCode,
+        string? note)
+    {
+        ArgumentNullException.ThrowIfNull(about);
+
+        return new RecordEntry
+        {
+            OccurredAt = Guard.Utc(occurredAt, nameof(occurredAt)),
+            Actor = actor,
+            ActorId = actorId,
+            Action = action,
+            OrderId = IdOrNone(about.OrderId, nameof(about.OrderId)),
+            DeliveryId = IdOrNone(about.DeliveryId, nameof(about.DeliveryId)),
+            RestaurantId = IdOrNone(about.RestaurantId, nameof(about.RestaurantId)),
+            PersonId = IdOrNone(about.PersonId, nameof(about.PersonId)),
+            ReasonCode = reasonCode,
+            Note = ValidNote(note)
+        };
+    }
+
+    private static int? IdOrNone(int? id, string name) => id is { } value ? Guard.Positive(value, name) : null;
+
+    private static string? ValidNote(string? note)
+    {
+        var trimmed = Guard.OptionalText(note);
+
+        return trimmed?.Length > MaxNoteLength
+            ? throw new ReasonNoteTooLongException(MaxNoteLength)
+            : trimmed;
+    }
+}

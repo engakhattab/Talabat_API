@@ -67,7 +67,7 @@ public sealed class CancelFulfillmentHandlerTests
         _fulfillment.MarkReady(RestaurantId, TestData.UtcNow.AddMinutes(3));
 
         var result = await CreateHandler().Handle(new CancelFulfillmentCommand(
-            OrderId, new FulfillmentActor.Admin(), FulfillmentReasonCode.RestaurantRequested, Note: null));
+            OrderId, new FulfillmentActor.Admin(TestData.AdminId), FulfillmentReasonCode.RestaurantRequested, Note: null));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(CancellationActor.Admin, _fulfillment.CancelledBy);
@@ -85,7 +85,7 @@ public sealed class CancelFulfillmentHandlerTests
         var delivery = AddDelivery();
 
         var result = await CreateHandler().Handle(new CancelFulfillmentCommand(
-            OrderId, new FulfillmentActor.Admin(), FulfillmentReasonCode.NoDeliveryAgentAvailable, Note: null));
+            OrderId, new FulfillmentActor.Admin(TestData.AdminId), FulfillmentReasonCode.NoDeliveryAgentAvailable, Note: null));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(DeliveryStatus.Cancelled, delivery.Status);
@@ -97,7 +97,7 @@ public sealed class CancelFulfillmentHandlerTests
     public async Task Admin_cancel_before_accept_needs_no_delivery()
     {
         var result = await CreateHandler().Handle(new CancelFulfillmentCommand(
-            OrderId, new FulfillmentActor.Admin(), FulfillmentReasonCode.SuspectedFraud, Note: null));
+            OrderId, new FulfillmentActor.Admin(TestData.AdminId), FulfillmentReasonCode.SuspectedFraud, Note: null));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(OrderFulfillmentStatus.Cancelled, _fulfillment.Status);
@@ -115,7 +115,7 @@ public sealed class CancelFulfillmentHandlerTests
         delivery.MarkPickedUp(AgentId, TestData.UtcNow.AddMinutes(5));
         _fulfillment.HandOver(RestaurantId, TestData.UtcNow.AddMinutes(5));
 
-        FulfillmentActor[] actors = [new FulfillmentActor.Admin(), new FulfillmentActor.Restaurant(RestaurantId)];
+        FulfillmentActor[] actors = [new FulfillmentActor.Admin(TestData.AdminId), new FulfillmentActor.Restaurant(RestaurantId)];
         foreach (var actor in actors)
         {
             var result = await CreateHandler().Handle(new CancelFulfillmentCommand(
@@ -171,7 +171,7 @@ public sealed class CancelFulfillmentHandlerTests
         var (delivery, agent) = AcceptedWithAssignedAgent();
 
         var result = await CreateHandler().Handle(new CancelFulfillmentCommand(
-            OrderId, new FulfillmentActor.Admin(), reasonCode, Note: null));
+            OrderId, new FulfillmentActor.Admin(TestData.AdminId), reasonCode, Note: null));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCategory.Validation, result.Error!.Category);
@@ -185,7 +185,7 @@ public sealed class CancelFulfillmentHandlerTests
     public async Task Cancel_unknown_order_returns_not_found()
     {
         var result = await CreateHandler().Handle(new CancelFulfillmentCommand(
-            404, new FulfillmentActor.Admin(), FulfillmentReasonCode.SuspectedFraud, Note: null));
+            404, new FulfillmentActor.Admin(TestData.AdminId), FulfillmentReasonCode.SuspectedFraud, Note: null));
 
         Assert.True(result.IsFailure);
         Assert.Equal(ApplicationErrorCategory.NotFound, result.Error!.Category);

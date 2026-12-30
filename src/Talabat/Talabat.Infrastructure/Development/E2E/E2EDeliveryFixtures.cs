@@ -85,7 +85,7 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
         var healed = active.Count > 0 || prerequisites.Agent.DeliveryAgentStatus != DeliveryAgentStatus.Available;
         if (healed)
         {
-            await EndOrdersAsync(active, cancellationToken);
+            await EndOrdersAsync(active, prerequisites.Admin.Id, cancellationToken);
             await FreeAgentAsync(prerequisites.Agent, cancellationToken);
         }
 
@@ -108,7 +108,8 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
         var customer = await FindFixtureCustomerAsync(cancellationToken);
         if (customer is not null)
         {
-            await EndOrdersAsync(await LoadActiveOrdersAsync(customer.Id, cancellationToken), cancellationToken);
+            await EndOrdersAsync(
+                await LoadActiveOrdersAsync(customer.Id, cancellationToken), prerequisites.Admin.Id, cancellationToken);
         }
 
         await FreeAgentAsync(prerequisites.Agent, cancellationToken);
@@ -124,7 +125,10 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
     /// behalf (cancels the Delivery and frees its agent, BR-FUL-006); after it (PickedUp / OutForDelivery) the assigned
     /// agent fails the delivery (BR-DEL-018, which frees the agent per BR-DEL-015).
     /// </summary>
-    private async Task EndOrdersAsync(IEnumerable<ActiveOrder> active, CancellationToken cancellationToken)
+    private async Task EndOrdersAsync(
+        IEnumerable<ActiveOrder> active,
+        int adminId,
+        CancellationToken cancellationToken)
     {
         foreach (var order in active)
         {
@@ -145,7 +149,7 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
                 Ensure("cancel", await scope.ServiceProvider.GetRequiredService<CancelFulfillmentHandler>().Handle(
                     new CancelFulfillmentCommand(
                         order.OrderId,
-                        new FulfillmentActor.Admin(),
+                        new FulfillmentActor.Admin(adminId),
                         FulfillmentReasonCode.Other,
                         RestoreNote),
                     cancellationToken));
@@ -227,7 +231,7 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
                 "The catalog, test Admin or approved test Delivery Agent fixture is missing. Run the prepare operation first.");
         }
 
-        return new Prerequisites(restaurant, product, staff.Agent);
+        return new Prerequisites(restaurant, product, staff.Admin, staff.Agent);
     }
 
     /// <summary>The existing fixture Customer, or null. A user at that email that is not marker-owned is refused.</summary>
@@ -425,7 +429,7 @@ public sealed class E2EDeliveryFixtures : IE2EDeliveryFixtures
         }
     }
 
-    private sealed record Prerequisites(Restaurant Restaurant, Product Product, User Agent);
+    private sealed record Prerequisites(Restaurant Restaurant, Product Product, User Admin, User Agent);
 
     private sealed record ActiveOrder(
         int OrderId,

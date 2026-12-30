@@ -141,21 +141,22 @@ public sealed class E2EOrderAdvancer : IE2EOrderAdvancer
         Delivery? delivery,
         CancellationToken cancellationToken)
     {
-        var admin = new FulfillmentActor.Admin();
+        // Only the restaurant steps need the Admin, who is recorded as having taken them.
+        var admin = stage <= 2 ? new FulfillmentActor.Admin(await AdminIdAsync(cancellationToken)) : null;
 
         switch (stage)
         {
             case 0:
                 Ensure("accept", await Handler<AcceptOrderHandler>()
-                    .Handle(new AcceptOrderCommand(orderId, admin), cancellationToken));
+                    .Handle(new AcceptOrderCommand(orderId, admin!), cancellationToken));
                 return;
             case 1:
                 Ensure("start-preparing", await Handler<StartPreparingHandler>()
-                    .Handle(new StartPreparingCommand(orderId, admin), cancellationToken));
+                    .Handle(new StartPreparingCommand(orderId, admin!), cancellationToken));
                 return;
             case 2:
                 Ensure("mark-ready", await Handler<MarkReadyHandler>()
-                    .Handle(new MarkReadyCommand(orderId, admin), cancellationToken));
+                    .Handle(new MarkReadyCommand(orderId, admin!), cancellationToken));
                 return;
         }
 
@@ -197,6 +198,16 @@ public sealed class E2EOrderAdvancer : IE2EOrderAdvancer
                     "unexpected_order_state",
                     $"Order {orderId} is in a state advance-order cannot move forward.");
         }
+    }
+
+    private async Task<int> AdminIdAsync(CancellationToken cancellationToken)
+    {
+        var staff = await new E2EStaffFixtures(_dbContext, _userManager, _configuration, _options)
+            .FindAsync(cancellationToken);
+
+        return staff.Admin?.Id ?? throw new E2EProvisioningException(
+            "admin_fixture_missing",
+            "Run the prepare operation (with E2E:Provisioning:AdminEmail set) before advancing an order.");
     }
 
     private async Task<int> AgentIdAsync(CancellationToken cancellationToken)

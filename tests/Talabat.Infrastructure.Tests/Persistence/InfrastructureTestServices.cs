@@ -45,6 +45,7 @@ internal static class InfrastructureTestServices
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
         services.AddScoped<IOrderFulfillmentRepository, OrderFulfillmentRepository>();
+        services.AddScoped<IRecordEntryRepository, RecordEntryRepository>();
 
         return services.BuildServiceProvider();
     }

@@ -45,9 +45,10 @@ public sealed class CancelledUnderAgentTests : IClassFixture<CustomWebApplicatio
         // The Admin cancel endpoint lives on the Admin host; the same use case runs here directly.
         using (var scope = _factory.Services.CreateScope())
         {
+            var adminId = await _factory.CreateAdminAsync();
             var handler = scope.ServiceProvider.GetRequiredService<CancelFulfillmentHandler>();
             var result = await handler.Handle(new CancelFulfillmentCommand(
-                orderId, new FulfillmentActor.Admin(), FulfillmentReasonCode.RestaurantRequested, Note: null));
+                orderId, new FulfillmentActor.Admin(adminId), FulfillmentReasonCode.RestaurantRequested, Note: null));
             Assert.True(result.IsSuccess, result.Error?.Code);
         }
 

@@ -460,9 +460,10 @@ public sealed class OwnerOrderCommandsTests : IClassFixture<OwnerWebApplicationF
     private async Task CancelAsAdminAsync(int orderId)
     {
         using var scope = _factory.Services.CreateScope();
+        var adminId = await _factory.CreateUserAsync(UserType.Admin);
         var handler = scope.ServiceProvider.GetRequiredService<CancelFulfillmentHandler>();
         var result = await handler.Handle(new CancelFulfillmentCommand(
-            orderId, new FulfillmentActor.Admin(), FulfillmentReasonCode.RestaurantRequested, null));
+            orderId, new FulfillmentActor.Admin(adminId), FulfillmentReasonCode.RestaurantRequested, null));
         Assert.True(result.IsSuccess);
     }
 

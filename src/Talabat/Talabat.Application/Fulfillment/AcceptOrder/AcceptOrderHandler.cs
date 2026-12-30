@@ -1,6 +1,7 @@
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
 using Talabat.Application.Deliveries;
+using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
 
@@ -12,6 +13,7 @@ public sealed class AcceptOrderHandler
     private readonly IOrderFulfillmentRepository _fulfillmentRepository;
     private readonly IDeliveryRepository _deliveryRepository;
     private readonly IRestaurantRepository _restaurantRepository;
+    private readonly IRecordEntryRepository _records;
     private readonly IClock _clock;
     private readonly IUnitOfWork _unitOfWork;
 
@@ -20,6 +22,7 @@ public sealed class AcceptOrderHandler
         IOrderFulfillmentRepository fulfillmentRepository,
         IDeliveryRepository deliveryRepository,
         IRestaurantRepository restaurantRepository,
+        IRecordEntryRepository records,
         IClock clock,
         IUnitOfWork unitOfWork)
     {
@@ -27,6 +30,7 @@ public sealed class AcceptOrderHandler
         _fulfillmentRepository = fulfillmentRepository ?? throw new ArgumentNullException(nameof(fulfillmentRepository));
         _deliveryRepository = deliveryRepository ?? throw new ArgumentNullException(nameof(deliveryRepository));
         _restaurantRepository = restaurantRepository ?? throw new ArgumentNullException(nameof(restaurantRepository));
+        _records = records ?? throw new ArgumentNullException(nameof(records));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
@@ -79,6 +83,15 @@ public sealed class AcceptOrderHandler
         await _unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             await _deliveryRepository.AddAsync(delivery, ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
+            // The entry names the delivery, which has its id only after the save above.
+            await _records.AddIfAdminAsync(
+                command.Actor,
+                RecordAction.OrderAccepted,
+                now,
+                new RecordSubject(order.Id, delivery.Id, fulfillment.RestaurantId),
+                ct);
             await _unitOfWork.SaveChangesAsync(ct);
         }, cancellationToken);
 
