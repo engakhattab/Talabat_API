@@ -57,4 +57,6 @@ public sealed class AvailabilityPeriod
     /// <summary>Whether seeing the agent now is worth writing down.</summary>
     public bool IsDueForSighting(DateTime seenAt) =>
         LastSeenAt is not { } lastSeenAt || seenAt - lastSeenAt >= SightingInterval;
+
+    public TimeSpan GetCountedTime(DateTime from, DateTime to) => throw new NotImplementedException();
 }
