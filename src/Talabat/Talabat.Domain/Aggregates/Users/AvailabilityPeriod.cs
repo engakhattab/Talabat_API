@@ -7,6 +7,12 @@ namespace Talabat.Domain.Aggregates.Users;
 /// </summary>
 public sealed class AvailabilityPeriod
 {
+    /// <summary>The app asks every few seconds; once a minute is enough to know that the agent is there.</summary>
+    private static readonly TimeSpan SightingInterval = TimeSpan.FromMinutes(1);
+
+    /// <summary>An Available agent away for longer than this had closed the app and could not work.</summary>
+    private static readonly TimeSpan LongestAbsence = TimeSpan.FromMinutes(15);
+
     public AvailabilityPeriod(
         int agentId,
         DeliveryAgentStatus state,
@@ -34,4 +40,21 @@ public sealed class AvailabilityPeriod
 
     /// <summary>Null while the period is open. An agent has at most one open period.</summary>
     public DateTime? EndedAt { get; private set; }
+
+    /// <summary>
+    /// The last moment the agent is known to have been in this state. Before anyone has seen them that is the start, so
+    /// an agent freed by an Admin at night and first seen next morning is not counted for the night.
+    /// </summary>
+    public DateTime LastKnownAt => LastSeenAt ?? StartedAt;
+
+    /// <summary>
+    /// Whether the agent, seen now, was away for too long to still be in this period. Only an Available agent can be:
+    /// a Busy one is on the road with a locked screen.
+    /// </summary>
+    public bool WasLeftBefore(DateTime seenAt) =>
+        State == DeliveryAgentStatus.Available && seenAt - LastKnownAt > LongestAbsence;
+
+    /// <summary>Whether seeing the agent now is worth writing down.</summary>
+    public bool IsDueForSighting(DateTime seenAt) =>
+        LastSeenAt is not { } lastSeenAt || seenAt - lastSeenAt >= SightingInterval;
 }

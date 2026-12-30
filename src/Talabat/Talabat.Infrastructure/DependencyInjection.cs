@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderFulfillmentRepository, OrderFulfillmentRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserCapabilityService, UserCapabilityService>();
+        services.AddScoped<IAgentLastSeenRecorder, AgentLastSeenRecorder>();
         services.AddScoped<IRestaurantOwnerQueries, RestaurantOwnerQueries>();
 
         services.AddSingleton<IClock, SystemClock>();
