@@ -41,7 +41,7 @@ the `admin.api` scope.
 |---|---|---|
 | 1 | `refused [ActiveAdminExists]` | An active Admin already exists. The command only makes the first one; do not work around it. A deactivated or deleted Admin does not count. |
 | 1 | `refused [UserNotFound]` | No active account has this email. Check the spelling, have the person register, or check that the account is not deactivated or deleted. |
-| 1 | `failed [<exception type>]` | Nothing was changed. Check the connection string, that the database is reachable and that migrations are applied. |
+| 1 | `failed [<exception type>]` | Check the connection string, that the database is reachable and that migrations are applied, then run it again. That is always safe: if the first run did go through after all, the second one says `ActiveAdminExists`. |
 | 2 | `failed [invalid_command]` | Use exactly `--bootstrap-admin <email>`. |
 
 ## What it never does

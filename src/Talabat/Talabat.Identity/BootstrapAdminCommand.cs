@@ -61,7 +61,7 @@ internal sealed record BootstrapAdminCommand(bool IsRequested, string? Email, st
         catch (Exception exception)
         {
             // Only the type: a database error's message can carry data or connection details.
-            error.WriteLine($"Admin bootstrap failed [{exception.GetType().Name}]. Nothing was changed.");
+            error.WriteLine($"Admin bootstrap failed [{exception.GetType().Name}]. It is safe to run it again.");
             return 1;
         }
     }
