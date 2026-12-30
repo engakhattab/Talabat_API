@@ -110,6 +110,11 @@ _Avoid_: Signup, onboarding, registration request
 Whether a delivery agent can take work right now: offline, available, busy with a delivery, or suspended by an Admin.
 _Avoid_: Online status, presence, shift
 
+**Availability Period**:
+One stretch of time a delivery agent spent in one availability state; it also holds when the agent was last seen, meaning
+the last request their app made in it.
+_Avoid_: Session, shift, online time
+
 **Delivery**:
 The delivery agent's handling of one accepted order, from waiting for an agent through pickup to drop-off or failure.
 _Avoid_: Shipment, trip, job

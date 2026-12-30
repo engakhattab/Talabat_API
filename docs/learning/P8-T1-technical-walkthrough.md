@@ -72,7 +72,8 @@ hour. The rule lives in the domain, so both will use the same one.
 
 - **`Aggregates/Users/AvailabilityPeriod.cs`** (new): the period and its three questions: was the agent away too long, is
   a sighting worth writing, how much of an hour counts. They are business rules with many combinations, so they are plain
-  methods without a database. It isn't part of the `User` aggregate: loading thousands of old periods to claim an order
+  methods without a database. EF Core uses the private constructor, as for every other persisted type.
+  It isn't part of the `User` aggregate: loading thousands of old periods to claim an order
   makes no sense, and no rule of `User` needs them. Nothing outside the persistence layer creates or changes a period.
 - **`Aggregates/Users/User.cs`**: `Deactivate` takes an `Available` agent `Offline`. This is an invariant of the
   aggregate (a closed account can't be available for work), so it lives there and not in the service that calls it. A
@@ -116,6 +117,7 @@ hour. The rule lives in the domain, so both will use the same one.
   - `Infrastructure/AvailabilityArrangements.cs` holds the shared arrangements, and `CustomWebApplicationFactory.cs` and
     the project file wire in the clock, the gate and the warnings.
 - **`tests/Shared/TestClock.cs`** (new): a clock a test can set, so no test waits 15 minutes.
+- **`tests/Shared/StoredPeriod.cs`** (new): reads the stored periods for the Admin and the Delivery tests.
 - **`tests/Talabat.Admin.API.Tests`**: `AgentAvailabilityTests` (new: approve, suspend, reactivate, reject) and one test
   in `AgentReleaseTests` (an Admin's release starts a period in which nobody was seen).
 - **`tests/Talabat.Application.Tests/Domain/Users/UserAccountStateTests.cs`**: what `Deactivate` does in each state.
@@ -127,6 +129,7 @@ hour. The rule lives in the domain, so both will use the same one.
 
 - **`ROADMAP.md`** and **`specs/014-admin-operations/design.md`**: the ticket tables show the approved breakdown with its
   issues (T4, T5 and T11 are split in two), and the design has the rule from section 1.
+- **`CONTEXT.md`**: the new term **Availability Period**.
 
 ## 4. Tricky concepts and decisions
 
@@ -146,12 +149,14 @@ gives us the order. `FormattableString` keeps the values as parameters, so there
 
 **Why the index hint?** On a small table SQL Server prefers to read every row, also the rows another agent's claim has
 locked. Two agents who claim at the same moment would then wait for each other. The hint keeps each statement on one
-agent's rows. The cost: renaming the index breaks the statement, so its name is a constant and the tests would fail at
-once.
+agent's rows. The cost: the name is written in the SQL as well as in the mapping, because an interpolated value becomes a
+parameter and a hint can't be one. Renaming only one of them breaks every save of an agent, so the tests fail at once.
 
 **The guard in `StartAgain`.** Two polls can arrive together after a long absence. Both read the same old period, and both
 want to start a new one. The statement ends the period only if it is still the one that was read, with the same last-seen
-time, and inserts only if it ended something. The second poll does nothing.
+time, and inserts only if it ended something. The second poll does nothing. An ordinary sighting has the same guard. The
+first version didn't, and the review found it: two polls together moved the time twice within a minute. The
+once-a-minute test sent one poll after another, so it couldn't see that.
 
 **A failed sighting never fails the request.** The log is for figures. An agent must not lose a claim because a statistic
 couldn't be written. The filter logs a warning and goes on. This had a price in the tests: when I removed the
@@ -171,8 +176,9 @@ filter would run its second half after the response has started, so the agent's 
 hint `XLOCK` was in the first version; 15 seconds of concurrent reads and writes gave no deadlock with it and none
 without it, so it is gone.
 
-**Known limits.** An `Available` agent whose phone stays locked for more than 15 minutes isn't counted (accepted in the
-design). Soft-deleting a user doesn't change their state; no route does that today.
+**Known limits.** Two hosts' clocks can differ. A sighting can then be a moment before its period's start or after its end,
+and the counted time is wrong by that difference. For a chart per hour that is fine. An `Available`
+agent whose phone stays locked for more than 15 minutes isn't counted (accepted in the design). Soft-deleting a user doesn't change their state; no route does that today.
 
 ## 5. Commit trail
 
@@ -182,7 +188,7 @@ design). Soft-deleting a user doesn't change their state; no route does that tod
 | `feat(availability): keep every state of a Delivery Agent as a period` | Each change ends one period and starts one |
 | `test(availability): specify when an agent was last seen` | Red: 14 of 15 cases; the 15th guards the user row |
 | `feat(delivery): note when an agent was last seen from their normal requests` | Last seen, once a minute, 15 minutes |
-| `test(delivery): prove that a poll never makes a claim fail` | The races; green at once, so proved with mutations |
+| `test(delivery): prove that a poll never makes a claim fail` | The races; green at once, so proved with mutations. It also removes `XLOCK` from the SQL |
 | `test(availability): specify how much of a period counts` | Red: the method is a stub |
 | `feat(availability): count the time an agent could work` | The counting rule |
 | `test(users): specify what deactivating an available agent does` | Red: the agent stays Available |
@@ -190,9 +196,12 @@ design). Soft-deleting a user doesn't change their state; no route does that tod
 | `test(persistence): specify the first period of today's agents` | Red: the migration only creates the table |
 | `feat(persistence): open a period for every approved agent in the migration` | Existing agents are in the log |
 | `docs(roadmap): show the approved Phase 8 tickets and their issues` | Documents only |
+| `refactor(tests): read stored availability periods in one place` | Review: one reader instead of three |
+| `test(delivery): two polls together move the last-seen time once` | Red: the time moves twice |
+| `fix(delivery): move the last-seen time once for polls that arrive together` | The guard, and the other review findings |
 
-**Mutations.** Tests that pass at once may prove nothing, so each protection was broken on purpose in a copy of the
-repository:
+**Mutations.** Tests that pass at once may prove nothing, so each protection against a race or a half-saved change was
+broken on purpose in a copy of the repository:
 
 | Broken on purpose | Tests that fail |
 |---|---|
