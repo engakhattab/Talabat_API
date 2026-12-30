@@ -470,6 +470,60 @@ public sealed class UserCapabilityService : IUserCapabilityService
             userId, user => user.Reactivate(), adminId, RecordAction.AgentReactivated, note: null, ct);
     }
 
+    public async Task<UseCaseResult<int>> BootstrapFirstAdminAsync(
+        string email,
+        CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+
+        var transaction = await EnsureTransactionAsync(ct);
+
+        var hasActiveAdmin = await _userManager.Users.AnyAsync(
+            u => u.UserType.HasFlag(UserType.Admin) && u.IsActive && !u.IsDeleted, ct);
+        if (hasActiveAdmin)
+        {
+            await RollbackAsync(transaction);
+            return UseCaseResult<int>.Failure(new ApplicationError(
+                ApplicationErrorCodes.ActiveAdminExists,
+                ApplicationErrorCategory.Conflict,
+                "An active Admin already exists; further Admins are not made from the command line."));
+        }
+
+        var normalizedEmail = _userManager.NormalizeEmail(email);
+        var user = await _userManager.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
+        if (user is null || !user.IsActive || user.IsDeleted)
+        {
+            await RollbackAsync(transaction);
+            return UseCaseResult<int>.Failure(new ApplicationError(
+                ApplicationErrorCodes.UserNotFound,
+                ApplicationErrorCategory.NotFound,
+                "No active account has this email."));
+        }
+
+        user.GrantAdmin();
+        await _dbContext.SaveChangesAsync(ct);
+
+        var roleResult = await SynchronizeCapabilityRolesAsync(user);
+        if (roleResult.Succeeded)
+        {
+            roleResult = await _userManager.UpdateSecurityStampAsync(user);
+        }
+
+        if (!roleResult.Succeeded)
+        {
+            await RollbackAsync(transaction);
+            return UseCaseResult<int>.Failure(MapIdentityErrors(roleResult, ApplicationErrorCategory.Conflict));
+        }
+
+        await _records.AddAsync(
+            RecordEntry.ByOperator(RecordAction.AdminGranted, _clock.UtcNow, new RecordSubject(PersonId: user.Id)),
+            ct);
+        await _dbContext.SaveChangesAsync(ct);
+        await CommitOrReleaseAsync(transaction);
+
+        return UseCaseResult<int>.Success(user.Id);
+    }
+
     public async Task<UseCaseResult<int>> DeactivateUserAsync(
         int userId,
         CancellationToken ct = default)

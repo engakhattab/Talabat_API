@@ -64,6 +64,10 @@ public sealed class RecordEntry
             RecordActor.DeliveryAgent, Guard.Positive(agentId, nameof(agentId)), action, occurredAt, about, null, null);
     }
 
+    /// <summary>An action run from the server's command line, which no account performs.</summary>
+    public static RecordEntry ByOperator(RecordAction action, DateTime occurredAt, RecordSubject about) =>
+        Create(RecordActor.Operator, null, action, occurredAt, about, null, null);
+
     private static RecordEntry Create(
         RecordActor actor,
         int? actorId,

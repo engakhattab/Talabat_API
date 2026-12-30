@@ -60,6 +60,14 @@ public interface IUserCapabilityService
         int adminId,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Makes the account with this email the first Admin, and records it as the operator's act. Refused while any
+    /// Admin is active. Never touches the password.
+    /// </summary>
+    Task<UseCaseResult<int>> BootstrapFirstAdminAsync(
+        string email,
+        CancellationToken ct = default);
+
     Task<UseCaseResult<int>> DeactivateUserAsync(
         int userId,
         CancellationToken ct = default);

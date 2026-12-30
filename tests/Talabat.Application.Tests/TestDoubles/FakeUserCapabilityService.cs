@@ -110,6 +110,9 @@ public sealed class FakeUserCapabilityService : IUserCapabilityService
         }
     }
 
+    public Task<UseCaseResult<int>> BootstrapFirstAdminAsync(string email, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
     public Task<UseCaseResult<int>> DeactivateUserAsync(int userId, CancellationToken ct = default)
     {
         var user = RegisteredUsers.FirstOrDefault(u => u.Id == userId);
