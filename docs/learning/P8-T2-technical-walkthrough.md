@@ -149,8 +149,11 @@ GET /api/record?personId=&orderId=&restaurantId=&action=&from=&to=&page=&pageSiz
   `AgentAvailabilityTests` now send a note to suspend; the former also covers the two cases the Identity tests had.
 - **`Talabat.Delivery.API.Tests`**: `RecordOfClaimsTests` (new). `AvailabilityArrangements`, `PendingQueueTests`,
   `CancelledUnderAgentTests`, `RealTokenPipelineTests` and the project file: the Admin they act as is now a stored one.
-- **`Talabat.Identity.Tests`**: `BootstrapAdminCommandTests` (new), `RemovedApprovalRouteTests` (new) in place of
+- **`Talabat.Identity.Tests`**: `BootstrapAdminCommandTests` (new: what the command does), `BootstrapAdminArgumentsTests`
+  (new: how the command line is read, without a host or a database), `RemovedApprovalRouteTests` (new) in place of
   `AgentApprovalEndpointTests` (deleted: Q15 removes the rule it tested), `MultiRoleJourneyTests` and the project file.
+  `IdentityWebApplicationFactory` now takes the SQL Server that the test collection shares, so `MultiRoleJourneyTests`,
+  `OwnerClientTests` and `SessionInvalidationTests` pass it in (see "One SQL Server for the Identity tests" below).
 - **`Talabat.RestaurantOwner.API.Tests`**: `OwnerOrderCommandsTests` (an owner's accept leaves no entry) and the project
   file.
 - **`Talabat.Application.Tests`**: `FakeRecordEntryRepository` (new), `FakeUserCapabilityService`, `TestData`, and the
@@ -209,6 +212,14 @@ it as UTC. `from` is included and `to` is not, so two neighbouring ranges never 
 carry data or connection details. It does not say "nothing was changed": it may have made the roles, or lost the
 connection while it committed. It says that running it again is safe, which is true in both cases.
 
+**One SQL Server for the Identity tests.** The first CI run of this ticket ran out of memory, although every test passed
+on the owner's computer. In CI, `SqlServerDatabaseFixture` starts a SQL Server container. `IdentityWebApplicationFactory`
+made its own fixture each time and never disposed it, so every test that used the factory left a container running. With
+11 of them the runner coped. This ticket raised that to 25, because `BootstrapAdminCommandTests` started a host for each
+of its 17 cases, and 10 of those only read a command line. The factory now takes the fixture that xUnit shares in the
+collection and makes only a database in it, and the 10 cases have a class without a host. A computer without Docker uses
+LocalDB, which is one server for everything, so the leak can't be seen there.
+
 **Known limits.** Two bootstrap runs at the same moment for two different accounts could both succeed: each sees no Admin.
 A lock could stop it, but one operator runs this once. Actions done before this change have no entries. An Admin made
 earlier by hand has no `AdminGranted` entry.
@@ -246,6 +257,7 @@ earlier by hand has no `AdminGranted` entry.
 | `test(record): an approval that fails after its entry was saved …` | Coverage, proved by a mutation |
 | `test(support): keep one way to make an Admin …` | Test tools only |
 | `refactor(e2e): ask for the test Admin only …` | No behaviour change |
+| `test(identity): share one SQL Server …` | Test tools only, after CI ran out of memory |
 
 The Admin API's contract parity test fails between a commit that changes the API and the `chore(contract)` commit that
 follows: from the first `feat(record)`, and again for one commit after `fix(admin)`.
@@ -268,3 +280,4 @@ reverted:
 3. An Admin suspends a busy agent without a note. Which answer comes back, and why that one?
 4. Why has `RecordEntries` no check constraint on `Action`, but one on `Actor`?
 5. The only Admin account is deactivated. What does `--bootstrap-admin` do, and why is that wanted?
+6. Why did the leaked SQL Server containers fail CI, but not the same tests on a computer without Docker?
