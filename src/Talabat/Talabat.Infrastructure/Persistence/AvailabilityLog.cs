@@ -7,12 +7,10 @@ namespace Talabat.Infrastructure.Persistence;
 /// inside <see cref="TalabatDbContext"/>'s own save, after the user row is written and while its changes are pending.
 /// </summary>
 /// <remarks>
-/// A poll must never make a claim fail, so both take their locks in the same order: the agent's user row, then the
-/// open-period index, then the period. The save that changes a state has already locked the user row by writing it;
-/// <see cref="StartAgain"/> locks it without writing, which leaves its version alone. XLOCK takes the index entry at
-/// once instead of after the period, the order in which readers take the two. The index hint keeps each statement on
-/// one agent's rows: on a small table SQL Server prefers to scan them all, and two agents' claims would then wait for
-/// each other.
+/// A poll must never make a claim fail, so both take their locks in the same order: the agent's user row, then their
+/// open period. The save that changes a state has already locked the user row by writing it; <see cref="StartAgain"/>
+/// locks it without writing, which leaves its version alone. The index hint keeps each statement on one agent's rows: on
+/// a small table SQL Server prefers to scan them all, and two agents' claims would then wait for each other.
 /// </remarks>
 internal static class AvailabilityLog
 {
@@ -26,7 +24,7 @@ internal static class AvailabilityLog
         $"""
         UPDATE [period]
         SET [EndedAt] = CASE WHEN [period].[StartedAt] > {utcNow} THEN [period].[StartedAt] ELSE {utcNow} END
-        FROM [AvailabilityPeriods] AS [period] WITH (XLOCK, INDEX([UX_AvailabilityPeriods_AgentId_Open]))
+        FROM [AvailabilityPeriods] AS [period] WITH (INDEX([UX_AvailabilityPeriods_AgentId_Open]))
         WHERE [period].[AgentId] = {agentId} AND [period].[EndedAt] IS NULL AND [period].[State] <> {(int)state};
 
         INSERT INTO [AvailabilityPeriods] ([AgentId], [State], [StartedAt])
@@ -48,7 +46,7 @@ internal static class AvailabilityLog
 
         UPDATE [period]
         SET [EndedAt] = {left.LastKnownAt}
-        FROM [AvailabilityPeriods] AS [period] WITH (XLOCK, INDEX([UX_AvailabilityPeriods_AgentId_Open]))
+        FROM [AvailabilityPeriods] AS [period] WITH (INDEX([UX_AvailabilityPeriods_AgentId_Open]))
         WHERE [period].[AgentId] = {left.AgentId} AND [period].[EndedAt] IS NULL AND [period].[Id] = {left.Id}
             AND COALESCE([period].[LastSeenAt], [period].[StartedAt]) = {left.LastKnownAt};
 

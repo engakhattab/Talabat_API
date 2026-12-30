@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Talabat.Application.Abstractions;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.Aggregates.Catalog;
@@ -41,6 +42,9 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
     /// <summary>Holds a save at a chosen point. Idle unless a test asks for a hold.</summary>
     public SaveGate SaveGate { get; } = new();
+
+    /// <summary>The sightings of agents that could not be saved.</summary>
+    public LostSightings LostSightings { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -77,6 +81,7 @@ public sealed class CustomWebApplicationFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IClock>();
             services.AddSingleton<IClock>(Clock);
+            services.AddSingleton<ILoggerProvider>(LostSightings);
 
             services.AddIdentityCore<User>()
                 .AddRoles<IdentityRole<int>>()
