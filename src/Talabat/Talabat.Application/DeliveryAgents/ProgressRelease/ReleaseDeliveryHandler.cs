@@ -80,13 +80,12 @@ public sealed class ReleaseDeliveryHandler
             return UseCaseResult<ReleasedDelivery>.Failure(DomainExceptionMapper.Map(exception));
         }
 
-        if (command is ReleaseDeliveryCommand.ByAdmin admin)
-        {
-            var about = new RecordSubject(delivery.OrderId, delivery.Id, delivery.RestaurantId, agentId);
-            await _records.AddAsync(
-                RecordEntry.ByAdmin(admin.AdminId, RecordAction.DeliveryReleased, now, about),
-                cancellationToken);
-        }
+        var about = new RecordSubject(delivery.OrderId, delivery.Id, delivery.RestaurantId, agentId);
+        await _records.AddAsync(
+            command is ReleaseDeliveryCommand.ByAdmin admin
+                ? RecordEntry.ByAdmin(admin.AdminId, RecordAction.DeliveryReleased, now, about)
+                : RecordEntry.ByDeliveryAgent(agentId, RecordAction.DeliveryReleased, now, about),
+            cancellationToken);
 
         // Delivery, agent and Record entry are saved in one SaveChanges, so they commit atomically.
         await _unitOfWork.SaveChangesAsync(cancellationToken);

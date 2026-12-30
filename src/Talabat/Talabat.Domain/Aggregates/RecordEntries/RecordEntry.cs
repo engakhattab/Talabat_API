@@ -51,6 +51,16 @@ public sealed class RecordEntry
             RecordActor.Admin, Guard.Positive(adminId, nameof(adminId)), action, occurredAt, about, reasonCode, note);
     }
 
+    public static RecordEntry ByDeliveryAgent(
+        int agentId,
+        RecordAction action,
+        DateTime occurredAt,
+        RecordSubject about)
+    {
+        return Create(
+            RecordActor.DeliveryAgent, Guard.Positive(agentId, nameof(agentId)), action, occurredAt, about, null, null);
+    }
+
     private static RecordEntry Create(
         RecordActor actor,
         int? actorId,
