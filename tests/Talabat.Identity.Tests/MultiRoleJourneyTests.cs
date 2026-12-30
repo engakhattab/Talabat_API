@@ -39,7 +39,7 @@ public sealed class MultiRoleJourneyTests : IAsyncLifetime
     [Fact]
     public async Task Approved_agent_granted_customer_has_both_flags_roles_and_one_ID()
     {
-        var factory = new IdentityWebApplicationFactory();
+        var factory = new IdentityWebApplicationFactory(_fixture);
         await factory.InitializeAsync();
 
         try
@@ -116,7 +116,7 @@ public sealed class MultiRoleJourneyTests : IAsyncLifetime
     [Fact]
     public async Task Multi_role_journey_preserves_one_integer_ID()
     {
-        var factory = new IdentityWebApplicationFactory();
+        var factory = new IdentityWebApplicationFactory(_fixture);
         await factory.InitializeAsync();
 
         try

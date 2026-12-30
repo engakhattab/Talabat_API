@@ -13,12 +13,19 @@ namespace Talabat.Identity.Tests;
 [Collection(SqlServerDatabaseCollection.Name)]
 public sealed class RemovedApprovalRouteTests
 {
+    private readonly SqlServerDatabaseFixture _fixture;
+
+    public RemovedApprovalRouteTests(SqlServerDatabaseFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
     [Theory]
     [InlineData("approve")]
     [InlineData("reject")]
     public async Task The_identity_host_answers_no_delivery_agent_applications(string action)
     {
-        var factory = new IdentityWebApplicationFactory();
+        var factory = new IdentityWebApplicationFactory(_fixture);
         await factory.InitializeAsync();
 
         try

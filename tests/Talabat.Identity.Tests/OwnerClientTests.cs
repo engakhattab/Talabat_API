@@ -100,7 +100,7 @@ public sealed class OwnerClientTests
     [Fact]
     public async Task Id_token_issued_to_the_owner_client_carries_the_restaurant_owner_role()
     {
-        var host = new IdentityWebApplicationFactory();
+        var host = new IdentityWebApplicationFactory(_fixture);
         await host.InitializeAsync();
         try
         {
