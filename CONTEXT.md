@@ -40,8 +40,17 @@ _Avoid_: Purchase, submit
 ## Catalog
 
 **Listed**:
-Whether the platform shows a restaurant to customers at all; only an Admin decides it.
+Whether the platform shows a restaurant to customers at all. It starts with the restaurant's First Opening; from then on
+only an Admin decides it.
 _Avoid_: Active, enabled, published
+
+**Readiness**:
+How far a new restaurant is from its First Opening, in four parts: owner, opening hours, menu and photos.
+_Avoid_: Completeness, setup status, onboarding progress
+
+**First Opening**:
+The one time a Restaurant Owner makes their ready restaurant Listed.
+_Avoid_: Launch, activation, go-live
 
 **Opening Hours**:
 The restaurant's regular daily window for taking orders.
@@ -121,7 +130,29 @@ _Avoid_: Collection
 A delivery that cannot be completed after pickup.
 _Avoid_: Failed order, cancellation
 
+**Resolution**:
+An Admin's record of how a delivery failure was settled; the delivery stays failed.
+_Avoid_: Refund, re-delivery, closing
+
+## Platform operations
+
+**Stuck Order**:
+An order that has waited too long at one step, or whose delivery failed without a resolution, so it needs a person.
+_Avoid_: Late order, problem order, delayed order
+
+**Handling**:
+The visible sign that one Admin is looking after a stuck order; it does not stop another Admin from acting.
+_Avoid_: Lock, claim (which is the delivery agent's), assignment
+
+**Record**:
+The permanent list of who did what, and why: every Admin action, and every claim and release of a delivery.
+_Avoid_: Audit log, history, activity feed
+
 ## Shared
+
+**Business Day**:
+The day an order belongs to in receipts and figures; it runs from 05:00 to 05:00 Cairo time, so one evening is never split.
+_Avoid_: Calendar day, shift
 
 **Customer Order Status**:
 The single progress status customers see, computed from the order fulfillment and the delivery and never stored.

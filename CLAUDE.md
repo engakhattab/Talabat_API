@@ -173,7 +173,8 @@ dotnet run --project src/Talabat/Talabat.Identity -- --e2e-provision restore-del
   evidence: `docs/gate/phase-6/pkce-smoke.md`. `feature/phase-6-restaurant-owner` is finished; do not branch from it.
 - **Phase 6b (Otlob design in the existing apps) is complete.** Its backend part was small: B1 and B2 added
   fields to the Customer and Delivery contracts (additive, no migration), and B3 restyled the `Talabat.Identity` pages.
-- **Phase 7 (Restaurant Owner app, frontend) is complete**, which completes M3. **Phase 8 (Admin operations, backend) is next.**
+- **Phase 7 (Restaurant Owner app, frontend) is complete**, which completes M3. **Phase 8 (Admin operations, backend) is
+  current**: design in `specs/014-admin-operations/design.md`, tickets in the Phase 8 plan of `ROADMAP.md`.
 - **UI design (Otlob)** lives in the frontend repository: `docs/design/otlob-design-report-2026-12.md` (what a screen looks
   like) and `talabat-web/DESIGN.md` (values and rules for code; §8.4 covers the Identity pages). Users see "Otlob"; code,
   namespaces and client ids stay "Talabat".
