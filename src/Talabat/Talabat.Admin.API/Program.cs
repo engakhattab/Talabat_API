@@ -8,6 +8,7 @@ using Talabat.Admin.API.Auth;
 using Talabat.Api.Shared.Auth;
 using Talabat.Api.Shared.Middleware;
 using Talabat.Application;
+using Talabat.Application.Abstractions;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure;
 using Talabat.Infrastructure.Identity;
@@ -64,6 +65,8 @@ builder.Services.AddOpenApi(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddUnifiedUserIdentityCore();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, TokenCurrentUser>();
 builder.Services.AddSingleton<IAuthorizationHandler, ScopeHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, PersistedCapabilityHandler>();
 builder.Services.AddAuthorizationBuilder().AddPolicy(AuthorizationPolicies.AdminAccess, policy =>

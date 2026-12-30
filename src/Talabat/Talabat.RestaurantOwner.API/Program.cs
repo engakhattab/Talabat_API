@@ -75,7 +75,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddUnifiedUserIdentityCore();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<ICurrentUser, TokenCurrentUser>();
 
 // Access = signed in + owner.api scope + RestaurantOwner role + the capability re-read from the database on every
 // request, so a revoked owner gets 403 at once even with a valid token (spec 013 "Access policy").

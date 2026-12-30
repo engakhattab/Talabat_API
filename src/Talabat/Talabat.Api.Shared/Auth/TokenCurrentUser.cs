@@ -1,18 +1,19 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Talabat.Application.Abstractions;
 
-namespace Talabat.RestaurantOwner.API.Auth;
+namespace Talabat.Api.Shared.Auth;
 
 /// <summary>
-/// The caller as the Owner host sees them: only the token's <c>sub</c>. The <c>RestaurantOwnerAccess</c> policy has
-/// already re-read the stored capability before any controller runs, so this does not query the database again. The
-/// Customer and Delivery Agent capabilities are never used by this host and always read as absent.
+/// The caller seen only through the token's <c>sub</c>, for a host whose policy has already re-read the stored
+/// capability before any controller runs (Owner and Admin), so this does not query the database again. The Customer
+/// and Delivery Agent capabilities are never used by those hosts and always read as absent.
 /// </summary>
-public sealed class CurrentUser : ICurrentUser
+public sealed class TokenCurrentUser : ICurrentUser
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public CurrentUser(IHttpContextAccessor httpContextAccessor)
+    public TokenCurrentUser(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor ?? throw new ArgumentNullException(nameof(httpContextAccessor));
     }

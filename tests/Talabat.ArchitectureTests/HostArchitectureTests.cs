@@ -24,7 +24,8 @@ public sealed class HostArchitectureTests
         "UseCaseResultExtensions",
         "DomainExceptionHandler",
         "PersistedCapabilityRequirement",
-        "PersistedCapabilityHandler"
+        "PersistedCapabilityHandler",
+        "TokenCurrentUser"
     ];
 
     [Fact]

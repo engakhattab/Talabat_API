@@ -7,7 +7,7 @@ public sealed class ApiArchitectureTests
 {
     private static readonly Assembly CustomerApiAssembly = typeof(Talabat.Customer.API.Auth.CurrentUser).Assembly;
     private static readonly Assembly DeliveryApiAssembly = typeof(Talabat.Delivery.API.Auth.CurrentUser).Assembly;
-    private static readonly Assembly OwnerApiAssembly = typeof(Talabat.RestaurantOwner.API.Auth.CurrentUser).Assembly;
+    private static readonly Assembly OwnerApiAssembly = typeof(Talabat.RestaurantOwner.API.Auth.AuthorizationPolicies).Assembly;
     private static readonly Type DbContextType = typeof(Talabat.Infrastructure.Persistence.TalabatDbContext);
 
     [Fact]
