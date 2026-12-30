@@ -57,7 +57,8 @@ public sealed class AcceptOrderHandlerTests
 
         Assert.Equal(new AcceptedOrder(1, delivery.Id, AcceptedAt), result.Value);
         Assert.Equal(1, _unitOfWork.TransactionCount);
-        Assert.Equal(1, _unitOfWork.SaveChangesInsideTransactionCount);
+        // The delivery, then the Record entry that names it.
+        Assert.Equal(2, _unitOfWork.SaveChangesInsideTransactionCount);
         Assert.Equal(_unitOfWork.SaveChangesCount, _unitOfWork.SaveChangesInsideTransactionCount);
     }
 

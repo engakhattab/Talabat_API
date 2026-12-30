@@ -92,6 +92,22 @@ public sealed class E2EOrderAdvancerTests
         Assert.Equal("unsupported_environment", refused.Code);
     }
 
+    /// <summary>P8-T2: the restaurant steps are recorded with the Admin who took them, so there must be one.</summary>
+    [Fact]
+    public async Task Advance_order_without_a_test_admin_is_refused()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        var accounts = new E2ETestAccounts(Marker, CustomerEmail, string.Empty, AgentEmail, Password);
+        await using var provider = E2ETestHost.CreateProvider(database.ConnectionString, Environments.Development, accounts);
+        var prepared = await E2ETestHost.PrepareAsync(provider);
+        var orderId = await PlaceOrderAsync(provider, prepared);
+
+        var refused = await Assert.ThrowsAsync<E2EProvisioningException>(
+            () => AdvanceAsync(provider, orderId, E2EAdvanceTarget.Accepted));
+
+        Assert.Equal("admin_fixture_missing", refused.Code);
+    }
+
     private static async Task AssertStaffFixturesAsync(ServiceProvider provider, E2EProvisioningResult prepared)
     {
         await using var scope = provider.CreateAsyncScope();
