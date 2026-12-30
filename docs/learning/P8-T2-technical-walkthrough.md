@@ -219,7 +219,7 @@ earlier by hand has no `AdminGranted` entry.
 | `docs(admin): describe the first-Admin command …` | The runbook |
 | `docs(learning): …` | This walkthrough |
 
-The Admin API's contract parity test fails from the second `feat` until the `chore(contract)` commit, where the contract
+The Admin API's contract parity test fails from the first `feat(record)` commit until the `chore(contract)` commit, where the contract
 is regenerated once.
 
 **Mutations.** For tests that passed at once, the code was broken on purpose, the test seen to fail, and the change
