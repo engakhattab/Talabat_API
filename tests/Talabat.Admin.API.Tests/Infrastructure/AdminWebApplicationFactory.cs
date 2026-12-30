@@ -6,10 +6,13 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Talabat.Application.Abstractions;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Identity;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Admin.API.Tests.Infrastructure;
 
@@ -24,6 +27,12 @@ public sealed class AdminWebApplicationFactory : WebApplicationFactory<Program>
     public int RejectedApplicantUserId { get; private set; }
     public int ApprovedDeliveryAgentUserId { get; private set; }
     public int BusyDeliveryAgentUserId { get; private set; }
+
+    /// <summary>The platform's clock. It follows the real time until a test sets it.</summary>
+    public TestClock Clock { get; } = new();
+
+    /// <summary>Holds a save at a chosen point. Idle unless a test asks for a hold.</summary>
+    public SaveGate SaveGate { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -43,7 +52,10 @@ public sealed class AdminWebApplicationFactory : WebApplicationFactory<Program>
                 options.UseSqlServer(_connectionString);
                 var interceptor = serviceProvider.GetService<Talabat.Infrastructure.Persistence.Auditing.AuditableEntitySaveChangesInterceptor>();
                 if (interceptor is not null) options.AddInterceptors(interceptor);
+                options.AddInterceptors(SaveGate);
             });
+            services.RemoveAll<IClock>();
+            services.AddSingleton<IClock>(Clock);
             services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = TestAuthHandler.AuthenticationScheme;

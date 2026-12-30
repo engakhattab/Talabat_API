@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace Talabat.Delivery.API.Tests.Infrastructure;
+namespace Talabat.Tests.Shared;
 
 /// <summary>
 /// Holds one save at a chosen point until the test lets it go, so "something else happened in between" is certain
