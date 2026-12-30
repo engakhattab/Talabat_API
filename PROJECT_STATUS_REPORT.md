@@ -273,8 +273,8 @@ See the deep-dive in [§7](#7-delivery-backend-deep-dive). Summary:
 | List / inspect agent applications | `GET /api/delivery-agent-applications[?status=]`, `GET /{userId}` | — | Backend `COMPLETE`, **but not in solution/CI** (`DEFECT CONFIRMED`) |
 | Approve / reject | `POST /{userId}/approve`, `/reject` | — | Backend `COMPLETE` (as above) |
 | Suspend / reactivate agent | `POST /{userId}/suspend`, `/reactivate` | — | Backend `COMPLETE` (as above); busy agents cannot be suspended |
-| Legacy approve/reject on Identity | `POST /account/delivery-agents/{id}/approve|reject` (Development-only, unauthenticated) | — | `PARTIAL`. Should be retired now that the Admin API exists (readiness plan Phase 2 said so) |
-| First admin bootstrap | Manual SQL procedure ([`docs/admin-first-user-bootstrap.md`](docs/admin-first-user-bootstrap.md)) | — | `PARTIAL`. No tooling |
+| Legacy approve/reject on Identity | Removed in Phase 8 (P8-T2); the Admin API is the only place applications are answered | — | `DONE` |
+| First admin bootstrap | `--bootstrap-admin <email>` on the identity host ([`docs/admin-first-user-bootstrap.md`](docs/admin-first-user-bootstrap.md)), since P8-T2 | — | `DONE` |
 | Restaurant / catalog management | — | — | `NOT IMPLEMENTED` |
 | User / customer management | — | — | `NOT IMPLEMENTED` |
 | Order & delivery oversight (reassign, force-cancel, resolve failed) | — | — | `NOT IMPLEMENTED` |
