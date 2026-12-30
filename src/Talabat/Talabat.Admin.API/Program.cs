@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Talabat.Admin.API.Auth;
+using Talabat.Admin.API.Contracts.DeliveryAgentApplications;
 using Talabat.Api.Shared.Auth;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Api.Shared.Middleware;
 using Talabat.Application;
 using Talabat.Application.Abstractions;
@@ -16,7 +18,9 @@ using Talabat.Infrastructure.Identity;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers().AddJsonOptions(options =>
-    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+    .ConfigureApiBehaviorOptions(options =>
+        options.InvalidModelStateResponseFactory = ValidationProblems.ToBadRequest);
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(options =>
 {
@@ -58,6 +62,27 @@ builder.Services.AddOpenApi(options =>
                     [new OpenApiSecuritySchemeReference("oauth2", context.Document)] = new List<string> { "admin.api" }
                 }
             ];
+        }
+        // No Admin route has an optional body: suspend binds an empty one only to answer it with NoteRequired.
+        if (operation.RequestBody is OpenApiRequestBody body)
+        {
+            body.Required = true;
+            foreach (var content in body.Content?.Values ?? [])
+            {
+                // "null or the request" becomes the request alone.
+                content.Schema = content.Schema?.OneOf?.OfType<OpenApiSchemaReference>().SingleOrDefault()
+                    ?? content.Schema;
+            }
+        }
+        return Task.CompletedTask;
+    });
+    options.AddSchemaTransformer((schema, context, _) =>
+    {
+        // The note may be null in the code, so that the domain can refuse it. A client must always send one.
+        if (context.JsonTypeInfo.Type == typeof(SuspendDeliveryAgentRequest)
+            && schema.Properties?["note"] is OpenApiSchema note)
+        {
+            note.Type = JsonSchemaType.String;
         }
         return Task.CompletedTask;
     });

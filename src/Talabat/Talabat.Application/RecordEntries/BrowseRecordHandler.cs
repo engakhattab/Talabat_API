@@ -21,15 +21,6 @@ public sealed class BrowseRecordHandler
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
 
-        // A number outside the enum binds as an action too; it is refused like an unknown name.
-        if (filter.Action is { } action && !Enum.IsDefined(action))
-        {
-            return UseCaseResult<PagedResult<RecordEntryDto>>.Failure(new ApplicationError(
-                ApplicationErrorCodes.ValidationFailed,
-                ApplicationErrorCategory.Validation,
-                "Unknown Record action."));
-        }
-
         var inUtc = filter with { From = AsUtc(filter.From), To = AsUtc(filter.To) };
 
         return UseCaseResult<PagedResult<RecordEntryDto>>.Success(
