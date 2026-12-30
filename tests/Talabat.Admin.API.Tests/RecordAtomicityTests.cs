@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Admin.API.Tests;
 
@@ -39,20 +40,13 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
         var target = await ArrangeAsync(admin, action);
         var before = await ReadStateAsync(target);
 
-        await ExecuteAsync("ALTER TABLE [RecordEntries] WITH NOCHECK ADD CONSTRAINT [CK_Test_RefuseEntries] CHECK ([Id] < 0)");
-        try
-        {
-            using var response = target.Body is null
-                ? await admin.PostAsync(target.Url, null)
-                : await admin.PostAsJsonAsync(target.Url, target.Body);
+        await using var refusing = await RefusingRecord.StartAsync(_factory.Services);
+        using var response = target.Body is null
+            ? await admin.PostAsync(target.Url, null)
+            : await admin.PostAsJsonAsync(target.Url, target.Body);
 
-            Assert.False(response.IsSuccessStatusCode, $"{action} answered {response.StatusCode}.");
-            Assert.Equal(before, await ReadStateAsync(target));
-        }
-        finally
-        {
-            await ExecuteAsync("ALTER TABLE [RecordEntries] DROP CONSTRAINT [CK_Test_RefuseEntries]");
-        }
+        Assert.False(response.IsSuccessStatusCode, $"{action} answered {response.StatusCode}.");
+        Assert.Equal(before, await ReadStateAsync(target));
     }
 
     private sealed record Target(string Url, object? Body, int? OrderId = null, int? PersonId = null);
@@ -124,11 +118,5 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
 
         return $"{fulfillment}|{delivery?.Status}|{delivery?.AssignedAgentId}|"
             + $"{person?.AgentApprovalStatus}|{person?.DeliveryAgentStatus}|{isAgent}|{person?.SecurityStamp}";
-    }
-
-    private async Task ExecuteAsync(string sql)
-    {
-        using var scope = _factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<TalabatDbContext>().Database.ExecuteSqlRawAsync(sql);
     }
 }

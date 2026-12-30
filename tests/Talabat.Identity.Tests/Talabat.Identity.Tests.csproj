@@ -22,6 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Shared/RefusingRecord.cs" Link="Shared/RefusingRecord.cs" />
     <Compile Include="../Shared/TestAdmin.cs" Link="Shared/TestAdmin.cs" />
   </ItemGroup>
 

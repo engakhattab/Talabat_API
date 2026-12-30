@@ -12,6 +12,7 @@ using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.ValueObjects;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Delivery.API.Tests;
 
@@ -45,7 +46,7 @@ public sealed class CancelledUnderAgentTests : IClassFixture<CustomWebApplicatio
         // The Admin cancel endpoint lives on the Admin host; the same use case runs here directly.
         using (var scope = _factory.Services.CreateScope())
         {
-            var adminId = await _factory.CreateAdminAsync();
+            var adminId = await TestAdmin.AddAsync(_factory.Services);
             var handler = scope.ServiceProvider.GetRequiredService<CancelFulfillmentHandler>();
             var result = await handler.Handle(new CancelFulfillmentCommand(
                 orderId, new FulfillmentActor.Admin(adminId), FulfillmentReasonCode.RestaurantRequested, Note: null));

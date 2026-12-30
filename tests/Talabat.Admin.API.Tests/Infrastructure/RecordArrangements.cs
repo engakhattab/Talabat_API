@@ -75,12 +75,10 @@ public static class RecordArrangements
     {
         using var scope = factory.Services.CreateScope();
         var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
         var email = $"admin-{Guid.NewGuid():N}@test.com";
         var admin = User.Register(email, email, fullName);
+        admin.GrantAdmin();
         Assert.True((await users.CreateAsync(admin, "Password1!")).Succeeded);
-        db.Entry(admin).Property(user => user.UserType).CurrentValue = UserType.Admin;
-        await db.SaveChangesAsync();
         Assert.True((await users.AddToRoleAsync(admin, "Admin")).Succeeded);
         return admin.Id;
     }

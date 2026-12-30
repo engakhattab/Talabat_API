@@ -47,16 +47,6 @@ internal static class PersistenceTestData
         return user;
     }
 
-    /// <summary>The Admin an action is recorded with; the Record needs a real account.</summary>
-    public static async Task<User> AddAdminAsync(TalabatDbContext dbContext)
-    {
-        var admin = User.Register("testadmin@test.com", "testadmin@test.com", "Test Admin");
-        await dbContext.Users.AddAsync(admin);
-        await dbContext.SaveChangesAsync();
-
-        return admin;
-    }
-
     public static async Task<Cart> AddActiveCartAsync(
         TalabatDbContext dbContext,
         int customerId,

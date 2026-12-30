@@ -71,18 +71,11 @@ public sealed class RecordOfClaimsTests : IClassFixture<CustomWebApplicationFact
         }
 
         var before = await ReadStateAsync(deliveryId, agentId);
-        await ExecuteAsync("ALTER TABLE [RecordEntries] WITH NOCHECK ADD CONSTRAINT [CK_Test_RefuseEntries] CHECK ([Id] < 0)");
-        try
-        {
-            using var response = await agent.PostAsync(Url(deliveryId, action), null);
+        await using var refusing = await RefusingRecord.StartAsync(_factory.Services);
+        using var response = await agent.PostAsync(Url(deliveryId, action), null);
 
-            Assert.False(response.IsSuccessStatusCode, $"{action} answered {response.StatusCode}.");
-            Assert.Equal(before, await ReadStateAsync(deliveryId, agentId));
-        }
-        finally
-        {
-            await ExecuteAsync("ALTER TABLE [RecordEntries] DROP CONSTRAINT [CK_Test_RefuseEntries]");
-        }
+        Assert.False(response.IsSuccessStatusCode, $"{action} answered {response.StatusCode}.");
+        Assert.Equal(before, await ReadStateAsync(deliveryId, agentId));
     }
 
     private static DateTime At(int minute) => Evening.AddMinutes(minute);
@@ -121,11 +114,5 @@ public sealed class RecordOfClaimsTests : IClassFixture<CustomWebApplicationFact
         var delivery = await db.Deliveries.AsNoTracking().SingleAsync(item => item.Id == deliveryId);
         var agent = await db.Users.AsNoTracking().SingleAsync(user => user.Id == agentId);
         return $"{delivery.Status}|{delivery.AssignedAgentId}|{agent.DeliveryAgentStatus}";
-    }
-
-    private async Task ExecuteAsync(string sql)
-    {
-        using var scope = _factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<TalabatDbContext>().Database.ExecuteSqlRawAsync(sql);
     }
 }

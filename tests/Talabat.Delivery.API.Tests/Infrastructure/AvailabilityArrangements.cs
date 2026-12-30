@@ -28,18 +28,6 @@ public static class AvailabilityArrangements
         return agent.Id;
     }
 
-    /// <summary>A real account for an Admin use case run directly: the Record names who did it.</summary>
-    public static async Task<int> CreateAdminAsync(this CustomWebApplicationFactory factory)
-    {
-        using var scope = factory.Services.CreateScope();
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-        var email = $"admin-{Guid.NewGuid():N}@test.com";
-        var admin = User.Register(email, email, "Delivery Tests Admin");
-        var created = await users.CreateAsync(admin, "Password1!");
-        Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(error => error.Description)));
-        return admin.Id;
-    }
-
     public static HttpClient CreateAgentClient(this CustomWebApplicationFactory factory, int agentId)
     {
         var client = factory.CreateClient();

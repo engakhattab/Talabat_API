@@ -29,6 +29,7 @@
     <Compile Include="../Shared/TestAdmin.cs" Link="Shared/TestAdmin.cs" />
     <Compile Include="../Shared/StoredPeriod.cs" Link="Shared/StoredPeriod.cs" />
     <Compile Include="../Shared/TestClock.cs" Link="Shared/TestClock.cs" />
+    <Compile Include="../Shared/RefusingRecord.cs" Link="Shared/RefusingRecord.cs" />
     <Compile Include="../Shared/SaveGate.cs" Link="Shared/SaveGate.cs" />
   </ItemGroup>
 </Project>

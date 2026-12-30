@@ -6,6 +6,7 @@ using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Identity.Tests.Infrastructure;
 using Talabat.Infrastructure.Persistence;
+using Talabat.Tests.Shared;
 
 namespace Talabat.Identity.Tests;
 
@@ -149,11 +150,13 @@ public sealed class BootstrapAdminCommandTests : IAsyncLifetime
     public async Task A_failed_run_says_it_can_be_run_again_and_it_can()
     {
         var user = await RegisterAsync("first@example.com");
-        await ExecuteSqlAsync(
-            "ALTER TABLE [RecordEntries] WITH NOCHECK ADD CONSTRAINT [CK_Test_RefuseEntries] CHECK ([Id] < 0)");
 
-        var failed = await RunAsync("first@example.com");
-        await ExecuteSqlAsync("ALTER TABLE [RecordEntries] DROP CONSTRAINT [CK_Test_RefuseEntries]");
+        (int ExitCode, string Output, string Error) failed;
+        await using (await RefusingRecord.StartAsync(_factory.Factory.Services))
+        {
+            failed = await RunAsync("first@example.com");
+        }
+
         var again = await RunAsync("first@example.com");
 
         Assert.Equal(1, failed.ExitCode);
@@ -168,8 +171,7 @@ public sealed class BootstrapAdminCommandTests : IAsyncLifetime
     public async Task The_account_is_not_an_admin_when_the_entry_cannot_be_saved()
     {
         var user = await RegisterAsync("first@example.com");
-        await ExecuteSqlAsync(
-            "ALTER TABLE [RecordEntries] WITH NOCHECK ADD CONSTRAINT [CK_Test_RefuseEntries] CHECK ([Id] < 0)");
+        await using var refusing = await RefusingRecord.StartAsync(_factory.Factory.Services);
 
         var (exitCode, output, error) = await RunAsync("first@example.com");
 
@@ -209,13 +211,9 @@ public sealed class BootstrapAdminCommandTests : IAsyncLifetime
     /// <summary>A new database has no roles yet; the command must bring its own.</summary>
     private async Task DeleteRolesAsync()
     {
-        await ExecuteSqlAsync("DELETE FROM [AspNetUserRoles]; DELETE FROM [AspNetRoles];");
-    }
-
-    private async Task ExecuteSqlAsync(string sql)
-    {
         using var scope = _factory.Factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<TalabatDbContext>().Database.ExecuteSqlRawAsync(sql);
+        await scope.ServiceProvider.GetRequiredService<TalabatDbContext>().Database
+            .ExecuteSqlRawAsync("DELETE FROM [AspNetUserRoles]; DELETE FROM [AspNetRoles];");
     }
 
     private async Task<User> ReadUserAsync(int userId)
