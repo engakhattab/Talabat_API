@@ -57,6 +57,7 @@ public sealed class CancelFulfillmentPersistenceTests
                 services.GetRequiredService<IDeliveryRepository>(),
                 services.GetRequiredService<IUserRepository>(),
                 new DeliveryAssignmentDomainService(),
+                services.GetRequiredService<IRecordEntryRepository>(),
                 new FixedClock(cancelledAt),
                 services.GetRequiredService<IUnitOfWork>());
 

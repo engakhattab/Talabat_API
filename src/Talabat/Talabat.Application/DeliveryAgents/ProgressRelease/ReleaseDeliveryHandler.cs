@@ -1,6 +1,7 @@
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
 using Talabat.Domain.Aggregates.DeliveryManagement;
+using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
@@ -17,12 +18,14 @@ public sealed class ReleaseDeliveryHandler
     private readonly IUserRepository _userRepository;
     private readonly DeliveryAssignmentDomainService _domainService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IRecordEntryRepository _records;
     private readonly IClock _clock;
 
     public ReleaseDeliveryHandler(
         IDeliveryRepository deliveryRepository,
         IUserRepository userRepository,
         DeliveryAssignmentDomainService domainService,
+        IRecordEntryRepository records,
         IUnitOfWork unitOfWork,
         IClock clock)
     {
@@ -30,6 +33,7 @@ public sealed class ReleaseDeliveryHandler
         _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
         _domainService = domainService ?? throw new ArgumentNullException(nameof(domainService));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _records = records ?? throw new ArgumentNullException(nameof(records));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
@@ -65,16 +69,26 @@ public sealed class ReleaseDeliveryHandler
                     "Agent was not found."));
         }
 
+        var now = _clock.UtcNow;
+
         try
         {
-            _domainService.ReleaseDelivery(delivery, agent, _clock.UtcNow);
+            _domainService.ReleaseDelivery(delivery, agent, now);
         }
         catch (Exception exception) when (exception is DomainException or ArgumentException)
         {
             return UseCaseResult<ReleasedDelivery>.Failure(DomainExceptionMapper.Map(exception));
         }
 
-        // Delivery and agent are saved together in one SaveChanges, so they commit atomically.
+        if (command is ReleaseDeliveryCommand.ByAdmin admin)
+        {
+            var about = new RecordSubject(delivery.OrderId, delivery.Id, delivery.RestaurantId, agentId);
+            await _records.AddAsync(
+                RecordEntry.ByAdmin(admin.AdminId, RecordAction.DeliveryReleased, now, about),
+                cancellationToken);
+        }
+
+        // Delivery, agent and Record entry are saved in one SaveChanges, so they commit atomically.
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return UseCaseResult<ReleasedDelivery>.Success(

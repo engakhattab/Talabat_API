@@ -102,6 +102,7 @@ public sealed class RejectOrderHandlerTests
 
     private RejectOrderHandler CreateHandler()
     {
-        return new RejectOrderHandler(_fulfillments, new FakeClock { UtcNow = RejectedAt }, _unitOfWork);
+        return new RejectOrderHandler(
+            _fulfillments, new FakeRecordEntryRepository(), new FakeClock { UtcNow = RejectedAt }, _unitOfWork);
     }
 }

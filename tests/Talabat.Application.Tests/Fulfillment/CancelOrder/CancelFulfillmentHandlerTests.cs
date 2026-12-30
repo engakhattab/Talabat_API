@@ -206,6 +206,7 @@ public sealed class CancelFulfillmentHandlerTests
     {
         var address = new DeliveryAddressSnapshot("Street", "Cairo", "10");
         var delivery = new Delivery(OrderId, 9, RestaurantId, "Restaurant 1", address, address, TestData.UtcNow.AddMinutes(1));
+        TestIds.SetId(delivery, 500); // a saved delivery has an id; the Record entry names it
         _deliveries.Deliveries.Add(delivery);
         return delivery;
     }
@@ -227,6 +228,7 @@ public sealed class CancelFulfillmentHandlerTests
             _deliveries,
             _users,
             new DeliveryAssignmentDomainService(),
+            new FakeRecordEntryRepository(),
             new FakeClock { UtcNow = CancelledAt },
             _unitOfWork);
     }

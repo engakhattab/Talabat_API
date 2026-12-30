@@ -1,5 +1,6 @@
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
+using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
 
@@ -9,15 +10,18 @@ namespace Talabat.Application.Fulfillment.StartPreparing;
 public sealed class StartPreparingHandler
 {
     private readonly IOrderFulfillmentRepository _fulfillmentRepository;
+    private readonly IRecordEntryRepository _records;
     private readonly IClock _clock;
     private readonly IUnitOfWork _unitOfWork;
 
     public StartPreparingHandler(
         IOrderFulfillmentRepository fulfillmentRepository,
+        IRecordEntryRepository records,
         IClock clock,
         IUnitOfWork unitOfWork)
     {
         _fulfillmentRepository = fulfillmentRepository ?? throw new ArgumentNullException(nameof(fulfillmentRepository));
+        _records = records ?? throw new ArgumentNullException(nameof(records));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
@@ -46,6 +50,12 @@ public sealed class StartPreparingHandler
             return UseCaseResult<PreparingOrder>.Failure(DomainExceptionMapper.Map(exception));
         }
 
+        await _records.AddIfAdminAsync(
+            command.Actor,
+            RecordAction.PreparationStarted,
+            now,
+            new RecordSubject(fulfillment.OrderId, RestaurantId: fulfillment.RestaurantId),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return UseCaseResult<PreparingOrder>.Success(new PreparingOrder(fulfillment.OrderId, now));

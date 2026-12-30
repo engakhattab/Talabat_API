@@ -13,7 +13,7 @@ public abstract record ReleaseDeliveryCommand
     public sealed record ByAgent(int DeliveryId, int AgentId) : ReleaseDeliveryCommand;
 
     /// <summary>An Admin releases the delivery of an order, whichever agent holds it.</summary>
-    public sealed record ByAdmin(int OrderId) : ReleaseDeliveryCommand;
+    public sealed record ByAdmin(int OrderId, int AdminId) : ReleaseDeliveryCommand;
 }
 
 public sealed record ReleasedDelivery(int DeliveryId, int OrderId, int ReleasedAgentId);

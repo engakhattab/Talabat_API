@@ -201,8 +201,13 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> ReleaseAgent(int orderId, CancellationToken cancellationToken)
     {
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
         var result = await _releaseDeliveryHandler.Handle(
-            new ReleaseDeliveryCommand.ByAdmin(orderId),
+            new ReleaseDeliveryCommand.ByAdmin(orderId, adminId),
             cancellationToken);
 
         return result.ToActionResult(released => Ok(new ReleaseAgentResponse(
