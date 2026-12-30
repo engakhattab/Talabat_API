@@ -141,22 +141,20 @@ public sealed class E2EOrderAdvancer : IE2EOrderAdvancer
         Delivery? delivery,
         CancellationToken cancellationToken)
     {
-        // Only the restaurant steps need the Admin, who is recorded as having taken them.
-        var admin = stage <= 2 ? new FulfillmentActor.Admin(await AdminIdAsync(cancellationToken)) : null;
-
+        // The restaurant steps run as the test Admin, who is recorded as having taken them.
         switch (stage)
         {
             case 0:
                 Ensure("accept", await Handler<AcceptOrderHandler>()
-                    .Handle(new AcceptOrderCommand(orderId, admin!), cancellationToken));
+                    .Handle(new AcceptOrderCommand(orderId, await AdminAsync(cancellationToken)), cancellationToken));
                 return;
             case 1:
                 Ensure("start-preparing", await Handler<StartPreparingHandler>()
-                    .Handle(new StartPreparingCommand(orderId, admin!), cancellationToken));
+                    .Handle(new StartPreparingCommand(orderId, await AdminAsync(cancellationToken)), cancellationToken));
                 return;
             case 2:
                 Ensure("mark-ready", await Handler<MarkReadyHandler>()
-                    .Handle(new MarkReadyCommand(orderId, admin!), cancellationToken));
+                    .Handle(new MarkReadyCommand(orderId, await AdminAsync(cancellationToken)), cancellationToken));
                 return;
         }
 
@@ -200,14 +198,16 @@ public sealed class E2EOrderAdvancer : IE2EOrderAdvancer
         }
     }
 
-    private async Task<int> AdminIdAsync(CancellationToken cancellationToken)
+    private async Task<FulfillmentActor.Admin> AdminAsync(CancellationToken cancellationToken)
     {
         var staff = await new E2EStaffFixtures(_dbContext, _userManager, _configuration, _options)
             .FindAsync(cancellationToken);
 
-        return staff.Admin?.Id ?? throw new E2EProvisioningException(
-            "admin_fixture_missing",
-            "Run the prepare operation (with E2E:Provisioning:AdminEmail set) before advancing an order.");
+        return staff.Admin is { } admin
+            ? new FulfillmentActor.Admin(admin.Id)
+            : throw new E2EProvisioningException(
+                "admin_fixture_missing",
+                "Run the prepare operation (with E2E:Provisioning:AdminEmail set) before advancing an order.");
     }
 
     private async Task<int> AgentIdAsync(CancellationToken cancellationToken)
