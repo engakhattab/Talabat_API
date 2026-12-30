@@ -1,10 +1,11 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Talabat.Application.Common.Results;
 
-namespace Talabat.RestaurantOwner.API.Extensions;
+namespace Talabat.Api.Shared.Extensions;
 
 /// <summary>
-/// A request refused by its DTO attributes (or by unreadable JSON) answers like every other error: a ProblemDetails with
+/// A request refused by its DTO attributes (or because its JSON or query is unreadable) answers like every other error: a ProblemDetails with
 /// a root <c>errorCode</c>. ASP.NET Core's default has the field errors but no <c>errorCode</c>.
 /// </summary>
 public static class ValidationProblems

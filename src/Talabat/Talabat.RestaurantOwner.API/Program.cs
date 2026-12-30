@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Talabat.Api.Shared.Auth;
+using Talabat.Api.Shared.Extensions;
 using Talabat.Api.Shared.Middleware;
 using Talabat.Application;
 using Talabat.Application.Abstractions;

@@ -22,6 +22,7 @@ public sealed class HostArchitectureTests
         "ScopeRequirement",
         "ScopeHandler",
         "UseCaseResultExtensions",
+        "ValidationProblems",
         "DomainExceptionHandler",
         "PersistedCapabilityRequirement",
         "PersistedCapabilityHandler",
