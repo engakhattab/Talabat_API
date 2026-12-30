@@ -141,6 +141,29 @@ public sealed class BootstrapAdminCommandTests : IAsyncLifetime
         Assert.True((await ReadUserAsync(second.Id)).UserType.HasFlag(UserType.Admin));
     }
 
+    /// <summary>
+    /// The command can't promise that nothing changed: it may have made the roles, or lost the connection while it
+    /// committed. It can promise that running it again is safe.
+    /// </summary>
+    [Fact]
+    public async Task A_failed_run_says_it_can_be_run_again_and_it_can()
+    {
+        var user = await RegisterAsync("first@example.com");
+        await ExecuteSqlAsync(
+            "ALTER TABLE [RecordEntries] WITH NOCHECK ADD CONSTRAINT [CK_Test_RefuseEntries] CHECK ([Id] < 0)");
+
+        var failed = await RunAsync("first@example.com");
+        await ExecuteSqlAsync("ALTER TABLE [RecordEntries] DROP CONSTRAINT [CK_Test_RefuseEntries]");
+        var again = await RunAsync("first@example.com");
+
+        Assert.Equal(1, failed.ExitCode);
+        Assert.Contains("It is safe to run it again.", failed.Error);
+        Assert.DoesNotContain("Nothing was changed", failed.Error);
+        Assert.Equal(0, again.ExitCode);
+        Assert.True(await IsInAdminRoleAsync(user.Id));
+        Assert.Single(await ReadRecordAsync());
+    }
+
     [Fact]
     public async Task The_account_is_not_an_admin_when_the_entry_cannot_be_saved()
     {

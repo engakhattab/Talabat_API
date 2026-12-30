@@ -357,6 +357,24 @@ public sealed class UserCapabilityServiceTests : IAsyncLifetime
         Assert.Equal(ApplicationErrorCodes.IdentityOperationFailed, result.Error?.Code);
     }
 
+    /// <summary>P8-T2: refused like every other grant whose role is missing, and nobody becomes an Admin.</summary>
+    [Fact]
+    public async Task BootstrapFirstAdminAsync_MissingRoleDefinition_ReturnsIdentityOperationFailed()
+    {
+        await using var provider = await CreateServiceProviderAsync();
+        var userId = await CreatePlainUserAsync(provider, "first-admin@test.com");
+        await ExecuteSqlAsync("DELETE FROM [AspNetRoles] WHERE [Name] = N'Admin'");
+
+        var result = await provider.GetRequiredService<IUserCapabilityService>()
+            .BootstrapFirstAdminAsync("first-admin@test.com");
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ApplicationErrorCodes.IdentityOperationFailed, result.Error?.Code);
+        await using var dbContext = _database!.CreateContext();
+        Assert.False((await dbContext.Users.SingleAsync(user => user.Id == userId)).UserType.HasFlag(UserType.Admin));
+        Assert.Empty(await dbContext.RecordEntries.ToListAsync());
+    }
+
     [Fact]
     public async Task DeactivateUserAsync_SetsIsActiveFalse()
     {
