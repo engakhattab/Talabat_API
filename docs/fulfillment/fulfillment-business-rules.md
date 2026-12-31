@@ -168,3 +168,22 @@ Each one has two times. `waitingSince` is when the step it is waiting at started
   `GET /api/orders` both ask it. `AdminOrderQueries` first leaves out the orders whose status can't be stuck, so a
   problem in a new status needs that list changed too. Tests: `StuckOrderDomainServiceTests`, `StuckOrderLimitsTests`,
   `StuckOrderListTests`, `StuckOrderReleaseTests`.
+
+## Handling
+
+**Handling** is the visible sign that one Admin is looking after a Stuck Order, so two people don't call the same kitchen
+(spec 014, "Stuck Orders and Handling"). It is a sign, not a lock: any Admin may still act on the order.
+
+- **Who:** the Admin who last did something to the order while it was stuck. Taking it
+  (`POST /api/orders/{id}/handling`) counts, and so does every other Admin action on it.
+- **Until:** the order is no longer stuck, or 15 minutes have passed since that Admin's last step. Exactly 15 minutes
+  after it, the name is gone.
+- **Taking someone else's order** is refused with `409 OrderAlreadyHandled` and their name. To take over, the request
+  names that Admin (`takeOverFromId`). If somebody else has it by then, it is refused with the new name.
+- An order that isn't stuck can't be taken: `409 OrderNotStuck`.
+- **A name doesn't come back.** It counts only if the step was made since the order last became stuck. When one problem
+  turns into the next with no break, the name stays. That happens twice: a slow kitchen finishes and the agent, who
+  claimed long ago, isn't there; a late delivery fails.
+- Handling isn't stored. An Admin's last step is their newest entry about the order in the Record. So **every Admin entry
+  that names an order is a step on that order**: a new Admin action that must not count needs its own decision here.
+- `StuckOrder` (Domain) holds the rule. Tests: `StuckOrderDomainServiceTests`, `HandlingTests`, `HandlingRaceTests`.
