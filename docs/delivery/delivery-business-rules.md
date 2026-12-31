@@ -159,7 +159,7 @@ and the order's fulfillment is untouched, so another agent can claim it.
 
 An Admin can release on behalf of an unresponsive agent (`POST /api/orders/{orderId}/release-agent`) with the same
 effect. Release after pickup is refused, and another agent's delivery is not found. The former agent cancel endpoint
-no longer exists. Release history is not stored yet (Milestone M4 audit log). Tests:
+no longer exists. Every release is kept in the Record, with who did it. Tests:
 `Release_from_assigned_or_arrived_returns_to_pending_and_clears_assignment`, `Release_after_pickup_throws`,
 `Release_returns_agent_to_available`, `Admin_release_returns_agent_to_available`,
 `AgentB_Release_OnAgentADelivery_Returns404`, `Agent_release_returns_order_to_queue_and_second_agent_completes_it`.
@@ -194,3 +194,44 @@ up. A pending delivery shows `Accepted`, `Preparing` or `ReadyForPickup`; the ac
 pickup and `HandedOver` after it.
 
 Test: `Pending_and_active_deliveries_include_fulfillment_status`.
+
+## Admin operations (Phase 8)
+
+These rules come from the accepted Admin operations design (`specs/014-admin-operations/design.md`, "Acting for others").
+
+### BR-DEL-021 - An Admin sends an agent to a delivery
+
+Given a delivery is `PendingAssignment`,
+When an Admin sends an agent (`POST /api/orders/{orderId}/send-agent` with `agentId`),
+Then the agent isn't asked: the delivery is `Assigned` to them and they become `Busy`, as after a claim. They can still
+release it (BR-DEL-017).
+
+Only a **Free** agent can be sent: `Available`, and last seen at most 15 minutes ago in the present availability period.
+
+| The chosen agent | Answer |
+|---|---|
+| is `Offline`, `Busy` or `Suspended` | `409 AgentNotAvailableException`, as for a claim (BR-DEL-003) |
+| is `Available`, but was last seen more than 15 minutes ago, or not at all since they became `Available` | `409 AgentNotSeenRecently` |
+
+An agent whom an Admin has just freed is therefore not Free until their app asks something again: an Admin's action is
+not the agent being seen. `GET /api/agents?free=true` lists the Free agents, the most recently seen first. It is a
+picture of one moment, so the send checks again.
+
+Tests: `DeliverySendAgentTests`, `SendAgentTests`, `AgentListTests`, `SentAgentTests`.
+
+### BR-DEL-022 - An Admin replaces an agent in one step
+
+Given an agent holds a delivery and has not picked it up,
+When an Admin sends another agent and names the holder (`releaseAgentId`),
+Then the holder is released and the other agent is assigned in one transaction. If the other agent can't take it, the
+holder keeps the delivery. If either agent or the delivery changed in the meantime, the answer is
+`409 ConcurrencyConflict` and nothing of the replacement happens.
+
+- **The holder must be named.** If somebody holds the delivery and the request names nobody, or somebody else, it is
+  refused with `409 DeliveryAlreadyAssignedException`. An Admin never removes an agent they did not know about.
+- If the named holder has already given the delivery back, there is nobody to release and the other agent is sent.
+- After pickup it is refused (`409`), like a release.
+- The Record gets two entries by the Admin: `DeliveryReleased` about the holder, then `AgentSent` about the other agent.
+  A plain send leaves only `AgentSent`. Both name the order, so the Admin is Handling it if it is still a Stuck Order.
+
+Tests: `SendAgentTests`, `SendAgentRaceTests`, `RecordAtomicityTests`.
