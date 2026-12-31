@@ -4,6 +4,8 @@ using Talabat.Admin.API.Auth;
 using Talabat.Admin.API.Contracts.Orders;
 using Talabat.Api.Shared.Extensions;
 using Talabat.Application.Abstractions;
+using Talabat.Application.AdminOrders;
+using Talabat.Application.Common.Paging;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.Fulfillment;
 using Talabat.Application.Fulfillment.AcceptOrder;
@@ -16,7 +18,7 @@ using Talabat.Domain.Aggregates.RestaurantOperations;
 
 namespace Talabat.Admin.API.Controllers;
 
-/// <summary>Admin acts on behalf of a restaurant until the Restaurant Owner app exists (design D11).</summary>
+/// <summary>The orders as an Admin sees them, and the steps an Admin takes on behalf of a restaurant (design D11).</summary>
 [ApiController]
 [Route("api/orders")]
 [Tags("Orders")]
@@ -31,6 +33,7 @@ public sealed class OrdersController : ControllerBase
     private readonly RejectOrderHandler _rejectHandler;
     private readonly ReleaseDeliveryHandler _releaseDeliveryHandler;
     private readonly CancelFulfillmentHandler _cancelHandler;
+    private readonly BrowseOrdersHandler _browseHandler;
 
     public OrdersController(
         ICurrentUser currentUser,
@@ -39,7 +42,8 @@ public sealed class OrdersController : ControllerBase
         MarkReadyHandler markReadyHandler,
         RejectOrderHandler rejectHandler,
         ReleaseDeliveryHandler releaseDeliveryHandler,
-        CancelFulfillmentHandler cancelHandler)
+        CancelFulfillmentHandler cancelHandler,
+        BrowseOrdersHandler browseHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
@@ -48,6 +52,29 @@ public sealed class OrdersController : ControllerBase
         _rejectHandler = rejectHandler ?? throw new ArgumentNullException(nameof(rejectHandler));
         _releaseDeliveryHandler = releaseDeliveryHandler ?? throw new ArgumentNullException(nameof(releaseDeliveryHandler));
         _cancelHandler = cancelHandler ?? throw new ArgumentNullException(nameof(cancelHandler));
+        _browseHandler = browseHandler ?? throw new ArgumentNullException(nameof(browseHandler));
+    }
+
+    [HttpGet(Name = "BrowseOrders")]
+    [ProducesResponseType<OrderPageResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Browse(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = PageRequest.DefaultPageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _browseHandler.Handle(
+            new AdminOrderFilter(),
+            new PageRequest(page, pageSize),
+            cancellationToken);
+
+        return result.ToActionResult(orders => Ok(new OrderPageResponse(
+            orders.Items.Select(Map).ToList(),
+            orders.Page,
+            orders.PageSize,
+            orders.TotalCount)));
     }
 
     [HttpPost("{orderId:int}/accept", Name = "AcceptOrder")]
@@ -216,4 +243,17 @@ public sealed class OrdersController : ControllerBase
             released.ReleasedAgentId,
             DeliveryStatus.PendingAssignment.ToString())));
     }
+
+    private static OrderSummaryResponse Map(AdminOrderSummary order) =>
+        new(
+            order.Id,
+            order.PlacedAt,
+            order.Status,
+            order.Total,
+            order.RestaurantId,
+            order.RestaurantName,
+            order.CustomerId,
+            order.CustomerName,
+            order.AgentId,
+            order.AgentName);
 }

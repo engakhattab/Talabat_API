@@ -1,3 +1,4 @@
+using Talabat.Application.Common;
 using Talabat.Application.Common.Paging;
 using Talabat.Application.Common.Results;
 
@@ -21,17 +22,9 @@ public sealed class BrowseRecordHandler
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
 
-        var inUtc = filter with { From = AsUtc(filter.From), To = AsUtc(filter.To) };
+        var inUtc = filter with { From = UtcInput.AsUtc(filter.From), To = UtcInput.AsUtc(filter.To) };
 
         return UseCaseResult<PagedResult<RecordEntryDto>>.Success(
             await _queries.BrowseAsync(inUtc, page, cancellationToken));
     }
-
-    /// <summary>A time given without an offset counts as UTC.</summary>
-    private static DateTime? AsUtc(DateTime? value) => value switch
-    {
-        null => null,
-        { Kind: DateTimeKind.Unspecified } unspecified => DateTime.SpecifyKind(unspecified, DateTimeKind.Utc),
-        { } other => other.ToUniversalTime()
-    };
 }

@@ -13,46 +13,62 @@ public static class CustomerOrderStatusMapper
     {
         ArgumentNullException.ThrowIfNull(fulfillment);
 
-        return (fulfillment.Status, delivery) switch
+        var status = Find(fulfillment.Status, delivery?.Status)
+            ?? throw new InvalidOperationException(
+                $"Order {fulfillment.OrderId} has {Impossible(fulfillment.Status, delivery?.Status)}");
+
+        return status switch
         {
-            (OrderFulfillmentStatus.AwaitingRestaurant, null) =>
-                new CustomerOrderProgress(CustomerOrderStatus.Placed, DeliveryAgentAssigned: false),
-            (OrderFulfillmentStatus.Rejected, null) =>
+            CustomerOrderStatus.Placed =>
+                new CustomerOrderProgress(status, DeliveryAgentAssigned: false),
+            CustomerOrderStatus.Rejected =>
+                new CustomerOrderProgress(status, DeliveryAgentAssigned: false, ReasonCode: fulfillment.ReasonCode),
+            CustomerOrderStatus.Cancelled =>
                 new CustomerOrderProgress(
-                    CustomerOrderStatus.Rejected,
-                    DeliveryAgentAssigned: false,
-                    ReasonCode: fulfillment.ReasonCode),
-            (OrderFulfillmentStatus.Cancelled, null or { Status: DeliveryStatus.Cancelled }) =>
-                new CustomerOrderProgress(
-                    CustomerOrderStatus.Cancelled,
+                    status,
                     DeliveryAgentAssigned: false,
                     CancelledBy: fulfillment.CancelledBy,
                     ReasonCode: fulfillment.ReasonCode),
-            (OrderFulfillmentStatus.Accepted, { } beforePickup) when IsBeforePickup(beforePickup) =>
-                new CustomerOrderProgress(CustomerOrderStatus.Accepted, IsAgentAssigned(beforePickup)),
-            (OrderFulfillmentStatus.Preparing, { } beforePickup) when IsBeforePickup(beforePickup) =>
-                new CustomerOrderProgress(CustomerOrderStatus.Preparing, IsAgentAssigned(beforePickup)),
-            (OrderFulfillmentStatus.ReadyForPickup, { } beforePickup) when IsBeforePickup(beforePickup) =>
-                new CustomerOrderProgress(CustomerOrderStatus.ReadyForPickup, IsAgentAssigned(beforePickup)),
-            (OrderFulfillmentStatus.HandedOver, { Status: DeliveryStatus.PickedUp or DeliveryStatus.OutForDelivery }) =>
-                new CustomerOrderProgress(CustomerOrderStatus.OnTheWay, DeliveryAgentAssigned: true),
-            (OrderFulfillmentStatus.HandedOver, { Status: DeliveryStatus.Delivered }) =>
-                new CustomerOrderProgress(CustomerOrderStatus.Delivered, DeliveryAgentAssigned: true),
-            (OrderFulfillmentStatus.HandedOver, { Status: DeliveryStatus.Failed } failed) =>
+            CustomerOrderStatus.DeliveryFailed =>
                 new CustomerOrderProgress(
-                    CustomerOrderStatus.DeliveryFailed,
-                    DeliveryAgentAssigned: true,
-                    ReasonCode: failed.FailureReasonCode),
-            _ => throw new InvalidOperationException(
-                $"Order {fulfillment.OrderId} has fulfillment {fulfillment.Status} with "
-                + $"{(delivery is null ? "no delivery" : $"delivery {delivery.Status}")}, which no lifecycle allows.")
+                    status, DeliveryAgentAssigned: true, ReasonCode: delivery!.FailureReasonCode),
+            CustomerOrderStatus.OnTheWay or CustomerOrderStatus.Delivered =>
+                new CustomerOrderProgress(status, DeliveryAgentAssigned: true),
+            // Accepted, Preparing or ReadyForPickup: there is a delivery, which may still wait for an agent.
+            _ => new CustomerOrderProgress(status, delivery!.AssignedAgentId is not null)
         };
     }
 
-    private static bool IsBeforePickup(Delivery delivery) =>
-        delivery.Status is DeliveryStatus.PendingAssignment
+    /// <summary>The status alone, for a read that has the two stored statuses and no aggregates.</summary>
+    /// <param name="delivery">Null when the order has no delivery.</param>
+    public static CustomerOrderStatus StatusOf(OrderFulfillmentStatus fulfillment, DeliveryStatus? delivery) =>
+        Find(fulfillment, delivery)
+            ?? throw new InvalidOperationException($"An order has {Impossible(fulfillment, delivery)}");
+
+    // The grid. Null is a pair that no lifecycle allows.
+    private static CustomerOrderStatus? Find(OrderFulfillmentStatus fulfillment, DeliveryStatus? delivery) =>
+        (fulfillment, delivery) switch
+        {
+            (OrderFulfillmentStatus.AwaitingRestaurant, null) => CustomerOrderStatus.Placed,
+            (OrderFulfillmentStatus.Rejected, null) => CustomerOrderStatus.Rejected,
+            (OrderFulfillmentStatus.Cancelled, null or DeliveryStatus.Cancelled) => CustomerOrderStatus.Cancelled,
+            (OrderFulfillmentStatus.Accepted, { } status) when IsBeforePickup(status) => CustomerOrderStatus.Accepted,
+            (OrderFulfillmentStatus.Preparing, { } status) when IsBeforePickup(status) => CustomerOrderStatus.Preparing,
+            (OrderFulfillmentStatus.ReadyForPickup, { } status) when IsBeforePickup(status) =>
+                CustomerOrderStatus.ReadyForPickup,
+            (OrderFulfillmentStatus.HandedOver, DeliveryStatus.PickedUp or DeliveryStatus.OutForDelivery) =>
+                CustomerOrderStatus.OnTheWay,
+            (OrderFulfillmentStatus.HandedOver, DeliveryStatus.Delivered) => CustomerOrderStatus.Delivered,
+            (OrderFulfillmentStatus.HandedOver, DeliveryStatus.Failed) => CustomerOrderStatus.DeliveryFailed,
+            _ => null
+        };
+
+    private static bool IsBeforePickup(DeliveryStatus delivery) =>
+        delivery is DeliveryStatus.PendingAssignment
             or DeliveryStatus.Assigned
             or DeliveryStatus.ArrivedAtRestaurant;
 
-    private static bool IsAgentAssigned(Delivery delivery) => delivery.AssignedAgentId is not null;
+    private static string Impossible(OrderFulfillmentStatus fulfillment, DeliveryStatus? delivery) =>
+        $"fulfillment {fulfillment} with "
+        + $"{(delivery is null ? "no delivery" : $"delivery {delivery}")}, which no lifecycle allows.";
 }

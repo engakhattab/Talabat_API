@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Talabat.Application.AdminOrders;
 using Talabat.Application.Basket.AddItem;
 using Talabat.Application.Basket.ClearCart;
 using Talabat.Application.Basket.GetCart;
@@ -148,6 +149,9 @@ public static class DependencyInjection
         services.AddScoped<UpdateProductHandler>();
         services.AddScoped<SetProductAvailabilityHandler>();
         services.AddScoped<RemoveProductHandler>();
+
+        // The Admin's orders
+        services.AddScoped<BrowseOrdersHandler>();
 
         // The Record
         services.AddScoped<BrowseRecordHandler>();
