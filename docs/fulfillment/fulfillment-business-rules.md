@@ -147,20 +147,23 @@ A **Stuck Order** has waited too long at one step, or its delivery failed, so it
 and Handling"). It is worked out on each read and never stored. An order has at most one problem, because each needs a
 different state.
 
-| Problem | State | Counted from | Limit (default) | Configuration key |
-|---|---|---|---|---|
-| `KitchenNotAnswering` | Fulfillment `AwaitingRestaurant` | Acceptance Deadline | none | — |
-| `KitchenSlow` | Fulfillment `Accepted` or `Preparing` | Acceptance | 30 min | `StuckOrders:KitchenSlow` |
-| `NoAgent` | `ReadyForPickup`, delivery `PendingAssignment` | ready, or the last Release if later | 5 min | `StuckOrders:NoAgent` |
-| `AgentNotArrived` | `ReadyForPickup`, delivery `Assigned` | the claim | 15 min | `StuckOrders:AgentNotArrived` |
-| `FoodNotPickedUp` | `ReadyForPickup`, delivery `ArrivedAtRestaurant` | ready or arrival, whichever is later | 10 min | `StuckOrders:FoodNotPickedUp` |
-| `DropOffLate` | delivery `PickedUp` or `OutForDelivery` | pickup | 45 min | `StuckOrders:DropOffLate` |
-| `DeliveryFailed` | delivery `Failed` | the failure | none | — |
+Each one has two times. `waitingSince` is when the step it is waiting at started, for the minutes a screen shows.
+`problemBeganAt` is the moment it became stuck, and lists are ordered by it.
 
-- An order is stuck from the moment its limit ends, that moment included. That moment is `problemBeganAt`. Lists are
-  ordered by it, oldest first, and then by order id.
+| Problem | State | `waitingSince` | `problemBeganAt` | Limit (default) | Configuration key |
+|---|---|---|---|---|---|
+| `KitchenNotAnswering` | Fulfillment `AwaitingRestaurant` | placed | Acceptance Deadline | none | — |
+| `KitchenSlow` | Fulfillment `Accepted` or `Preparing` | Acceptance | Acceptance + limit | 30 min | `StuckOrders:KitchenSlow` |
+| `NoAgent` | `ReadyForPickup`, delivery `PendingAssignment` | ready, or the last Release if later | `waitingSince` + limit | 5 min | `StuckOrders:NoAgent` |
+| `AgentNotArrived` | `ReadyForPickup`, delivery `Assigned` | the claim | claim + limit, or ready if later | 15 min | `StuckOrders:AgentNotArrived` |
+| `FoodNotPickedUp` | `ReadyForPickup`, delivery `ArrivedAtRestaurant` | ready or arrival, whichever is later | `waitingSince` + limit | 10 min | `StuckOrders:FoodNotPickedUp` |
+| `DropOffLate` | delivery `PickedUp` or `OutForDelivery` | pickup | pickup + limit | 45 min | `StuckOrders:DropOffLate` |
+| `DeliveryFailed` | delivery `Failed` | the failure | the failure | none | — |
+
+- An order is stuck from `problemBeganAt`, that moment included. Lists are ordered by it, oldest first, and then by
+  order id.
 - The last Release comes from the Record, because a Release clears the claim on the delivery.
-- Every limit must be greater than zero, or the host does not start. A part of a second is rounded up.
-- `StuckOrderRule` is the only place that states the rule. `GET /api/orders/stuck` and the `stuck` filter of
-  `GET /api/orders` both apply it in SQL. Tests: `StuckOrderRuleTests`, `StuckOrderLimitsTests`, `StuckOrderListTests`,
-  `StuckOrderReleaseTests`.
+- Every limit must be greater than zero, or the host does not start.
+- `StuckOrderDomainService` (Domain) is the only place that states the rule. `GET /api/orders/stuck` and the `stuck`
+  filter of `GET /api/orders` both ask it. Tests: `StuckOrderDomainServiceTests`, `StuckOrderLimitsTests`,
+  `StuckOrderListTests`, `StuckOrderReleaseTests`.
