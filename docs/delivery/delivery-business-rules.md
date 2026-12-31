@@ -213,6 +213,9 @@ Only a **Free** agent can be sent: `Available`, and last seen at most 15 minutes
 | is `Offline`, `Busy` or `Suspended` | `409 AgentNotAvailableException`, as for a claim (BR-DEL-003) |
 | is `Available`, but was last seen more than 15 minutes ago, or not at all since they became `Available` | `409 AgentNotSeenRecently` |
 
+A delivery that is over (delivered, failed or cancelled) is refused first, with `409 DeliveryTerminalStateException`,
+whatever the state of the agents.
+
 An agent whom an Admin has just freed is therefore not Free until their app asks something again: an Admin's action is
 not the agent being seen. `GET /api/agents?free=true` lists the Free agents, the most recently seen first. It is a
 picture of one moment, so the send checks again.
