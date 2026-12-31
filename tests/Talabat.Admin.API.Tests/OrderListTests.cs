@@ -171,6 +171,20 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
     }
 
     [Fact]
+    public async Task Every_orders_details_show_the_status_the_customer_is_told()
+    {
+        using var admin = _stages.Factory.CreateClientFor(_stages.AdminId);
+
+        foreach (var order in _stages.Orders.Values)
+        {
+            var details = await admin.GetJsonAsync($"/api/orders/{order.Id}");
+            Assert.Equal(
+                await _stages.Factory.CustomerStatusAsync(_stages.Factory.NonAdminUserId, order.Id),
+                details.GetProperty("status").GetString());
+        }
+    }
+
+    [Fact]
     public async Task The_list_is_paged_with_the_real_total_and_a_clamped_page()
     {
         var second = await ListAsync("page=2&pageSize=5");

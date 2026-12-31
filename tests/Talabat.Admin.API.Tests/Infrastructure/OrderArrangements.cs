@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Application.Common.Results;
 using Talabat.Application.DeliveryAgents.AssignDelivery;
@@ -13,8 +14,11 @@ using Talabat.Application.DeliveryAgents.ProgressPickup;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.Ordering.CancelOrder;
 using Talabat.Application.Ordering.GetOrderDetails;
+using Talabat.Domain.Aggregates.Ordering;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
+using Talabat.Domain.ValueObjects;
+using Talabat.Infrastructure.Persistence;
 
 namespace Talabat.Admin.API.Tests.Infrastructure;
 
@@ -97,6 +101,43 @@ public static class OrderArrangements
         string? note = null) =>
         factory.RunAsync<CancelOrderHandler, CancelledOrder>(
             handler => handler.Handle(new CancelOrderCommand(customerId, orderId, reasonCode, note)));
+
+    /// <summary>An order of restaurant 1 awaiting it, with these dishes, placed at the clock's time.</summary>
+    public static async Task<int> PlaceOrderForAsync(
+        this AdminWebApplicationFactory factory,
+        int customerId,
+        params (int ProductId, string Name, decimal UnitPrice, int Quantity)[] dishes)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var placedAt = factory.Clock.UtcNow;
+        var order = Order.CreateFromCheckout(
+            customerId,
+            restaurantId: 1,
+            restaurantName: "Cairo Grill",
+            dishes.Select(dish =>
+                new CheckoutItemSnapshot(dish.ProductId, dish.Name, new Money(dish.UnitPrice), dish.Quantity)),
+            new DeliveryAddressSnapshot("9 Nile Street", "Giza", "12B", "3"),
+            placedAt);
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        db.OrderFulfillments.Add(
+            new OrderFulfillment(order.Id, order.RestaurantId, placedAt, TimeSpan.FromMinutes(10)));
+        await db.SaveChangesAsync();
+        return order.Id;
+    }
+
+    /// <summary>Gives the user the number and returns their email.</summary>
+    public static async Task<string> SetPhoneNumberAsync(
+        this AdminWebApplicationFactory factory, int userId, string phoneNumber)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var user = await db.Users.SingleAsync(item => item.Id == userId);
+        user.SetPhoneNumber(phoneNumber);
+        await db.SaveChangesAsync();
+        return user.Email!;
+    }
 
     /// <summary>The status the customer is told for their order.</summary>
     public static async Task<string> CustomerStatusAsync(

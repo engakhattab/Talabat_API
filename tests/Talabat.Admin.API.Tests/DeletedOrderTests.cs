@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
@@ -18,7 +21,7 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
     }
 
     [Fact]
-    public async Task A_deleted_customer_is_still_named_and_a_deleted_order_is_not_listed()
+    public async Task A_deleted_customer_is_still_named_and_a_deleted_order_is_neither_listed_nor_found()
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
         var customerId = await _factory.CreateCustomerAsync("Gone Customer");
@@ -44,5 +47,13 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
             (keptId, "Gone Customer"),
             (row.GetProperty("id").GetInt32(), row.GetProperty("customerName").GetString()));
         Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
+
+        var details = await admin.GetJsonAsync($"/api/orders/{keptId}");
+        Assert.Equal("Gone Customer", details.GetProperty("customer").GetProperty("fullName").GetString());
+
+        using var gone = await admin.GetAsync($"/api/orders/{deletedId}");
+        Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
+        var problem = await gone.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("OrderNotFound", problem.GetProperty("errorCode").GetString());
     }
 }
