@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Talabat.Admin.API.Auth;
 using Talabat.Admin.API.Contracts.Orders;
-using Talabat.Admin.API.Contracts.RecordEntries;
 using Talabat.Api.Shared.Extensions;
 using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
@@ -81,7 +80,7 @@ public sealed class OrdersController : ControllerBase
             cancellationToken);
 
         return result.ToActionResult(orders => Ok(new OrderPageResponse(
-            orders.Items.Select(Map).ToList(),
+            orders.Items.Select(OrderSummaryResponse.From).ToList(),
             orders.Page,
             orders.PageSize,
             orders.TotalCount)));
@@ -96,7 +95,7 @@ public sealed class OrdersController : ControllerBase
     {
         var result = await _getHandler.Handle(orderId, cancellationToken);
 
-        return result.ToActionResult(found => Ok(Map(found)));
+        return result.ToActionResult(found => Ok(OrderDetailsResponse.From(found)));
     }
 
     [HttpPost("{orderId:int}/accept", Name = "AcceptOrder")]
@@ -265,72 +264,4 @@ public sealed class OrdersController : ControllerBase
             released.ReleasedAgentId,
             DeliveryStatus.PendingAssignment.ToString())));
     }
-
-    private static OrderSummaryResponse Map(AdminOrderSummary order) =>
-        new(
-            order.Id,
-            order.PlacedAt,
-            order.Status,
-            order.Total,
-            order.RestaurantId,
-            order.RestaurantName,
-            order.CustomerId,
-            order.CustomerName,
-            order.AgentId,
-            order.AgentName);
-
-    private static OrderDetailsResponse Map(AdminOrderWithRecord found)
-    {
-        var order = found.Order;
-        var fulfillment = order.Fulfillment;
-        var delivery = order.Delivery;
-
-        return new OrderDetailsResponse(
-            order.Id,
-            order.PlacedAt,
-            order.Status,
-            order.Total,
-            order.Lines
-                .Select(line => new OrderLineResponse(
-                    line.ProductId, line.Name, line.Quantity, line.UnitPrice, line.LineTotal))
-                .ToList(),
-            Map(order.Customer),
-            new OrderRestaurantResponse(
-                order.Restaurant.Id, order.Restaurant.Name, order.Restaurant.KitchenPhoneNumber),
-            order.Agent is null ? null : Map(order.Agent),
-            new OrderAddressResponse(
-                order.DeliveryAddress.Street,
-                order.DeliveryAddress.City,
-                order.DeliveryAddress.BuildingNumber,
-                order.DeliveryAddress.Floor),
-            new OrderFulfillmentResponse(
-                fulfillment.Status,
-                fulfillment.PlacedAt,
-                fulfillment.AcceptanceDeadline,
-                fulfillment.AcceptedAt,
-                fulfillment.PreparingAt,
-                fulfillment.ReadyAt,
-                fulfillment.HandedOverAt,
-                fulfillment.RejectedAt,
-                fulfillment.CancelledAt),
-            delivery is null
-                ? null
-                : new OrderDeliveryResponse(
-                    delivery.Id,
-                    delivery.Status,
-                    delivery.AssignedAt,
-                    delivery.ArrivedAtRestaurantAt,
-                    delivery.PickedUpAt,
-                    delivery.OutForDeliveryAt,
-                    delivery.DeliveredAt,
-                    delivery.CancelledAt,
-                    delivery.FailedAt),
-            order.CancelledBy,
-            order.ReasonCode,
-            order.ReasonNote,
-            found.RecordEntries.Select(RecordEntryResponse.From).ToList());
-    }
-
-    private static OrderPersonResponse Map(AdminOrderPerson person) =>
-        new(person.Id, person.FullName, person.PhoneNumber, person.Email);
 }
