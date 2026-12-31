@@ -104,6 +104,24 @@ public sealed class DeliverySendAgentTests
             offline ? DeliveryAgentStatus.Offline : DeliveryAgentStatus.Available, second.DeliveryAgentStatus);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_delivery_that_is_over_is_refused_before_anything_is_said_about_an_agent(bool nameTheHolder)
+    {
+        var (delivery, first) = HeldDelivery();
+        _service.CancelDelivery(delivery, first, CreatedAt.AddMinutes(2));
+        var neverSeen = AvailableAgent(20);
+
+        Assert.Throws<DeliveryTerminalStateException>(
+            () => _service.SendAgent(
+                delivery, neverSeen, SeenAt(neverSeen, null), Now, released: nameTheHolder ? first : null));
+
+        Assert.Equal((DeliveryStatus.Cancelled, (int?)10), (delivery.Status, delivery.AssignedAgentId));
+        Assert.Equal(DeliveryAgentStatus.Available, first.DeliveryAgentStatus);
+        Assert.Equal(DeliveryAgentStatus.Available, neverSeen.DeliveryAgentStatus);
+    }
+
     private static Delivery NewDelivery() => new(300, 1, 1, "Cairo Grill", Address, Address, CreatedAt);
 
     private (Delivery Delivery, User Agent) HeldDelivery()

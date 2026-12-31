@@ -351,6 +351,41 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(agentId));
     }
 
+    // The Admin's screen still shows the holder, who is Available again by now. "Not available" would be about neither.
+    [Theory]
+    [InlineData("cancelled")]
+    [InlineData("delivered")]
+    [InlineData("failed")]
+    public async Task A_delivery_that_is_over_is_refused_as_over(string how)
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        MoveClockTo(minute: 3);
+        if (how == "cancelled")
+        {
+            await admin.AssertOkAsync($"/api/orders/{orderId}/cancel", new { reasonCode = "CustomerRequested" });
+        }
+        else
+        {
+            await KitchenStartsPreparingAsync(orderId);
+            await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+            await _factory.ArriveAsync(orderId, holderId);
+            await _factory.PickUpAsync(orderId, holderId);
+            await _factory.GoOutForDeliveryAsync(orderId, holderId);
+            await (how == "delivered"
+                ? _factory.DeliverAsync(orderId, holderId)
+                : _factory.FailAsync(orderId, holderId));
+        }
+
+        var agentId = await _factory.CreateSeenAgentAsync();
+
+        await AssertRefusedAsync(
+            admin, orderId, HttpStatusCode.Conflict, "DeliveryTerminalStateException",
+            agentId, releaseAgentId: holderId);
+
+        Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(agentId));
+    }
+
     // Accepted at 1, so the kitchen is slow from 31.
     [Theory]
     [InlineData(false)]
