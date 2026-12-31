@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Talabat.Admin.API.Tests.Infrastructure;
 
@@ -93,6 +94,80 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
                 await _stages.Factory.CustomerStatusAsync(_stages.Factory.NonAdminUserId, orderId),
                 row.GetProperty("status").GetString());
         }
+    }
+
+    [Fact]
+    public async Task A_restaurant_lists_its_orders_only()
+    {
+        Assert.Equal(["Rejected", "Delivered", "ReadyClaimed", "Placed"], Names(await ListAsync("restaurantId=2")));
+    }
+
+    [Fact]
+    public async Task An_agent_lists_what_they_hold_or_finished_and_not_what_they_released()
+    {
+        var delivered = _stages.Orders["Delivered"];
+        var cancelled = _stages.Orders["CancelledAfterAccept"];
+
+        // Released AcceptedWaiting, then claimed AcceptedClaimed.
+        Assert.Equal(["AcceptedClaimed"], Names(await ListAsync($"agentId={_stages.ReleasingAgentId}")));
+        Assert.Equal(["Delivered"], Names(await ListAsync($"agentId={delivered.AgentId}")));
+        // The delivery keeps the agent of a cancelled order (Delivery.CancelAssigned).
+        Assert.Equal(["CancelledAfterAccept"], Names(await ListAsync($"agentId={cancelled.AgentId}")));
+    }
+
+    [Theory]
+    [InlineData("from=2026-12-30T10:14:00Z", new[] { "CancelledAfterAccept", "CancelledEarly", "Rejected" })]
+    [InlineData("to=2026-12-30T10:02:00Z", new[] { "AcceptedWaiting", "Placed" })]
+    [InlineData("from=2026-12-30T12:14:00%2B02:00", new[] { "CancelledAfterAccept", "CancelledEarly", "Rejected" })]
+    [InlineData("from=2026-12-30T10:14:00", new[] { "CancelledAfterAccept", "CancelledEarly", "Rejected" })]
+    [InlineData("to=2026-12-30T10:02:00", new[] { "AcceptedWaiting", "Placed" })]
+    [InlineData("from=2026-12-30T10:13:00Z&to=2026-12-30T10:15:00Z", new[] { "CancelledEarly", "Rejected", "Failed" })]
+    public async Task Dates_run_from_an_instant_up_to_but_not_including_another(string filter, string[] expected)
+    {
+        Assert.Equal(expected, Names(await ListAsync($"{filter}&pageSize=50")));
+    }
+
+    [Fact]
+    public async Task Filters_narrow_each_other_and_the_total_counts_every_page()
+    {
+        var narrowed = await ListAsync(
+            "status=ReadyForPickup&restaurantId=1&from=2026-12-30T10:08:00Z&to=2026-12-30T10:10:00Z");
+        var firstOfTwo = await ListAsync("status=Cancelled&restaurantId=1&pageSize=1");
+        var otherAgent = await ListAsync($"agentId={_stages.ReleasingAgentId}&status=Delivered");
+
+        Assert.Equal(["ReadyArrived"], Names(narrowed));
+        Assert.Equal(["CancelledAfterAccept"], Names(firstOfTwo));
+        Assert.Equal((1, 1, 2), Paging(firstOfTwo));
+        Assert.Empty(Names(otherAgent));
+    }
+
+    [Theory]
+    [InlineData("restaurantId=999999")]
+    [InlineData("agentId=999999")]
+    [InlineData("from=2027-01-01T00:00:00Z")]
+    public async Task A_filter_that_matches_nothing_gives_an_empty_page(string filter)
+    {
+        var page = await ListAsync(filter);
+
+        Assert.Empty(Names(page));
+        Assert.Equal((1, 20, 0), Paging(page));
+    }
+
+    [Theory]
+    [InlineData("status=Nonsense")]
+    [InlineData("status=99")]
+    [InlineData("restaurantId=abc")]
+    [InlineData("agentId=abc")]
+    [InlineData("from=yesterday")]
+    public async Task An_unreadable_filter_is_refused(string filter)
+    {
+        using var admin = _stages.Factory.CreateClientFor(_stages.AdminId);
+
+        using var response = await admin.GetAsync($"/api/orders?{filter}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("ValidationFailed", problem.GetProperty("errorCode").GetString());
     }
 
     [Fact]
