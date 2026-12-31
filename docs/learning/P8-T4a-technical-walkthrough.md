@@ -22,10 +22,10 @@ and never stored. The table of the seven problems is in
 | Rule | Where it is enforced |
 |---|---|
 | Which orders are stuck, why, since when (Q3, Q17) | `StuckOrderDomainService` |
-| The limits are configuration, and greater than zero | `StuckOrderLimits`, `BindStuckOrderLimits` |
+| The limits are configuration, and greater than zero | `BindStuckOrderLimits` |
 | Who is free: `Available` and seen in the last 15 minutes | `AvailabilityPeriod.IsFreeAt` |
 | The customer status has one rule (lifecycle design D9) | `CustomerOrderStatusMapper` |
-| Business rules live in Domain (constitution, principle 2) | the two rows above that name Domain types |
+| Business rules live in Domain (constitution, principle 2) | `StuckOrderDomainService`, `AvailabilityPeriod` |
 | `IQueryable` stays in Infrastructure (principle 4) | `QueryableArchitectureTests` |
 | All three routes need Admin access | `AdminAccess` |
 
@@ -47,7 +47,8 @@ was wrong until there was food to collect, so `problemBeganAt` is the later of "
   claim's times on the delivery and stores no time of its own. A Release before the food was ready does not matter,
   because "ready" is later; of several, the last one counts.
 - **A missing time gives no problem.** No lifecycle leaves an accepted order without its Acceptance, so the domain
-  service does not guess.
+  service does not guess. Every order has a placed time and an **Acceptance Deadline**, so `StuckOrderFacts` requires
+  those two: forgetting one does not compile.
 
 ## 2. Layer-by-layer flow
 
@@ -87,7 +88,8 @@ Nothing is written. No order aggregate is loaded: the service judges plain facts
 ### Application
 
 - **`AdminOrders/StuckOrderSummary.cs`** (new): one row of the list. It is a read model, so it is here and not in Domain.
-- **`AdminOrders/BrowseStuckOrdersHandler.cs`** (new): the use case; it turns page numbers into a `PageRequest`.
+- **`AdminOrders/BrowseStuckOrdersHandler.cs`** (new): the use case; it asks the read side for a page and returns it
+  as a `UseCaseResult`. The controller made the `PageRequest`.
 - **`AdminOrders/AdminOrderFilter.cs`**: `Stuck`, one more way to narrow the list.
 - **`AdminOrders/IAdminOrderQueries.cs`**: `BrowseStuckAsync`. Application says what it wants to read, not how.
 - **`AdminOverview/`** (new): `TonightsCounts`, `IAdminOverviewQueries`, `GetOverviewHandler`: the same three parts as
@@ -123,11 +125,12 @@ Nothing is written. No order aggregate is loaded: the service judges plain facts
 ### Tests
 
 - **`Domain.Tests/StuckOrders/StuckOrderDomainServiceTests.cs`** (new): each problem before, at and after its moment,
-  with both times; the 17 reachable pairs; all 63 pairs; the early agent; the Release; each limit changed; a fraction of
-  a second. Pure rules are cheapest to test here.
+  with both times; the 17 reachable pairs; all 63 pairs; missing times; the early agent; the Release; each limit changed;
+  a fraction of a second. Pure rules are cheapest to test here.
 - **`Domain.Tests/AvailabilityPeriodTests.cs`**: `IsFreeAt`, to the tick.
-- **`ArchitectureTests/QueryableArchitectureTests.cs`** (new): no member of Domain or Application takes or returns
-  `IQueryable`.
+- **`ArchitectureTests/QueryableArchitectureTests.cs`** (new): no member of Domain, Application, `Api.Shared` or a host
+  takes or returns `IQueryable`. It reads signatures only, so a query passed as `IEnumerable` gets past it. The project
+  file gained a reference to the Admin host.
 - **`Infrastructure.Tests/Configuration/StuckOrderLimitsTests.cs`** (new): defaults, binding, refusal at startup.
 - **`Admin.API.Tests/StuckOrderListTests.cs`** (new): the list and the filter on SQL Server, over `EveryStage`. All 13
   stuck stages are listed here, so the SQL narrowing is shown to leave none out.
@@ -157,19 +160,22 @@ stuck. It may let through too much, never too little: the service answers "no pr
 narrowing that dropped a status would hide orders for ever.
 
 **Two statements, two moments.** The facts and the page's rows are read separately, so a row can be one step newer than
-its problem until the next poll, as the parts of an order's details can. An order deleted in between has no row and is
-left off the page.
+its problem until the next poll, as the parts of an order's details can: `Accepted` with `KitchenNotAnswering`. Such a
+row is not dropped, because the order may still be stuck: a slow kitchen that has just moved from `Accepted` to
+`Preparing` is still slow, and hiding it for a poll is worse. An order deleted in between has no row and is left off.
 
-**One parameter for many ids.** `stuckIds.Contains(id)` would send one SQL parameter for each id, and SQL Server takes
-2100 at most. `EF.Parameter(stuckIds)` sends one JSON string and reads it with `OPENJSON`, so the database still
-filters, counts and pages the order list.
+**Many ids in one filter.** For `stuckIds.Contains(id)` EF Core 10 sends one SQL parameter for each id. SQL Server takes
+2100 at most, so before that limit EF switches by itself to one JSON parameter, read with `OPENJSON`. An earlier version
+forced this with `EF.Parameter`, for a danger that did not exist. Look at the SQL (`ToQueryString()`) before you guard
+against it.
 
 **The last Release is read only for candidates**, as a `MAX` for each, over the index on `RecordEntries.OrderId`. The
 first version grouped every release there had ever been.
 
 **Never seen is not free.** An agent with no sighting in the open period is not free. Going online in the app is itself a
-sighting: `AgentLastSeenFilter` records one after every successful request that changes something. Only an **Admin's**
-action, such as a Release, leaves a period that nobody has seen. Only the *open* period counts, so a sighting before the
+sighting: `AgentLastSeenFilter` records one after every successful request that changes something. When somebody else
+frees the agent (an **Admin's** Release, or a **Restaurant Owner's** or Admin's cancellation), the new period starts with
+no sighting, until the agent's app asks again. Only the *open* period counts, so a sighting before the
 agent went offline and came back does not.
 
 **Configuration that stops the host.** A limit of zero would list every order. It is refused when the host starts, with
@@ -214,6 +220,16 @@ After the review:
 | `test(admin): a deleted Delivery Agent is not free` | Coverage only: see below |
 | `docs(fulfillment)`, `docs(learning)` | The rule and this walkthrough, corrected |
 
+After the second review:
+
+| Commit | What it proves |
+|---|---|
+| `test(architecture): keep IQueryable out of the hosts too` | Coverage only: see below |
+| `test(admin): an order without the time its step started has no problem` | Coverage only: see below |
+| `refactor(admin): require the two times every order has` | The compiler refuses facts without them |
+| `refactor(admin): let EF choose how to send the stuck ids` | Same tests, less code |
+| `docs(phase-8)`, `docs(fulfillment)`, `docs(learning)` | The design has `waitingSince` and the early claim; untrue sentences corrected |
+
 **Mutations**, for tests that passed at once and for rules a red stub could not prove:
 
 | Broken on purpose | Tests that fail |
@@ -233,6 +249,8 @@ After the review:
 | Never seen is counted from the start | `An_agent_nobody_has_seen_in_the_period_is_not_free` |
 | One tick too long | `An_available_agent_away_one_tick_longer_is_not_free` |
 | The overview counts deleted users' periods | `A_deleted_agent_is_not_free` |
+| A missing time is replaced by the placed time | `An_order_without_the_time_its_step_started_has_no_problem` |
+| A private method of the Admin's `OrdersController` returns `IQueryable` | The `OrdersController` case of `No_member_takes_or_returns_IQueryable` |
 
 ## 6. Self-check questions
 
@@ -240,5 +258,5 @@ After the review:
 2. An agent claims at 19:02 and the food is ready at 19:25. What are `waitingSince` and `problemBeganAt` at 19:26, and
    why must an order that became stuck at 19:20 be listed first?
 3. Why may the SQL narrowing let through too much but never too little? Which tests would notice "too little"?
-4. There are 3,000 Stuck Orders. What would `?stuck=true` send to SQL Server without `EF.Parameter`?
+4. What does `?stuck=true` send to SQL Server for 13 Stuck Orders, and what for 3,000? Who decides?
 5. An Admin releases an agent at night. Are they free? What changes when they open the app?
