@@ -73,12 +73,13 @@ public sealed class OrdersController : ControllerBase
         [FromQuery] int? agentId = null,
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
+        [FromQuery] bool? stuck = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = PageRequest.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
         var result = await _browseHandler.Handle(
-            new AdminOrderFilter(status, restaurantId, agentId, from, to),
+            new AdminOrderFilter(status, restaurantId, agentId, from, to, stuck),
             new PageRequest(page, pageSize),
             cancellationToken);
 

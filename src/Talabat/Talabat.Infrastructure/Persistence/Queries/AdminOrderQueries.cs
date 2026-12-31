@@ -270,6 +270,14 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             orders = orders.Where(row => row.Fulfillment.PlacedAt < to);
         }
 
+        if (filter.Stuck is { } stuck)
+        {
+            var stuckIds = _stuckOrderRule.Among(Facts(), _clock.UtcNow).Select(order => order.OrderId);
+            orders = stuck
+                ? orders.Where(row => stuckIds.Contains(row.Order.Id))
+                : orders.Where(row => !stuckIds.Contains(row.Order.Id));
+        }
+
         return orders;
     }
 
