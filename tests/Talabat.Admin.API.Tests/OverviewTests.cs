@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
+using Talabat.Infrastructure.Persistence;
 using Talabat.Application.Abstractions;
 using Talabat.Application.DeliveryAgents.GoOffline;
 using Talabat.Application.DeliveryAgents.GoOnline;
@@ -84,6 +86,25 @@ public sealed class OverviewPeopleTests : IClassFixture<AdminWebApplicationFacto
 
         Assert.Equal(before + 1, await FreeAsync(admin, later));
         Assert.Equal(before, await FreeAsync(admin, later.AddSeconds(1)));
+    }
+
+    [Fact]
+    public async Task A_deleted_agent_is_not_free()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        _factory.Clock.Set(Noon);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        await SeenAsync(agentId);
+        var before = await FreeAsync(admin, Noon);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+            Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(
+                "UPDATE [AspNetUsers] SET [IsDeleted] = 1 WHERE [Id] = {0}", agentId));
+        }
+
+        Assert.Equal(before - 1, await FreeAsync(admin, Noon));
     }
 
     [Fact]
