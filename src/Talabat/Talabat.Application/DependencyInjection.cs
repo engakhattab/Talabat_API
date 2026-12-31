@@ -156,6 +156,7 @@ public static class DependencyInjection
         services.AddScoped<BrowseOrdersHandler>();
         services.AddScoped<GetOrderForAdminHandler>();
         services.AddScoped<BrowseStuckOrdersHandler>();
+        services.AddScoped<TakeHandlingHandler>();
 
         // Tonight's counts
         services.AddScoped<GetOverviewHandler>();

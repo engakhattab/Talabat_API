@@ -59,12 +59,21 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
         ArgumentNullException.ThrowIfNull(page);
 
         var now = _clock.UtcNow;
-        var stuck = await FindStuckAsync(now, cancellationToken);
+        var stuck = await JudgeAsync(OrderRow.All(_dbContext), now, cancellationToken);
         var onPage = stuck.Skip(page.Skip).Take(page.PageSize).ToList();
 
         var items = await StuckRowsAsync(onPage, now, cancellationToken);
 
         return new PagedResult<StuckOrderSummary>(items, page.Page, page.PageSize, stuck.Count);
+    }
+
+    public async Task<StuckOrderSummary?> FindStuckAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        var now = _clock.UtcNow;
+        var order = OrderRow.All(_dbContext).Where(row => row.Order.Id == orderId);
+        var stuck = await JudgeAsync(order, now, cancellationToken);
+
+        return (await StuckRowsAsync(stuck, now, cancellationToken)).SingleOrDefault();
     }
 
     public async Task<AdminOrderDetails?> GetAsync(int orderId, CancellationToken cancellationToken = default)
@@ -210,12 +219,13 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             .ToDictionaryAsync(step => step.OrderId, cancellationToken);
     }
 
-    // Every Stuck Order now, the oldest problem first. Only an order that has not ended, or whose delivery failed, can
-    // be one, so the database leaves out the rest and the domain rule judges what is left.
-    private async Task<IReadOnlyList<StuckOrder>> FindStuckAsync(DateTime now, CancellationToken cancellationToken)
+    // The Stuck Orders among these, the oldest problem first. Only an order that has not ended, or whose delivery failed,
+    // can be one, so the database leaves out the rest and the domain rule judges what is left.
+    private async Task<IReadOnlyList<StuckOrder>> JudgeAsync(
+        IQueryable<OrderRow> orders, DateTime now, CancellationToken cancellationToken)
     {
         var candidates = OrderRow.In(
-            OrderRow.All(_dbContext),
+            orders,
             CustomerOrderStatus.Placed,
             CustomerOrderStatus.Accepted,
             CustomerOrderStatus.Preparing,
@@ -313,7 +323,7 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
 
         if (filter.Stuck is { } stuck)
         {
-            var stuckIds = (await FindStuckAsync(_clock.UtcNow, cancellationToken))
+            var stuckIds = (await JudgeAsync(OrderRow.All(_dbContext), _clock.UtcNow, cancellationToken))
                 .Select(order => order.OrderId)
                 .ToList();
             orders = stuck

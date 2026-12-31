@@ -16,6 +16,9 @@ public interface IAdminOrderQueries
         PageRequest page,
         CancellationToken cancellationToken = default);
 
+    /// <summary>The order's row of the list of Stuck Orders as of now; null when it isn't stuck.</summary>
+    Task<StuckOrderSummary?> FindStuckAsync(int orderId, CancellationToken cancellationToken = default);
+
     /// <summary>Null when there is no such order, or it was deleted.</summary>
     Task<AdminOrderDetails?> GetAsync(int orderId, CancellationToken cancellationToken = default);
 }
