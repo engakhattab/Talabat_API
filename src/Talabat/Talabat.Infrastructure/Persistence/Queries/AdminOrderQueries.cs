@@ -81,6 +81,26 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
                 && deliveries.Contains(row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status));
         }
 
+        if (filter.RestaurantId is { } restaurantId)
+        {
+            orders = orders.Where(row => row.Order.RestaurantId == restaurantId);
+        }
+
+        if (filter.AgentId is { } agentId)
+        {
+            orders = orders.Where(row => row.Delivery != null && row.Delivery.AssignedAgentId == agentId);
+        }
+
+        if (filter.From is { } from)
+        {
+            orders = orders.Where(row => row.Fulfillment.PlacedAt >= from);
+        }
+
+        if (filter.To is { } to)
+        {
+            orders = orders.Where(row => row.Fulfillment.PlacedAt < to);
+        }
+
         return orders;
     }
 

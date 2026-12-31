@@ -1,3 +1,4 @@
+using Talabat.Application.Common;
 using Talabat.Application.Common.Paging;
 using Talabat.Application.Common.Results;
 
@@ -21,7 +22,9 @@ public sealed class BrowseOrdersHandler
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
 
+        var inUtc = filter with { From = UtcInput.AsUtc(filter.From), To = UtcInput.AsUtc(filter.To) };
+
         return UseCaseResult<PagedResult<AdminOrderSummary>>.Success(
-            await _queries.BrowseAsync(filter, page, cancellationToken));
+            await _queries.BrowseAsync(inUtc, page, cancellationToken));
     }
 }

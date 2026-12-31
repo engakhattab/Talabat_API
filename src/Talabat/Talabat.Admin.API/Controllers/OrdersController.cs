@@ -63,12 +63,16 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Browse(
         [FromQuery] CustomerOrderStatus? status = null,
+        [FromQuery] int? restaurantId = null,
+        [FromQuery] int? agentId = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = PageRequest.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
         var result = await _browseHandler.Handle(
-            new AdminOrderFilter(status),
+            new AdminOrderFilter(status, restaurantId, agentId, from, to),
             new PageRequest(page, pageSize),
             cancellationToken);
 
