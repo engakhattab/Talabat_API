@@ -27,7 +27,7 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
 
-        var orders = Orders();
+        var orders = Matching(filter);
 
         var totalCount = await orders.CountAsync(cancellationToken);
         var rows = await orders
@@ -67,6 +67,21 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             .AsReadOnly();
 
         return new PagedResult<AdminOrderSummary>(items, page.Page, page.PageSize, totalCount);
+    }
+
+    private IQueryable<OrderRow> Matching(AdminOrderFilter filter)
+    {
+        var orders = Orders();
+
+        if (filter.Status is { } status)
+        {
+            var stages = CustomerOrderStatusMapper.StagesOf(status);
+            var deliveries = stages.Deliveries;
+            orders = orders.Where(row => row.Fulfillment.Status == stages.Fulfillment
+                && deliveries.Contains(row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status));
+        }
+
+        return orders;
     }
 
     // One row per order: the order, its fulfillment (one per order), its customer and, left joined, its delivery (none

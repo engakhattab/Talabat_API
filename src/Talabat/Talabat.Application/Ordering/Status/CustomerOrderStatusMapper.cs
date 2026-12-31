@@ -45,7 +45,24 @@ public static class CustomerOrderStatusMapper
         Find(fulfillment, delivery)
             ?? throw new InvalidOperationException($"An order has {Impossible(fulfillment, delivery)}");
 
-    public static CustomerOrderStages StagesOf(CustomerOrderStatus status) => throw new NotImplementedException();
+    /// <summary>
+    /// The grid read backwards: the stored statuses that give <paramref name="status"/>. Worked out from the grid, so
+    /// the rule stays written once.
+    /// </summary>
+    public static CustomerOrderStages StagesOf(CustomerOrderStatus status)
+    {
+        var pairs = (
+            from fulfillment in Enum.GetValues<OrderFulfillmentStatus>()
+            from delivery in Enum.GetValues<DeliveryStatus>().Cast<DeliveryStatus?>().Prepend(null)
+            where Find(fulfillment, delivery) == status
+            select (fulfillment, delivery)).ToList();
+
+        // Single, so that a grid with a second fulfillment status for one customer status fails here and not by
+        // silently leaving orders out of a filtered list.
+        return new CustomerOrderStages(
+            pairs.Select(pair => pair.fulfillment).Distinct().Single(),
+            pairs.Select(pair => pair.delivery).ToList());
+    }
 
     // The grid. Null is a pair that no lifecycle allows.
     private static CustomerOrderStatus? Find(OrderFulfillmentStatus fulfillment, DeliveryStatus? delivery) =>

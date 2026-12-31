@@ -13,6 +13,7 @@ using Talabat.Application.Fulfillment.MarkReady;
 using Talabat.Application.Fulfillment.CancelOrder;
 using Talabat.Application.Fulfillment.RejectOrder;
 using Talabat.Application.Fulfillment.StartPreparing;
+using Talabat.Application.Ordering.Status;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 
@@ -61,12 +62,13 @@ public sealed class OrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Browse(
+        [FromQuery] CustomerOrderStatus? status = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = PageRequest.DefaultPageSize,
         CancellationToken cancellationToken = default)
     {
         var result = await _browseHandler.Handle(
-            new AdminOrderFilter(),
+            new AdminOrderFilter(status),
             new PageRequest(page, pageSize),
             cancellationToken);
 
