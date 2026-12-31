@@ -16,9 +16,9 @@ public sealed class StuckOrderFacts
     /// <summary>Null when the order has no delivery.</summary>
     public DeliveryStatus? Delivery { get; init; }
 
-    public DateTime PlacedAt { get; init; }
+    public required DateTime PlacedAt { get; init; }
 
-    public DateTime AcceptanceDeadline { get; init; }
+    public required DateTime AcceptanceDeadline { get; init; }
 
     public DateTime? AcceptedAt { get; init; }
 
