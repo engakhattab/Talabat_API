@@ -31,11 +31,19 @@ public sealed class AdminWebApplicationFactory : WebApplicationFactory<Program>
     /// <summary>The platform's clock. It follows the real time until a test sets it.</summary>
     public TestClock Clock { get; } = new();
 
+    /// <summary>Configuration a test starts its host with, over what the host's own files say.</summary>
+    public IReadOnlyDictionary<string, string> Settings { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Holds a save at a chosen point. Idle unless a test asks for a hold.</summary>
     public SaveGate SaveGate { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.ConfigureServices(services =>
         {
             var provider = services.BuildServiceProvider();

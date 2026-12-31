@@ -1,0 +1,185 @@
+using System.Text.Json;
+using Talabat.Admin.API.Tests.Infrastructure;
+
+namespace Talabat.Admin.API.Tests;
+
+/// <summary>
+/// P8-T4a, spec 014 "Stuck Orders and Handling": the orders that need a person, read over <c>GET /api/orders/stuck</c>.
+/// </summary>
+public sealed class StuckOrderListTests : IClassFixture<EveryStage>
+{
+    // EveryStage happens between 10:00 and 12:00 on this day, so a day later every limit has ended.
+    private static readonly DateTime NextDay = new(2026, 12, 31, 12, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>The stuck stages of <see cref="EveryStage"/>, the oldest problem first.</summary>
+    private static readonly string[] OldestFirst =
+    [
+        "Placed", "ReadyWaiting", "AcceptedWaiting", "AcceptedClaimed", "AcceptedArrived", "PreparingWaiting",
+        "ReadyClaimed", "ReadyArrived", "PreparingClaimed", "PreparingArrived", "Failed", "PickedUp", "OutForDelivery"
+    ];
+
+    private readonly EveryStage _stages;
+
+    public StuckOrderListTests(EveryStage stages)
+    {
+        _stages = stages;
+    }
+
+    /// <summary>Each stage's problem, the time of its timeline it is counted from, and the spec's limit.</summary>
+    public static TheoryData<string, string, string, string, int> Stuck() => new()
+    {
+        { "Placed", "KitchenNotAnswering", "fulfillment", "acceptanceDeadline", 0 },
+        { "AcceptedWaiting", "KitchenSlow", "fulfillment", "acceptedAt", 30 },
+        { "AcceptedClaimed", "KitchenSlow", "fulfillment", "acceptedAt", 30 },
+        { "AcceptedArrived", "KitchenSlow", "fulfillment", "acceptedAt", 30 },
+        { "PreparingWaiting", "KitchenSlow", "fulfillment", "acceptedAt", 30 },
+        { "PreparingClaimed", "KitchenSlow", "fulfillment", "acceptedAt", 30 },
+        { "PreparingArrived", "KitchenSlow", "fulfillment", "acceptedAt", 30 },
+        { "ReadyWaiting", "NoAgent", "fulfillment", "readyAt", 5 },
+        { "ReadyClaimed", "AgentNotArrived", "delivery", "assignedAt", 15 },
+        { "ReadyArrived", "FoodNotPickedUp", "delivery", "arrivedAtRestaurantAt", 10 },
+        { "PickedUp", "DropOffLate", "delivery", "pickedUpAt", 45 },
+        { "OutForDelivery", "DropOffLate", "delivery", "pickedUpAt", 45 },
+        { "Failed", "DeliveryFailed", "delivery", "failedAt", 0 }
+    };
+
+    [Fact]
+    public async Task The_stuck_orders_are_listed_oldest_problem_first_and_no_ended_order()
+    {
+        _stages.Factory.Clock.Set(NextDay);
+
+        var page = await ListAsync("pageSize=50");
+
+        Assert.Equal(OldestFirst, Names(page));
+        Assert.Equal((1, 50, 13), Paging(page));
+    }
+
+    [Theory]
+    [MemberData(nameof(Stuck))]
+    public async Task An_order_is_listed_from_the_moment_its_limit_ends(
+        string name, string problem, string timeline, string countedFrom, int limit)
+    {
+        var order = _stages.Orders[name];
+        var beganAt = (await TimeAsync(order.Id, timeline, countedFrom)).AddMinutes(limit);
+
+        Assert.Null(await RowAtAsync(beganAt.AddTicks(-1), order.Id));
+
+        foreach (var now in new[] { beganAt, beganAt.AddTicks(1) })
+        {
+            var row = await RowAtAsync(now, order.Id);
+
+            Assert.NotNull(row);
+            Assert.Equal(
+                (problem, beganAt),
+                (row.Value.GetProperty("problem").GetString(), row.Value.GetProperty("problemBeganAt").GetDateTime()));
+        }
+    }
+
+    [Fact]
+    public async Task Of_orders_stuck_since_the_same_moment_the_lower_id_is_first()
+    {
+        _stages.Factory.Clock.Set(NextDay);
+
+        var rows = (await ListAsync("pageSize=50")).GetProperty("items").EnumerateArray().ToList();
+
+        // Accepted, claimed and arrived at different times, with limits that end at the same minute: 11:39.
+        var tied = new[] { "PreparingWaiting", "ReadyClaimed", "ReadyArrived" }
+            .Select(name => _stages.Orders[name].Id)
+            .ToList();
+        var listed = rows.Where(row => tied.Contains(row.GetProperty("id").GetInt32())).ToList();
+        Assert.Single(listed.Select(row => row.GetProperty("problemBeganAt").GetDateTime()).Distinct());
+        Assert.Equal(tied.Order(), listed.Select(row => row.GetProperty("id").GetInt32()));
+    }
+
+    [Fact]
+    public async Task A_row_is_the_orders_row_with_its_problem_and_when_it_began()
+    {
+        _stages.Factory.Clock.Set(NextDay);
+        var id = _stages.Orders["ReadyClaimed"].Id;
+        using var admin = _stages.Factory.CreateClientFor(_stages.AdminId);
+
+        var row = Row(await ListAsync("pageSize=50"), id)!.Value;
+        var ordersRow = Row(await admin.GetJsonAsync("/api/orders?pageSize=50"), id)!.Value;
+
+        foreach (var property in ordersRow.EnumerateObject())
+        {
+            Assert.Equal(property.Value.GetRawText(), row.GetProperty(property.Name).GetRawText());
+        }
+
+        Assert.Equal(
+            ["agentId", "agentName", "customerId", "customerName", "id", "placedAt", "problem", "problemBeganAt",
+                "restaurantId", "restaurantName", "status", "total"],
+            row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        // Without the Z a browser would read the time as its own local one.
+        Assert.EndsWith("Z", row.GetProperty("problemBeganAt").GetString());
+    }
+
+    [Fact]
+    public async Task The_stuck_list_is_paged_with_the_real_total_and_a_clamped_page()
+    {
+        _stages.Factory.Clock.Set(NextDay);
+
+        var second = await ListAsync("page=2&pageSize=5");
+        var clamped = await ListAsync("page=0&pageSize=500");
+        var smallest = await ListAsync("pageSize=0");
+
+        Assert.Equal(OldestFirst[5..10], Names(second));
+        Assert.Equal((2, 5, 13), Paging(second));
+        Assert.Equal((1, 50, 13), Paging(clamped));
+        Assert.Equal((1, 1, 13), Paging(smallest));
+    }
+
+    [Fact]
+    public async Task An_evening_with_nothing_late_gives_an_empty_list()
+    {
+        // 10:09: every order is placed, and the first limit ends at 10:10.
+        _stages.Factory.Clock.Set(new DateTime(2026, 12, 30, 10, 9, 0, DateTimeKind.Utc));
+
+        var page = await ListAsync("");
+
+        Assert.Empty(Names(page));
+        Assert.Equal((1, 20, 0), Paging(page));
+    }
+
+    [Fact]
+    public async Task Listing_stuck_orders_needs_admin_access()
+    {
+        await _stages.Factory.AssertOnlyAdminsCanGetAsync("/api/orders/stuck");
+    }
+
+    private async Task<JsonElement> ListAsync(string query)
+    {
+        using var admin = _stages.Factory.CreateClientFor(_stages.AdminId);
+        return await admin.GetJsonAsync($"/api/orders/stuck?{query}");
+    }
+
+    private async Task<JsonElement?> RowAtAsync(DateTime now, int orderId)
+    {
+        _stages.Factory.Clock.Set(now);
+        return Row(await ListAsync("pageSize=50"), orderId);
+    }
+
+    private async Task<DateTime> TimeAsync(int orderId, string timeline, string property)
+    {
+        using var admin = _stages.Factory.CreateClientFor(_stages.AdminId);
+        var details = await admin.GetJsonAsync($"/api/orders/{orderId}");
+        return details.GetProperty(timeline).GetProperty(property).GetDateTime();
+    }
+
+    private static JsonElement? Row(JsonElement page, int orderId) =>
+        page.GetProperty("items").EnumerateArray()
+            .Where(row => row.GetProperty("id").GetInt32() == orderId)
+            .Select(row => (JsonElement?)row)
+            .SingleOrDefault();
+
+    private IEnumerable<string> Names(JsonElement page) =>
+        page.GetProperty("items").EnumerateArray()
+            .Select(item => item.GetProperty("id").GetInt32())
+            .Select(id => _stages.Orders.Single(order => order.Value.Id == id).Key)
+            .ToList();
+
+    private static (int, int, int) Paging(JsonElement page) =>
+        (page.GetProperty("page").GetInt32(),
+            page.GetProperty("pageSize").GetInt32(),
+            page.GetProperty("totalCount").GetInt32());
+}

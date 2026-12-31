@@ -1,0 +1,133 @@
+using System.Text.Json;
+using Talabat.Admin.API.Tests.Infrastructure;
+
+namespace Talabat.Admin.API.Tests;
+
+/// <summary>
+/// P8-T4a: an order that waits for an agent is counted from its last Release, which only the Record remembers, and the
+/// limits come from configuration.
+/// </summary>
+public sealed class StuckOrderReleaseTests : IClassFixture<AdminWebApplicationFactory>
+{
+    private static readonly DateTime Evening = new(2026, 12, 30, 19, 0, 0, DateTimeKind.Utc);
+
+    private readonly AdminWebApplicationFactory _factory;
+
+    public StuckOrderReleaseTests(AdminWebApplicationFactory factory)
+    {
+        _factory = factory;
+        using var _ = factory.CreateClient();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task No_agent_is_counted_from_the_last_release_after_the_food_was_ready(bool byAdmin)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        var orderId = await ClaimedAsync(_factory, admin, agentId);
+        await ReadyAsync(_factory, admin, orderId);
+
+        await ReleaseAsync(20);
+
+        Assert.Null(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(25).AddTicks(-1)));
+        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(25)), minute: 25);
+
+        _factory.Clock.Set(Evening.AddMinutes(30));
+        await _factory.ClaimAsync(orderId, agentId);
+        await ReleaseAsync(40);
+
+        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(45)), minute: 45);
+
+        async Task ReleaseAsync(int minute)
+        {
+            _factory.Clock.Set(Evening.AddMinutes(minute));
+            if (byAdmin)
+            {
+                await admin.AssertOkAsync($"/api/orders/{orderId}/release-agent");
+            }
+            else
+            {
+                await _factory.ReleaseAsync(orderId, agentId);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task A_release_before_the_food_was_ready_does_not_move_the_moment()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        var orderId = await ClaimedAsync(_factory, admin, agentId);
+        _factory.Clock.Set(Evening.AddMinutes(3));
+        await _factory.ReleaseAsync(orderId, agentId);
+        await ReadyAsync(_factory, admin, orderId);
+
+        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(10)), minute: 5 + 5);
+    }
+
+    [Fact]
+    public async Task A_limit_changed_in_configuration_changes_the_result()
+    {
+        await using var factory = new AdminWebApplicationFactory
+        {
+            Settings = new Dictionary<string, string> { ["StuckOrders:NoAgent"] = "00:12:00" }
+        };
+        using var starter = factory.CreateClient(); // Starting the host creates the Admin.
+        using var admin = factory.CreateClientFor(factory.AdminUserId);
+        var orderId = await AcceptedAsync(factory, admin);
+        await ReadyAsync(factory, admin, orderId);
+
+        // The default of 5 minutes would have listed it at 19:10.
+        Assert.Null(await FindAsync(factory, admin, orderId, Evening.AddMinutes(17).AddTicks(-1)));
+        AssertNoAgent(await FindAsync(factory, admin, orderId, Evening.AddMinutes(17)), minute: 5 + 12);
+    }
+
+    // Placed at minute 0 and accepted at 1.
+    private static async Task<int> AcceptedAsync(AdminWebApplicationFactory factory, HttpClient admin)
+    {
+        factory.Clock.Set(Evening);
+        var orderId = await factory.PlaceOrderAsync();
+        factory.Clock.Set(Evening.AddMinutes(1));
+        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        return orderId;
+    }
+
+    // Then claimed at 2.
+    private static async Task<int> ClaimedAsync(AdminWebApplicationFactory factory, HttpClient admin, int agentId)
+    {
+        var orderId = await AcceptedAsync(factory, admin);
+        factory.Clock.Set(Evening.AddMinutes(2));
+        await factory.ClaimAsync(orderId, agentId);
+        return orderId;
+    }
+
+    // Ready at 5.
+    private static async Task ReadyAsync(AdminWebApplicationFactory factory, HttpClient admin, int orderId)
+    {
+        factory.Clock.Set(Evening.AddMinutes(4));
+        await admin.AssertOkAsync($"/api/orders/{orderId}/start-preparing");
+        factory.Clock.Set(Evening.AddMinutes(5));
+        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+    }
+
+    private static async Task<JsonElement?> FindAsync(
+        AdminWebApplicationFactory factory, HttpClient admin, int orderId, DateTime now)
+    {
+        factory.Clock.Set(now);
+        var page = await admin.GetJsonAsync("/api/orders/stuck?pageSize=50");
+        return page.GetProperty("items").EnumerateArray()
+            .Where(row => row.GetProperty("id").GetInt32() == orderId)
+            .Select(row => (JsonElement?)row)
+            .SingleOrDefault();
+    }
+
+    private static void AssertNoAgent(JsonElement? row, int minute)
+    {
+        Assert.NotNull(row);
+        Assert.Equal(
+            ("NoAgent", Evening.AddMinutes(minute)),
+            (row.Value.GetProperty("problem").GetString(), row.Value.GetProperty("problemBeganAt").GetDateTime()));
+    }
+}
