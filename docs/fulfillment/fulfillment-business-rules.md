@@ -132,10 +132,11 @@ Customers see the code (and `cancelledBy`) on order details, never the note. Tes
 
 ## Customer Order Status
 
-The status customers see is derived, never stored: `CustomerOrderStatusMapper.Map(fulfillment, delivery)` is the only
-place that combines the two lifecycles (design D9). Every reachable fulfillment × delivery pair has one status; every
-other pair is a broken invariant and throws (`Status_mapper_maps_every_reachable_combination`,
-`Status_mapper_rejects_impossible_combinations`, with `Status_mapper_tests_enumerate_every_combination` pinning the
+The status customers see is derived, never stored: `CustomerOrderStatusMapper` is the only place that combines the two
+lifecycles (design D9), whether it is asked for the status of an order (`Map`, `StatusOf`) or for every pair of stages
+that has a status (`StagesOf`, which the Admin's order list filters on in SQL). Every reachable fulfillment × delivery
+pair has one status; every other pair is a broken invariant and throws
+(`Status_mapper_maps_every_reachable_combination`, `Status_mapper_rejects_impossible_combinations`, with `Status_mapper_tests_enumerate_every_combination` pinning the
 7 × 9 grid). The whole journey is verified on SQL Server by
 `Customer_order_accepted_prepared_picked_up_and_delivered_is_visible_to_customer_at_every_step` and
 `Agent_release_returns_order_to_queue_and_second_agent_completes_it`.

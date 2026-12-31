@@ -46,26 +46,9 @@ public sealed class RecordController : ControllerBase
             cancellationToken);
 
         return result.ToActionResult(entries => Ok(new RecordPageResponse(
-            entries.Items.Select(Map).ToList(),
+            entries.Items.Select(RecordEntryResponse.From).ToList(),
             entries.Page,
             entries.PageSize,
             entries.TotalCount)));
     }
-
-    private static RecordEntryResponse Map(RecordEntryDto entry) =>
-        new(
-            entry.Id,
-            entry.OccurredAt,
-            entry.Actor,
-            entry.ActorId,
-            entry.ActorName,
-            entry.Action,
-            entry.OrderId,
-            entry.DeliveryId,
-            entry.RestaurantId,
-            entry.RestaurantName,
-            entry.PersonId,
-            entry.PersonName,
-            entry.ReasonCode,
-            entry.Note);
 }

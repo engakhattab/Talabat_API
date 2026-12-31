@@ -238,43 +238,31 @@ public sealed class RestaurantOwnerQueries : IRestaurantOwnerQueries
             .AsNoTracking()
             .AnyAsync(restaurant => restaurant.Id == restaurantId && restaurant.OwnerId == ownerId, cancellationToken);
 
-    // One row per order: the order, its fulfillment (one per order), its customer, and — left joined — its delivery
-    // (none before acceptance) and that delivery's agent (none before a claim). First names are cut in SQL (Q20), so
-    // a full name never leaves the database; nothing else about a person is selected.
-    // People are read without the soft-delete filter: a deleted account does not undo an order the restaurant still has
-    // to cook or has finished. EF's IgnoreQueryFilters is query-wide, so the filter is restated by hand for the
-    // order, its fulfillment and its delivery (and the restaurant, where a caller adds the ownership check).
+    // First names are cut in SQL (Q20), so a full name never leaves the database; nothing else about a person is
+    // selected. OrderRow.All reads past the soft-delete filter, so a caller that adds the ownership check restates it
+    // for the restaurant.
     private IQueryable<OwnerOrderRow> OrderRows() =>
-        from fulfillment in _dbContext.OrderFulfillments.IgnoreQueryFilters().AsNoTracking()
-        where !fulfillment.IsDeleted
-        join order in _dbContext.Orders.Where(order => !order.IsDeleted) on fulfillment.OrderId equals order.Id
-        join customer in _dbContext.Users on order.CustomerId equals customer.Id
-        join delivery in _dbContext.Deliveries.Where(delivery => !delivery.IsDeleted)
-            on order.Id equals delivery.OrderId into deliveries
-        from delivery in deliveries.DefaultIfEmpty()
-        join agent in _dbContext.Users on delivery!.AssignedAgentId equals (int?)agent.Id into agents
-        from agent in agents.DefaultIfEmpty()
-        select new OwnerOrderRow
+        OrderRow.All(_dbContext).Select(row => new OwnerOrderRow
         {
-            Id = order.Id,
-            RestaurantId = order.RestaurantId,
-            PlacedAt = fulfillment.PlacedAt,
-            AcceptanceDeadline = fulfillment.AcceptanceDeadline,
-            Total = order.TotalAmount.Amount,
-            FulfillmentStatus = fulfillment.Status,
-            CustomerFirstName = customer.FullName.IndexOf(" ") > 0
-                ? customer.FullName.Substring(0, customer.FullName.IndexOf(" "))
-                : customer.FullName,
-            DeliveryStatus = delivery == null ? null : delivery.Status,
-            DeliveryAgentFirstName = agent == null
+            Id = row.Order.Id,
+            RestaurantId = row.Order.RestaurantId,
+            PlacedAt = row.Fulfillment.PlacedAt,
+            AcceptanceDeadline = row.Fulfillment.AcceptanceDeadline,
+            Total = row.Order.TotalAmount.Amount,
+            FulfillmentStatus = row.Fulfillment.Status,
+            CustomerFirstName = row.Customer.FullName.IndexOf(" ") > 0
+                ? row.Customer.FullName.Substring(0, row.Customer.FullName.IndexOf(" "))
+                : row.Customer.FullName,
+            DeliveryStatus = row.Delivery == null ? null : row.Delivery.Status,
+            DeliveryAgentFirstName = row.Agent == null
                 ? null
-                : agent.FullName.IndexOf(" ") > 0
-                    ? agent.FullName.Substring(0, agent.FullName.IndexOf(" "))
-                    : agent.FullName,
-            CancelledBy = fulfillment.CancelledBy,
-            ReasonCode = fulfillment.ReasonCode,
-            ReasonNote = fulfillment.ReasonNote
-        };
+                : row.Agent.FullName.IndexOf(" ") > 0
+                    ? row.Agent.FullName.Substring(0, row.Agent.FullName.IndexOf(" "))
+                    : row.Agent.FullName,
+            CancelledBy = row.Fulfillment.CancelledBy,
+            ReasonCode = row.Fulfillment.ReasonCode,
+            ReasonNote = row.Fulfillment.ReasonNote
+        });
 
     // The lines of every order on the page in one query (the order's items are an owned collection mapped on the
     // aggregate's private field), joined to their order in memory.

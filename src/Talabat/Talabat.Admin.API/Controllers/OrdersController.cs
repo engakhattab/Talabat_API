@@ -4,6 +4,8 @@ using Talabat.Admin.API.Auth;
 using Talabat.Admin.API.Contracts.Orders;
 using Talabat.Api.Shared.Extensions;
 using Talabat.Application.Abstractions;
+using Talabat.Application.AdminOrders;
+using Talabat.Application.Common.Paging;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.Fulfillment;
 using Talabat.Application.Fulfillment.AcceptOrder;
@@ -11,12 +13,13 @@ using Talabat.Application.Fulfillment.MarkReady;
 using Talabat.Application.Fulfillment.CancelOrder;
 using Talabat.Application.Fulfillment.RejectOrder;
 using Talabat.Application.Fulfillment.StartPreparing;
+using Talabat.Application.Ordering.Status;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 
 namespace Talabat.Admin.API.Controllers;
 
-/// <summary>Admin acts on behalf of a restaurant until the Restaurant Owner app exists (design D11).</summary>
+/// <summary>The orders as an Admin sees them, and the steps an Admin takes on behalf of a restaurant (design D11).</summary>
 [ApiController]
 [Route("api/orders")]
 [Tags("Orders")]
@@ -31,6 +34,8 @@ public sealed class OrdersController : ControllerBase
     private readonly RejectOrderHandler _rejectHandler;
     private readonly ReleaseDeliveryHandler _releaseDeliveryHandler;
     private readonly CancelFulfillmentHandler _cancelHandler;
+    private readonly BrowseOrdersHandler _browseHandler;
+    private readonly GetOrderForAdminHandler _getHandler;
 
     public OrdersController(
         ICurrentUser currentUser,
@@ -39,7 +44,9 @@ public sealed class OrdersController : ControllerBase
         MarkReadyHandler markReadyHandler,
         RejectOrderHandler rejectHandler,
         ReleaseDeliveryHandler releaseDeliveryHandler,
-        CancelFulfillmentHandler cancelHandler)
+        CancelFulfillmentHandler cancelHandler,
+        BrowseOrdersHandler browseHandler,
+        GetOrderForAdminHandler getHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
@@ -48,6 +55,47 @@ public sealed class OrdersController : ControllerBase
         _rejectHandler = rejectHandler ?? throw new ArgumentNullException(nameof(rejectHandler));
         _releaseDeliveryHandler = releaseDeliveryHandler ?? throw new ArgumentNullException(nameof(releaseDeliveryHandler));
         _cancelHandler = cancelHandler ?? throw new ArgumentNullException(nameof(cancelHandler));
+        _browseHandler = browseHandler ?? throw new ArgumentNullException(nameof(browseHandler));
+        _getHandler = getHandler ?? throw new ArgumentNullException(nameof(getHandler));
+    }
+
+    [HttpGet(Name = "BrowseOrders")]
+    [ProducesResponseType<OrderPageResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> Browse(
+        [FromQuery] CustomerOrderStatus? status = null,
+        [FromQuery] int? restaurantId = null,
+        [FromQuery] int? agentId = null,
+        [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = PageRequest.DefaultPageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _browseHandler.Handle(
+            new AdminOrderFilter(status, restaurantId, agentId, from, to),
+            new PageRequest(page, pageSize),
+            cancellationToken);
+
+        return result.ToActionResult(orders => Ok(new OrderPageResponse(
+            orders.Items.Select(OrderSummaryResponse.From).ToList(),
+            orders.Page,
+            orders.PageSize,
+            orders.TotalCount)));
+    }
+
+    [HttpGet("{orderId:int}", Name = "GetOrder")]
+    [ProducesResponseType<OrderDetailsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Get(int orderId, CancellationToken cancellationToken)
+    {
+        var result = await _getHandler.Handle(orderId, cancellationToken);
+
+        return result.ToActionResult(found => Ok(OrderDetailsResponse.From(found)));
     }
 
     [HttpPost("{orderId:int}/accept", Name = "AcceptOrder")]

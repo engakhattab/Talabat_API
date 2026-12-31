@@ -1,3 +1,4 @@
+using Talabat.Application.RecordEntries;
 using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 
@@ -21,7 +22,25 @@ public sealed record RecordEntryResponse(
     int? PersonId,
     string? PersonName,
     FulfillmentReasonCode? ReasonCode,
-    string? Note);
+    string? Note)
+{
+    public static RecordEntryResponse From(RecordEntryDto entry) =>
+        new(
+            entry.Id,
+            entry.OccurredAt,
+            entry.Actor,
+            entry.ActorId,
+            entry.ActorName,
+            entry.Action,
+            entry.OrderId,
+            entry.DeliveryId,
+            entry.RestaurantId,
+            entry.RestaurantName,
+            entry.PersonId,
+            entry.PersonName,
+            entry.ReasonCode,
+            entry.Note);
+}
 
 /// <summary>A page of the Record, newest first; <c>totalCount</c> counts every page.</summary>
 public sealed record RecordPageResponse(
