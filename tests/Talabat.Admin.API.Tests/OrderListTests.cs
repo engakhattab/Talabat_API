@@ -27,7 +27,7 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
     {
         var page = await ListAsync("pageSize=50");
 
-        Assert.Equal(NewestFirst, Names(page));
+        Assert.Equal(NewestFirst, _stages.Names(page));
         Assert.Equal(17, page.GetProperty("totalCount").GetInt32());
         Assert.Equal(1, page.GetProperty("page").GetInt32());
         Assert.Equal(50, page.GetProperty("pageSize").GetInt32());
@@ -78,7 +78,7 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
     {
         var page = await ListAsync($"status={status}&pageSize=50");
 
-        Assert.Equal(expected, Names(page));
+        Assert.Equal(expected, _stages.Names(page));
         Assert.Equal(expected.Length, page.GetProperty("totalCount").GetInt32());
     }
 
@@ -99,7 +99,7 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
     [Fact]
     public async Task A_restaurant_lists_its_orders_only()
     {
-        Assert.Equal(["Rejected", "Delivered", "ReadyClaimed", "Placed"], Names(await ListAsync("restaurantId=2")));
+        Assert.Equal(["Rejected", "Delivered", "ReadyClaimed", "Placed"], _stages.Names(await ListAsync("restaurantId=2")));
     }
 
     [Fact]
@@ -109,10 +109,10 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
         var cancelled = _stages.Orders["CancelledAfterAccept"];
 
         // Released AcceptedWaiting, then claimed AcceptedClaimed.
-        Assert.Equal(["AcceptedClaimed"], Names(await ListAsync($"agentId={_stages.ReleasingAgentId}")));
-        Assert.Equal(["Failed", "Delivered"], Names(await ListAsync($"agentId={delivered.AgentId}")));
+        Assert.Equal(["AcceptedClaimed"], _stages.Names(await ListAsync($"agentId={_stages.ReleasingAgentId}")));
+        Assert.Equal(["Failed", "Delivered"], _stages.Names(await ListAsync($"agentId={delivered.AgentId}")));
         // The delivery keeps the agent of a cancelled order (Delivery.CancelAssigned).
-        Assert.Equal(["CancelledAfterAccept"], Names(await ListAsync($"agentId={cancelled.AgentId}")));
+        Assert.Equal(["CancelledAfterAccept"], _stages.Names(await ListAsync($"agentId={cancelled.AgentId}")));
     }
 
     [Theory]
@@ -124,7 +124,7 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
     [InlineData("from=2026-12-30T10:13:00Z&to=2026-12-30T10:15:00Z", new[] { "CancelledEarly", "Rejected", "Failed" })]
     public async Task Dates_run_from_an_instant_up_to_but_not_including_another(string filter, string[] expected)
     {
-        Assert.Equal(expected, Names(await ListAsync($"{filter}&pageSize=50")));
+        Assert.Equal(expected, _stages.Names(await ListAsync($"{filter}&pageSize=50")));
     }
 
     /// <summary>In each row, leaving out any one of the filters would list more orders.</summary>
@@ -141,7 +141,7 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
 
         var page = await ListAsync(filter.Replace("{agent}", agentId.ToString()));
 
-        Assert.Equal(expected, Names(page));
+        Assert.Equal(expected, _stages.Names(page));
         Assert.Equal(expected.Length, page.GetProperty("totalCount").GetInt32());
     }
 
@@ -150,8 +150,8 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
     {
         var firstOfTwo = await ListAsync("status=Cancelled&restaurantId=1&pageSize=1");
 
-        Assert.Equal(["CancelledAfterAccept"], Names(firstOfTwo));
-        Assert.Equal((1, 1, 2), Paging(firstOfTwo));
+        Assert.Equal(["CancelledAfterAccept"], _stages.Names(firstOfTwo));
+        Assert.Equal((1, 1, 2), firstOfTwo.Paging());
     }
 
     [Theory]
@@ -162,8 +162,8 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
     {
         var page = await ListAsync(filter);
 
-        Assert.Empty(Names(page));
-        Assert.Equal((1, 20, 0), Paging(page));
+        Assert.Empty(_stages.Names(page));
+        Assert.Equal((1, 20, 0), page.Paging());
     }
 
     [Theory]
@@ -204,10 +204,10 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
         var clamped = await ListAsync("page=0&pageSize=500");
         var smallest = await ListAsync("pageSize=0");
 
-        Assert.Equal(NewestFirst[5..10], Names(second));
-        Assert.Equal((2, 5, 17), Paging(second));
-        Assert.Equal((1, 50, 17), Paging(clamped));
-        Assert.Equal((1, 1, 17), Paging(smallest));
+        Assert.Equal(NewestFirst[5..10], _stages.Names(second));
+        Assert.Equal((2, 5, 17), second.Paging());
+        Assert.Equal((1, 50, 17), clamped.Paging());
+        Assert.Equal((1, 1, 17), smallest.Paging());
     }
 
     [Fact]
@@ -221,15 +221,4 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
         using var admin = _stages.Factory.CreateClientFor(_stages.AdminId);
         return await admin.GetJsonAsync($"/api/orders?{query}");
     }
-
-    private IEnumerable<string> Names(JsonElement page) =>
-        page.GetProperty("items").EnumerateArray()
-            .Select(item => item.GetProperty("id").GetInt32())
-            .Select(id => _stages.Orders.Single(order => order.Value.Id == id).Key)
-            .ToList();
-
-    private static (int, int, int) Paging(JsonElement page) =>
-        (page.GetProperty("page").GetInt32(),
-            page.GetProperty("pageSize").GetInt32(),
-            page.GetProperty("totalCount").GetInt32());
 }

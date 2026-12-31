@@ -140,3 +140,31 @@ pair has one status; every other pair is a broken invariant and throws
 7 × 9 grid). The whole journey is verified on SQL Server by
 `Customer_order_accepted_prepared_picked_up_and_delivered_is_visible_to_customer_at_every_step` and
 `Agent_release_returns_order_to_queue_and_second_agent_completes_it`.
+
+## Stuck Orders
+
+A **Stuck Order** has waited too long at one step, or its delivery failed, so it needs a person (spec 014, "Stuck Orders
+and Handling"). It is worked out on each read and never stored. An order has at most one problem, because each needs a
+different state.
+
+Each one has two times. `waitingSince` is when the step it is waiting at started, for the minutes a screen shows.
+`problemBeganAt` is the moment it became stuck.
+
+| Problem | State | `waitingSince` | `problemBeganAt` | Limit (default) | Configuration key |
+|---|---|---|---|---|---|
+| `KitchenNotAnswering` | Fulfillment `AwaitingRestaurant` | placed | Acceptance Deadline | none | — |
+| `KitchenSlow` | Fulfillment `Accepted` or `Preparing` | Acceptance | Acceptance + limit | 30 min | `StuckOrders:KitchenSlow` |
+| `NoAgent` | `ReadyForPickup`, delivery `PendingAssignment` | ready, or the last Release if later | `waitingSince` + limit | 5 min | `StuckOrders:NoAgent` |
+| `AgentNotArrived` | `ReadyForPickup`, delivery `Assigned` | the claim | claim + limit, or ready if later | 15 min | `StuckOrders:AgentNotArrived` |
+| `FoodNotPickedUp` | `ReadyForPickup`, delivery `ArrivedAtRestaurant` | ready or arrival, whichever is later | `waitingSince` + limit | 10 min | `StuckOrders:FoodNotPickedUp` |
+| `DropOffLate` | delivery `PickedUp` or `OutForDelivery` | pickup | pickup + limit | 45 min | `StuckOrders:DropOffLate` |
+| `DeliveryFailed` | delivery `Failed` | the failure | the failure | none | — |
+
+- An order is stuck from `problemBeganAt`, that moment included. `GET /api/orders/stuck` is ordered by it, oldest first,
+  and then by order id. `GET /api/orders` stays newest placed first, also with the `stuck` filter.
+- The last Release comes from the Record, because a Release clears the claim on the delivery.
+- Every limit must be greater than zero, or the host does not start.
+- `StuckOrderDomainService` (Domain) is the only place that decides. `GET /api/orders/stuck` and the `stuck` filter of
+  `GET /api/orders` both ask it. `AdminOrderQueries` first leaves out the orders whose status can't be stuck, so a
+  problem in a new status needs that list changed too. Tests: `StuckOrderDomainServiceTests`, `StuckOrderLimitsTests`,
+  `StuckOrderListTests`, `StuckOrderReleaseTests`.

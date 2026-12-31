@@ -3,8 +3,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
+using Talabat.Application.AdminOverview;
 using Talabat.Application.Fulfillment;
 using Talabat.Application.RecordEntries;
+using Talabat.Domain.DomainServices.StuckOrders;
 using Talabat.Domain.Interfaces;
 using Talabat.Infrastructure.Persistence;
 using Talabat.Infrastructure.Persistence.Auditing;
@@ -53,10 +55,12 @@ public static class DependencyInjection
         services.AddScoped<IRecordEntryRepository, RecordEntryRepository>();
         services.AddScoped<IRecordQueries, RecordQueries>();
         services.AddScoped<IAdminOrderQueries, AdminOrderQueries>();
+        services.AddScoped<IAdminOverviewQueries, AdminOverviewQueries>();
 
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IRestaurantLocalTimeProvider, RestaurantLocalTimeProvider>();
         services.AddSingleton(BindOrderFulfillmentOptions(configuration));
+        services.AddSingleton(BindStuckOrderLimits(configuration));
 
         services.Configure<E2EProvisioningOptions>(
             configuration.GetSection(E2EProvisioningOptions.SectionName));
@@ -80,5 +84,32 @@ public static class DependencyInjection
         }
 
         return options;
+    }
+
+    // Domain holds the limits and knows nothing of configuration, so the section is named here.
+    private const string StuckOrdersSection = "StuckOrders";
+
+    private static StuckOrderLimits BindStuckOrderLimits(IConfiguration configuration)
+    {
+        var limits = configuration.GetSection(StuckOrdersSection).Get<StuckOrderLimits>()
+            ?? new StuckOrderLimits();
+
+        foreach (var (name, limit) in new[]
+        {
+            (nameof(StuckOrderLimits.KitchenSlow), limits.KitchenSlow),
+            (nameof(StuckOrderLimits.NoAgent), limits.NoAgent),
+            (nameof(StuckOrderLimits.AgentNotArrived), limits.AgentNotArrived),
+            (nameof(StuckOrderLimits.FoodNotPickedUp), limits.FoodNotPickedUp),
+            (nameof(StuckOrderLimits.DropOffLate), limits.DropOffLate)
+        })
+        {
+            if (limit <= TimeSpan.Zero)
+            {
+                throw new InvalidOperationException(
+                    $"{StuckOrdersSection}:{name} must be greater than zero (configured: {limit}).");
+            }
+        }
+
+        return limits;
     }
 }

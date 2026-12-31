@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Application.AdminOrders;
+using Talabat.Application.AdminOverview;
 using Talabat.Application.Basket.AddItem;
 using Talabat.Application.Basket.ClearCart;
 using Talabat.Application.Basket.GetCart;
@@ -51,6 +52,7 @@ using Talabat.Application.Ordering.GetOrderHistory;
 using Talabat.Application.RecordEntries;
 using Talabat.Domain.DomainServices.Checkout;
 using Talabat.Domain.DomainServices.DeliveryManagement;
+using Talabat.Domain.DomainServices.StuckOrders;
 
 namespace Talabat.Application;
 
@@ -153,6 +155,10 @@ public static class DependencyInjection
         // The Admin's orders
         services.AddScoped<BrowseOrdersHandler>();
         services.AddScoped<GetOrderForAdminHandler>();
+        services.AddScoped<BrowseStuckOrdersHandler>();
+
+        // Tonight's counts
+        services.AddScoped<GetOverviewHandler>();
 
         // The Record
         services.AddScoped<BrowseRecordHandler>();
@@ -160,6 +166,7 @@ public static class DependencyInjection
         // Domain Services
         services.AddScoped<CheckoutDomainService>();
         services.AddScoped<DeliveryAssignmentDomainService>();
+        services.AddScoped<StuckOrderDomainService>();
 
         return services;
     }

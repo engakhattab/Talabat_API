@@ -62,6 +62,14 @@ public sealed class AvailabilityPeriod
     public bool IsDueForSighting(DateTime seenAt) =>
         LastSeenAt is not { } lastSeenAt || seenAt - lastSeenAt >= SightingInterval;
 
+    /// <summary>Whether the agent could take an order now.</summary>
+    public bool IsFreeAt(DateTime now) =>
+        State == DeliveryAgentStatus.Available
+        && EndedAt is null
+        // Seen is the agent's own app asking, so an agent nobody has seen in this period isn't free.
+        && LastSeenAt is { } lastSeenAt
+        && now - lastSeenAt <= LongestAbsence;
+
     /// <summary>
     /// How much of the time between <paramref name="from"/> and <paramref name="to"/> the agent could work. A Busy
     /// period counts whole. An Available one counts until the agent was last seen, also while it is open, so one in

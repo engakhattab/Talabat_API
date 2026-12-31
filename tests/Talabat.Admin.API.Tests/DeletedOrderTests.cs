@@ -85,17 +85,112 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
         Assert.Equal(JsonValueKind.Null, row.GetProperty("agentId").ValueKind);
     }
 
+    [Theory]
+    [InlineData("Orders", "Id")]
+    [InlineData("OrderFulfillments", "OrderId")]
+    public async Task A_deleted_order_is_not_a_stuck_order(string table, string orderIdColumn)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+        // Past the Acceptance Deadline.
+        _factory.Clock.Set(_factory.Clock.UtcNow.AddHours(1));
+        var (listed, total) = await StuckAsync(admin, orderId);
+        Assert.True(listed);
+
+        await MarkDeletedAsync(table, orderIdColumn, orderId);
+
+        Assert.Equal((false, total - 1), await StuckAsync(admin, orderId));
+    }
+
+    [Fact]
+    public async Task A_deleted_deliverys_problem_is_not_listed()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await PickedUpOrderAsync(admin);
+        _factory.Clock.Set(_factory.Clock.UtcNow.AddHours(1));
+        var (listed, total) = await StuckAsync(admin, orderId);
+        Assert.True(listed);
+
+        await MarkDeletedAsync("Deliveries", "OrderId", orderId);
+        try
+        {
+            Assert.Equal((false, total - 1), await StuckAsync(admin, orderId));
+        }
+        finally
+        {
+            // A handed-over order without its delivery has no status, so the list of all orders could not show it.
+            await MarkDeletedAsync("Deliveries", "OrderId", orderId, deleted: false);
+        }
+    }
+
+    [Theory]
+    [InlineData("Orders", "Id")]
+    [InlineData("OrderFulfillments", "OrderId")]
+    public async Task A_deleted_order_is_not_counted_as_moving(string table, string orderIdColumn)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+        var placed = await MovingAsync(admin, "placed");
+
+        await MarkDeletedAsync(table, orderIdColumn, orderId);
+
+        Assert.Equal(placed - 1, await MovingAsync(admin, "placed"));
+    }
+
+    [Fact]
+    public async Task An_order_whose_delivery_is_deleted_is_not_counted_on_the_way()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await PickedUpOrderAsync(admin);
+        var onTheWay = await MovingAsync(admin, "onTheWay");
+
+        await MarkDeletedAsync("Deliveries", "OrderId", orderId);
+        try
+        {
+            Assert.Equal(onTheWay - 1, await MovingAsync(admin, "onTheWay"));
+        }
+        finally
+        {
+            await MarkDeletedAsync("Deliveries", "OrderId", orderId, deleted: false);
+        }
+    }
+
+    // An order on the way: claimed, cooked and picked up.
+    private async Task<int> PickedUpOrderAsync(HttpClient admin)
+    {
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        var orderId = await _factory.PlaceOrderAsync();
+        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        await _factory.ClaimAsync(orderId, agentId);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/start-preparing");
+        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+        await _factory.ArriveAsync(orderId, agentId);
+        await _factory.PickUpAsync(orderId, agentId);
+        return orderId;
+    }
+
+    private static async Task<int> MovingAsync(HttpClient admin, string status) =>
+        (await admin.GetJsonAsync("/api/overview")).GetProperty("ordersMoving").GetProperty(status).GetInt32();
+
+    private static async Task<(bool Listed, int Total)> StuckAsync(HttpClient admin, int orderId)
+    {
+        var page = await admin.GetJsonAsync("/api/orders/stuck?pageSize=50");
+        var listed = page.GetProperty("items").EnumerateArray()
+            .Any(row => row.GetProperty("id").GetInt32() == orderId);
+        return (listed, page.GetProperty("totalCount").GetInt32());
+    }
+
     private static async Task<IReadOnlyList<JsonElement>> RowsAsync(HttpClient admin, int orderId) =>
         (await admin.GetJsonAsync("/api/orders?pageSize=50")).GetProperty("items").EnumerateArray()
             .Where(row => row.GetProperty("id").GetInt32() == orderId)
             .ToList();
 
     // No use case deletes these rows, so the test writes the flag itself.
-    private async Task MarkDeletedAsync(string table, string orderIdColumn, int orderId)
+    private async Task MarkDeletedAsync(string table, string orderIdColumn, int orderId, bool deleted = true)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-        var sql = $"UPDATE [{table}] SET [IsDeleted] = 1 WHERE [{orderIdColumn}] = {{0}}";
+        var sql = $"UPDATE [{table}] SET [IsDeleted] = {(deleted ? 1 : 0)} WHERE [{orderIdColumn}] = {{0}}";
         Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(sql, orderId));
     }
 }

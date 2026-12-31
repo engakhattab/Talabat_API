@@ -1,20 +1,31 @@
 using Microsoft.EntityFrameworkCore;
+using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
 using Talabat.Application.Common.Paging;
 using Talabat.Application.Ordering.Status;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.Ordering;
+using Talabat.Domain.Aggregates.RecordEntries;
+using Talabat.Domain.Aggregates.RestaurantOperations;
+using Talabat.Domain.DomainServices.StuckOrders;
 
 namespace Talabat.Infrastructure.Persistence.Queries;
 
-/// <summary>EF Core read side of the Admin's orders: <c>AsNoTracking</c> projections, paged in SQL.</summary>
+/// <summary>
+/// EF Core read side of the Admin's orders: <c>AsNoTracking</c> projections, paged in SQL. The list of Stuck Orders is
+/// the exception: the domain rule judges the orders that can be stuck, and they are ordered and paged in memory.
+/// </summary>
 public sealed class AdminOrderQueries : IAdminOrderQueries
 {
     private readonly TalabatDbContext _dbContext;
+    private readonly StuckOrderDomainService _stuckOrders;
+    private readonly IClock _clock;
 
-    public AdminOrderQueries(TalabatDbContext dbContext)
+    public AdminOrderQueries(TalabatDbContext dbContext, StuckOrderDomainService stuckOrders, IClock clock)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _stuckOrders = stuckOrders ?? throw new ArgumentNullException(nameof(stuckOrders));
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
     public async Task<PagedResult<AdminOrderSummary>> BrowseAsync(
@@ -25,46 +36,43 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
 
-        var orders = Matching(filter);
+        var orders = await MatchingAsync(filter, cancellationToken);
 
         var totalCount = await orders.CountAsync(cancellationToken);
-        var rows = await orders
-            .OrderByDescending(row => row.Fulfillment.PlacedAt)
-            .ThenByDescending(row => row.Order.Id)
-            .Skip(page.Skip)
-            .Take(page.PageSize)
-            .Select(row => new
-            {
-                row.Order.Id,
-                row.Fulfillment.PlacedAt,
-                FulfillmentStatus = row.Fulfillment.Status,
-                DeliveryStatus = row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status,
-                Total = row.Order.TotalAmount.Amount,
-                row.Order.RestaurantId,
-                row.Order.RestaurantName,
-                row.Order.CustomerId,
-                CustomerName = row.Customer.FullName,
-                AgentId = row.Delivery == null ? null : row.Delivery.AssignedAgentId,
-                AgentName = row.Agent == null ? null : row.Agent.FullName
-            })
+        var rows = await Columns(orders
+                .OrderByDescending(row => row.Fulfillment.PlacedAt)
+                .ThenByDescending(row => row.Order.Id)
+                .Skip(page.Skip)
+                .Take(page.PageSize))
             .ToListAsync(cancellationToken);
 
-        var items = rows
-            .Select(row => new AdminOrderSummary(
-                row.Id,
-                row.PlacedAt,
-                CustomerOrderStatusMapper.StatusOf(row.FulfillmentStatus, row.DeliveryStatus),
-                row.Total,
-                row.RestaurantId,
-                row.RestaurantName,
-                row.CustomerId,
-                row.CustomerName,
-                row.AgentId,
-                row.AgentName))
+        var items = rows.Select(Summary).ToList().AsReadOnly();
+
+        return new PagedResult<AdminOrderSummary>(items, page.Page, page.PageSize, totalCount);
+    }
+
+    public async Task<PagedResult<StuckOrderSummary>> BrowseStuckAsync(
+        PageRequest page,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        var stuck = await FindStuckAsync(cancellationToken);
+        var onPage = stuck.Skip(page.Skip).Take(page.PageSize).ToList();
+
+        var ids = onPage.Select(order => order.OrderId).ToList();
+        var rows = await Columns(OrderRow.All(_dbContext).Where(row => ids.Contains(row.Order.Id)))
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+
+        // Back in the stuck order. An order deleted since it was judged has no row.
+        var items = onPage
+            .Where(order => rows.ContainsKey(order.OrderId))
+            .Select(order => new StuckOrderSummary(
+                Summary(rows[order.OrderId]), order.Problem, order.WaitingSince, order.BeganAt))
             .ToList()
             .AsReadOnly();
 
-        return new PagedResult<AdminOrderSummary>(items, page.Page, page.PageSize, totalCount);
+        return new PagedResult<StuckOrderSummary>(items, page.Page, page.PageSize, stuck.Count);
     }
 
     public async Task<AdminOrderDetails?> GetAsync(int orderId, CancellationToken cancellationToken = default)
@@ -162,16 +170,86 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             failed ? row.FailureNote : row.ReasonNote);
     }
 
-    private IQueryable<OrderRow> Matching(AdminOrderFilter filter)
+    // Every Stuck Order now, the oldest problem first. Only an order that has not ended, or whose delivery failed, can
+    // be one, so the database leaves out the rest and the domain rule judges what is left.
+    private async Task<IReadOnlyList<StuckOrder>> FindStuckAsync(CancellationToken cancellationToken)
+    {
+        var candidates = OrderRow.In(
+            OrderRow.All(_dbContext),
+            CustomerOrderStatus.Placed,
+            CustomerOrderStatus.Accepted,
+            CustomerOrderStatus.Preparing,
+            CustomerOrderStatus.ReadyForPickup,
+            CustomerOrderStatus.OnTheWay,
+            CustomerOrderStatus.DeliveryFailed);
+
+        var facts = await candidates
+            .Select(row => new StuckOrderFacts
+            {
+                OrderId = row.Order.Id,
+                Fulfillment = row.Fulfillment.Status,
+                Delivery = row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status,
+                PlacedAt = row.Fulfillment.PlacedAt,
+                AcceptanceDeadline = row.Fulfillment.AcceptanceDeadline,
+                AcceptedAt = row.Fulfillment.AcceptedAt,
+                ReadyAt = row.Fulfillment.ReadyAt,
+                // A Release leaves no time on the delivery, so the last one comes from the Record.
+                LastReleasedAt = _dbContext.RecordEntries
+                    .Where(entry => entry.OrderId == row.Order.Id && entry.Action == RecordAction.DeliveryReleased)
+                    .Max(entry => (DateTime?)entry.OccurredAt),
+                AssignedAt = row.Delivery == null ? null : row.Delivery.AssignedAt,
+                ArrivedAtRestaurantAt = row.Delivery == null ? null : row.Delivery.ArrivedAtRestaurantAt,
+                PickedUpAt = row.Delivery == null ? null : row.Delivery.PickedUpAt,
+                FailedAt = row.Delivery == null ? null : row.Delivery.FailedAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var now = _clock.UtcNow;
+        return facts
+            .Select(order => _stuckOrders.Find(order, now))
+            .OfType<StuckOrder>()
+            .OrderBy(order => order.BeganAt)
+            .ThenBy(order => order.OrderId)
+            .ToList();
+    }
+
+    // The columns of a row in either list of orders.
+    private static IQueryable<OrderColumns> Columns(IQueryable<OrderRow> orders) =>
+        orders.Select(row => new OrderColumns
+        {
+            Id = row.Order.Id,
+            PlacedAt = row.Fulfillment.PlacedAt,
+            FulfillmentStatus = row.Fulfillment.Status,
+            DeliveryStatus = row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status,
+            Total = row.Order.TotalAmount.Amount,
+            RestaurantId = row.Order.RestaurantId,
+            RestaurantName = row.Order.RestaurantName,
+            CustomerId = row.Order.CustomerId,
+            CustomerName = row.Customer.FullName,
+            AgentId = row.Delivery == null ? null : row.Delivery.AssignedAgentId,
+            AgentName = row.Agent == null ? null : row.Agent.FullName
+        });
+
+    private static AdminOrderSummary Summary(OrderColumns row) =>
+        new(
+            row.Id,
+            row.PlacedAt,
+            CustomerOrderStatusMapper.StatusOf(row.FulfillmentStatus, row.DeliveryStatus),
+            row.Total,
+            row.RestaurantId,
+            row.RestaurantName,
+            row.CustomerId,
+            row.CustomerName,
+            row.AgentId,
+            row.AgentName);
+
+    private async Task<IQueryable<OrderRow>> MatchingAsync(AdminOrderFilter filter, CancellationToken cancellationToken)
     {
         var orders = OrderRow.All(_dbContext);
 
         if (filter.Status is { } status)
         {
-            var stages = CustomerOrderStatusMapper.StagesOf(status);
-            var deliveries = stages.Deliveries;
-            orders = orders.Where(row => row.Fulfillment.Status == stages.Fulfillment
-                && deliveries.Contains(row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status));
+            orders = OrderRow.In(orders, status);
         }
 
         if (filter.RestaurantId is { } restaurantId)
@@ -194,6 +272,29 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             orders = orders.Where(row => row.Fulfillment.PlacedAt < to);
         }
 
+        if (filter.Stuck is { } stuck)
+        {
+            var stuckIds = (await FindStuckAsync(cancellationToken)).Select(order => order.OrderId).ToList();
+            orders = stuck
+                ? orders.Where(row => stuckIds.Contains(row.Order.Id))
+                : orders.Where(row => !stuckIds.Contains(row.Order.Id));
+        }
+
         return orders;
+    }
+
+    private sealed class OrderColumns
+    {
+        public int Id { get; init; }
+        public DateTime PlacedAt { get; init; }
+        public OrderFulfillmentStatus FulfillmentStatus { get; init; }
+        public DeliveryStatus? DeliveryStatus { get; init; }
+        public decimal Total { get; init; }
+        public int RestaurantId { get; init; }
+        public required string RestaurantName { get; init; }
+        public int CustomerId { get; init; }
+        public required string CustomerName { get; init; }
+        public int? AgentId { get; init; }
+        public string? AgentName { get; init; }
     }
 }

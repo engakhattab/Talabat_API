@@ -11,6 +11,11 @@ public interface IAdminOrderQueries
         PageRequest page,
         CancellationToken cancellationToken = default);
 
+    /// <summary>The Stuck Orders as of now, the oldest problem first, and of equally old ones the lower id first.</summary>
+    Task<PagedResult<StuckOrderSummary>> BrowseStuckAsync(
+        PageRequest page,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Null when there is no such order, or it was deleted.</summary>
     Task<AdminOrderDetails?> GetAsync(int orderId, CancellationToken cancellationToken = default);
 }
