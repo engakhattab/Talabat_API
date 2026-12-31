@@ -12,7 +12,7 @@ internal static class FreeAgents
     public static async Task<IReadOnlyList<int>> IdsAsync(
         TalabatDbContext dbContext, IClock clock, CancellationToken cancellationToken)
     {
-        // The open Available periods are only those of the agents on shift. The domain says which of them are free.
+        // An agent has one open period, so this reads a row for each Available agent. The domain says who is Free.
         var openPeriods = await dbContext.AvailabilityPeriods
             .AsNoTracking()
             .Where(period => period.EndedAt == null

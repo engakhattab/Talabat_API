@@ -9,7 +9,7 @@ using Talabat.Domain.Interfaces;
 namespace Talabat.Application.DeliveryAgents.SendAgent;
 
 /// <summary>
-/// Send an agent (spec 014 "Acting for others"): an Admin assigns the order's delivery to an agent, who isn't asked and
+/// Send an agent (spec 014 "Acting for others"): an Admin gives the order's delivery to an agent, who isn't asked and
 /// can still release it.
 /// </summary>
 public sealed class SendAgentHandler
@@ -74,7 +74,8 @@ public sealed class SendAgentHandler
             }
         }
 
-        // Read after the agent: a change of state since then also changed the agent's row, so the save is refused.
+        // Read after the agent. If their state has changed since, the period here refuses them, or the save does because
+        // the agent's row changed too.
         var openPeriod = await _userRepository.GetOpenAvailabilityPeriodReadOnlyAsync(agent.Id, cancellationToken);
         var now = _clock.UtcNow;
 
@@ -87,7 +88,7 @@ public sealed class SendAgentHandler
             return UseCaseResult<SentAgent>.Failure(DomainExceptionMapper.Map(exception));
         }
 
-        // The release first: Stuck Orders reads when an order last lost its agent from that action.
+        // The release first, so the Record tells it in the order it was done.
         if (released is not null)
         {
             await AddEntryAsync(RecordAction.DeliveryReleased, released.Id);

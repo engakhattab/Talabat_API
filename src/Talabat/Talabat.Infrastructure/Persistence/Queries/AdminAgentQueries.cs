@@ -45,7 +45,7 @@ public sealed class AdminAgentQueries : IAdminAgentQueries
                     .Select(period => period.LastSeenAt)
                     .FirstOrDefault()
             })
-            // SQL Server puts null last in a descending order, so an agent never seen ends the list.
+            // SQL Server puts null last in a descending order, so agents not seen in their open period end the list.
             .OrderByDescending(row => row.LastSeenAt)
             .ThenBy(row => row.Agent.Id)
             .Skip(page.Skip)

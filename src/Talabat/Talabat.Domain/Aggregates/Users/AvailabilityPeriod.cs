@@ -2,7 +2,8 @@ namespace Talabat.Domain.Aggregates.Users;
 
 /// <summary>
 /// One stretch of time a Delivery Agent spent in one Availability state (ADR-0004). The current state stays on
-/// <see cref="User"/>, which decides who may claim. Periods are history: they decide only what is counted.
+/// <see cref="User"/>, which decides who may claim. Periods are history: they decide what is counted, and whom
+/// an Admin can send.
 /// No use case writes them: a change of state is written when the user is saved, a sighting when the agent's app asks.
 /// </summary>
 public sealed class AvailabilityPeriod

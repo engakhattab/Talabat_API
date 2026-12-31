@@ -6,7 +6,8 @@ namespace Talabat.Application.AdminAgents;
 public interface IAdminAgentQueries
 {
     /// <summary>
-    /// The approved agents, the most recently seen first, those never seen last, and of equals the lower id first.
+    /// The approved agents, the most recently seen first, and of equals the lower id first. Those not seen since their
+    /// Availability last changed come last.
     /// <paramref name="free"/> keeps only the agents who can be sent an order now, or only the others.
     /// </summary>
     Task<PagedResult<AdminAgentSummary>> BrowseAsync(
