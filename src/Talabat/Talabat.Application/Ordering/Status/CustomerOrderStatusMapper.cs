@@ -45,6 +45,8 @@ public static class CustomerOrderStatusMapper
         Find(fulfillment, delivery)
             ?? throw new InvalidOperationException($"An order has {Impossible(fulfillment, delivery)}");
 
+    public static CustomerOrderStages StagesOf(CustomerOrderStatus status) => throw new NotImplementedException();
+
     // The grid. Null is a pair that no lifecycle allows.
     private static CustomerOrderStatus? Find(OrderFulfillmentStatus fulfillment, DeliveryStatus? delivery) =>
         (fulfillment, delivery) switch

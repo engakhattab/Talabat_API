@@ -63,6 +63,38 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
             row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData("Placed", new[] { "Placed" })]
+    [InlineData("Accepted", new[] { "AcceptedArrived", "AcceptedClaimed", "AcceptedWaiting" })]
+    [InlineData("Preparing", new[] { "PreparingArrived", "PreparingClaimed", "PreparingWaiting" })]
+    [InlineData("ReadyForPickup", new[] { "ReadyArrived", "ReadyClaimed", "ReadyWaiting" })]
+    [InlineData("OnTheWay", new[] { "OutForDelivery", "PickedUp" })]
+    [InlineData("Delivered", new[] { "Delivered" })]
+    [InlineData("Rejected", new[] { "Rejected" })]
+    [InlineData("Cancelled", new[] { "CancelledAfterAccept", "CancelledEarly" })]
+    [InlineData("DeliveryFailed", new[] { "Failed" })]
+    public async Task A_status_lists_exactly_the_orders_in_it(string status, string[] expected)
+    {
+        var page = await ListAsync($"status={status}&pageSize=50");
+
+        Assert.Equal(expected, Names(page));
+        Assert.Equal(expected.Length, page.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Every_row_has_the_status_the_customer_is_told()
+    {
+        var page = await ListAsync("pageSize=50");
+
+        foreach (var row in page.GetProperty("items").EnumerateArray())
+        {
+            var orderId = row.GetProperty("id").GetInt32();
+            Assert.Equal(
+                await _stages.Factory.CustomerStatusAsync(_stages.Factory.NonAdminUserId, orderId),
+                row.GetProperty("status").GetString());
+        }
+    }
+
     [Fact]
     public async Task The_list_is_paged_with_the_real_total_and_a_clamped_page()
     {
