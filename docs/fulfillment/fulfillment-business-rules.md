@@ -176,11 +176,15 @@ Each one has two times. `waitingSince` is when the step it is waiting at started
 
 - **Who:** the Admin who last did something to the order while it was stuck. Taking it
   (`POST /api/orders/{id}/handling`) counts, and so does every other Admin action on it.
+  An action that itself makes the order stuck doesn't count: the food is marked ready, and the agent should have been
+  there by then.
 - **Until:** the order is no longer stuck, or 15 minutes have passed since that Admin's last step. Exactly 15 minutes
   after it, the name is gone.
 - **Taking someone else's order** is refused with `409 OrderAlreadyHandled` and their name. To take over, the request
   names that Admin (`takeOverFromId`). If somebody else has it by then, it is refused with the new name.
 - An order that isn't stuck can't be taken: `409 OrderNotStuck`.
+- Takes of one order wait for each other, so two Admins who press together can't both get it. Other actions wait for
+  nothing: if a take and another Admin's action happen at the same moment, the later step has the name.
 - **A name doesn't come back.** It counts only if the step was made since the order last became stuck. When one problem
   turns into the next with no break, the name stays. That happens twice: a slow kitchen finishes and the agent, who
   claimed long ago, isn't there; a late delivery fails.
