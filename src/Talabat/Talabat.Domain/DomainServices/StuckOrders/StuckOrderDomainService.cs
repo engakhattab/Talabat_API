@@ -58,9 +58,24 @@ public sealed class StuckOrderDomainService
                 Problem = problem,
                 WaitingSince = since,
                 BeganAt = beganAt,
-                StuckSince = beganAt
+                StuckSince = StuckSince(order, problem, beganAt)
             }
             : null;
+    }
+
+    // Two problems can begin at the very moment an older one ends, so the order was never unstuck in between. Every
+    // other change of problem has a gap, because every limit is greater than zero.
+    private DateTime StuckSince(StuckOrderFacts order, StuckOrderProblem problem, DateTime beganAt)
+    {
+        var olderBeganAt = problem switch
+        {
+            // Begins as the food becomes ready, when the claim is old enough by then.
+            StuckOrderProblem.AgentNotArrived when beganAt == order.ReadyAt => order.AcceptedAt + _limits.KitchenSlow,
+            StuckOrderProblem.DeliveryFailed => order.PickedUpAt + _limits.DropOffLate,
+            _ => null
+        };
+
+        return olderBeganAt is { } older && older <= beganAt ? older : beganAt;
     }
 
     private static (StuckOrderProblem, DateTime?, DateTime?) After(

@@ -3,6 +3,8 @@ namespace Talabat.Domain.DomainServices.StuckOrders;
 /// <summary>One Stuck Order.</summary>
 public sealed record StuckOrder
 {
+    private static readonly TimeSpan HandlingLasts = TimeSpan.FromMinutes(15);
+
     public required int OrderId { get; init; }
 
     public required StuckOrderProblem Problem { get; init; }
@@ -19,6 +21,10 @@ public sealed record StuckOrder
     /// </summary>
     public required DateTime StuckSince { get; init; }
 
-    /// <summary>Whether an Admin whose last step on the order was then is still Handling it.</summary>
-    public bool IsHandledAt(DateTime now, DateTime lastStepAt) => false;
+    /// <summary>
+    /// Whether an Admin whose last step on the order was then is still Handling it. A step from before the order was
+    /// stuck does not count, so an old name does not come back when the order gets stuck again.
+    /// </summary>
+    public bool IsHandledAt(DateTime now, DateTime lastStepAt) =>
+        lastStepAt >= StuckSince && now < lastStepAt + HandlingLasts;
 }
