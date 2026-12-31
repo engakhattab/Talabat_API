@@ -88,13 +88,15 @@ a different state.
 | `KitchenNotAnswering` | Fulfillment `AwaitingRestaurant` | Its Acceptance Deadline has passed |
 | `KitchenSlow` | Fulfillment `Accepted` or `Preparing` | 30 min since acceptance |
 | `NoAgent` | `ReadyForPickup`, delivery `PendingAssignment` | 5 min since ready, or since the release if that is later |
-| `AgentNotArrived` | `ReadyForPickup`, delivery `Assigned` | 15 min since the claim |
+| `AgentNotArrived` | `ReadyForPickup`, delivery `Assigned` | 15 min since the claim, but not before ready |
 | `FoodNotPickedUp` | `ReadyForPickup`, delivery `ArrivedAtRestaurant` | 10 min since ready or arrival, whichever is later |
 | `DropOffLate` | Delivery `PickedUp` or `OutForDelivery` | 45 min since pickup |
 | `DeliveryFailed` | Delivery `Failed` | At once, until it has a Resolution |
 
 - An agent who claimed early and is already at the kitchen is never `AgentNotArrived`.
-- The list is oldest problem first, with the problem, when it began, and who is Handling it.
+- The list is oldest problem first, with the problem, when it began, and who is Handling it. A problem begins when the
+  order becomes stuck, so `AgentNotArrived` never begins before the food is ready.
+- Each row also says since when the order has waited at that step, so a screen can show the minutes (owner, 2026-12-31).
 - **Handling is a sign, not a lock.** An Admin takes it, or gets it by acting on the order. It ends when the order is no
   longer stuck, or 15 minutes after that Admin's last step. Any Admin may still act.
 - Taking an order that someone else is Handling needs an explicit take-over; without it the answer is
