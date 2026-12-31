@@ -35,6 +35,7 @@ public sealed class OrdersController : ControllerBase
     private readonly ReleaseDeliveryHandler _releaseDeliveryHandler;
     private readonly CancelFulfillmentHandler _cancelHandler;
     private readonly BrowseOrdersHandler _browseHandler;
+    private readonly BrowseStuckOrdersHandler _browseStuckHandler;
     private readonly GetOrderForAdminHandler _getHandler;
 
     public OrdersController(
@@ -46,6 +47,7 @@ public sealed class OrdersController : ControllerBase
         ReleaseDeliveryHandler releaseDeliveryHandler,
         CancelFulfillmentHandler cancelHandler,
         BrowseOrdersHandler browseHandler,
+        BrowseStuckOrdersHandler browseStuckHandler,
         GetOrderForAdminHandler getHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
@@ -56,6 +58,7 @@ public sealed class OrdersController : ControllerBase
         _releaseDeliveryHandler = releaseDeliveryHandler ?? throw new ArgumentNullException(nameof(releaseDeliveryHandler));
         _cancelHandler = cancelHandler ?? throw new ArgumentNullException(nameof(cancelHandler));
         _browseHandler = browseHandler ?? throw new ArgumentNullException(nameof(browseHandler));
+        _browseStuckHandler = browseStuckHandler ?? throw new ArgumentNullException(nameof(browseStuckHandler));
         _getHandler = getHandler ?? throw new ArgumentNullException(nameof(getHandler));
     }
 
@@ -81,6 +84,26 @@ public sealed class OrdersController : ControllerBase
 
         return result.ToActionResult(orders => Ok(new OrderPageResponse(
             orders.Items.Select(OrderSummaryResponse.From).ToList(),
+            orders.Page,
+            orders.PageSize,
+            orders.TotalCount)));
+    }
+
+    /// <summary>The orders that need a person, the oldest problem first. Worked out on each read.</summary>
+    [HttpGet("stuck", Name = "BrowseStuckOrders")]
+    [ProducesResponseType<StuckOrderPageResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> BrowseStuck(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = PageRequest.DefaultPageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _browseStuckHandler.Handle(new PageRequest(page, pageSize), cancellationToken);
+
+        return result.ToActionResult(orders => Ok(new StuckOrderPageResponse(
+            orders.Items.Select(StuckOrderSummaryResponse.From).ToList(),
             orders.Page,
             orders.PageSize,
             orders.TotalCount)));

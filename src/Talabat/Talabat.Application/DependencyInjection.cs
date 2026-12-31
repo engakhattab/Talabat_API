@@ -153,6 +153,8 @@ public static class DependencyInjection
         // The Admin's orders
         services.AddScoped<BrowseOrdersHandler>();
         services.AddScoped<GetOrderForAdminHandler>();
+        services.AddScoped<BrowseStuckOrdersHandler>();
+        services.AddSingleton<StuckOrderRule>();
 
         // The Record
         services.AddScoped<BrowseRecordHandler>();
