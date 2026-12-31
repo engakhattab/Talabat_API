@@ -49,6 +49,22 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
     }
 
     [Fact]
+    public async Task A_deleted_order_cannot_be_taken()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+        // Past the Acceptance Deadline.
+        _factory.Clock.Set(_factory.Clock.UtcNow.AddHours(1));
+        await MarkDeletedAsync("Orders", "Id", orderId);
+
+        using var refused = await admin.PostAsJsonAsync($"/api/orders/{orderId}/handling", new { });
+
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("OrderNotFound", problem.GetProperty("errorCode").GetString());
+    }
+
+    [Fact]
     public async Task A_deleted_admin_is_still_named_as_handling_the_order()
     {
         var adminId = await _factory.CreateAdminAsync("Gone Admin");
