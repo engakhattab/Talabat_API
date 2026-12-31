@@ -7,8 +7,8 @@ using Talabat.Tests.Shared;
 namespace Talabat.Admin.API.Tests;
 
 /// <summary>
-/// P8-T4b, spec 014: two Admins who press at the same moment can't both believe they are Handling an order. Each test
-/// forces one order of events: the first take has read and not yet written when the second arrives.
+/// P8-T4b, spec 014: two Admins who press at the same moment can't both believe they are Handling an order, and a take
+/// holds up no action. Each test stops the first take before it is finished, and then sends the other request.
 /// </summary>
 public sealed class HandlingRaceTests : IClassFixture<AdminWebApplicationFactory>
 {
