@@ -274,11 +274,10 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
 
         if (filter.Stuck is { } stuck)
         {
-            // One parameter for all the ids, whatever their number: SQL Server takes 2100 parameters at most.
-            var stuckIds = (await FindStuckAsync(cancellationToken)).Select(order => order.OrderId).ToArray();
+            var stuckIds = (await FindStuckAsync(cancellationToken)).Select(order => order.OrderId).ToList();
             orders = stuck
-                ? orders.Where(row => EF.Parameter(stuckIds).Contains(row.Order.Id))
-                : orders.Where(row => !EF.Parameter(stuckIds).Contains(row.Order.Id));
+                ? orders.Where(row => stuckIds.Contains(row.Order.Id))
+                : orders.Where(row => !stuckIds.Contains(row.Order.Id));
         }
 
         return orders;
