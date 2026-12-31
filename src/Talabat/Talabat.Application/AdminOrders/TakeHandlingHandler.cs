@@ -68,20 +68,21 @@ public sealed class TakeHandlingHandler
                 ApplicationErrorCodes.OrderNotStuck, "Order is not stuck, so there is nothing to handle."));
         }
 
-        var other = stuck.HandledBy is { } admin && admin.Id != command.AdminId ? admin : null;
-        if (other is not null && other.Id != command.TakeOverFromId)
+        var handledBy = stuck.HandledBy;
+        if (handledBy is not null && !handledBy.CanBeTakenBy(command.AdminId, command.TakeOverFromId))
         {
             return UseCaseResult<TakenHandling>.Failure(DomainExceptionMapper.Conflict(
-                ApplicationErrorCodes.OrderAlreadyHandled, $"{other.FullName} is already handling this order."));
+                ApplicationErrorCodes.OrderAlreadyHandled, $"{handledBy.FullName} is already handling this order."));
         }
 
+        var takenFrom = handledBy?.Id == command.AdminId ? null : handledBy;
         var now = _clock.UtcNow;
         await _records.AddAsync(
             RecordEntry.ByAdmin(
                 command.AdminId,
-                other is null ? RecordAction.HandlingTaken : RecordAction.HandlingTakenOver,
+                takenFrom is null ? RecordAction.HandlingTaken : RecordAction.HandlingTakenOver,
                 now,
-                new RecordSubject(command.OrderId, RestaurantId: stuck.Order.RestaurantId, PersonId: other?.Id)),
+                new RecordSubject(command.OrderId, RestaurantId: stuck.Order.RestaurantId, PersonId: takenFrom?.Id)),
             cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

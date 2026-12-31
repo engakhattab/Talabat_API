@@ -256,6 +256,18 @@ public sealed class StuckOrderDomainServiceTests
         Assert.Equal(handled, StuckSinceMinute(31).IsHandledAt(now, lastStepAt: At(35)));
     }
 
+    // Admin 1 is Handling it.
+    [Theory]
+    [InlineData(1, null, true)] // Their own order again.
+    [InlineData(2, null, false)]
+    [InlineData(2, 1, true)]
+    [InlineData(2, 3, false)] // Taken over from an Admin who does not have it any more.
+    [InlineData(2, 2, false)]
+    public void Someone_elses_order_is_taken_only_by_naming_who_has_it(int adminId, int? takeOverFromId, bool taken)
+    {
+        Assert.Equal(taken, new HandlingAdmin(1, "Nadia Adel").CanBeTakenBy(adminId, takeOverFromId));
+    }
+
     // Stuck since before its problem began, as with an agent who is not there after a slow kitchen.
     private static StuckOrder StuckSinceMinute(int minute) => new()
     {

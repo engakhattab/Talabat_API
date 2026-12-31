@@ -12,6 +12,3 @@ public sealed record StuckOrderSummary(
     DateTime WaitingSince,
     DateTime ProblemBeganAt,
     HandlingAdmin? HandledBy);
-
-/// <summary>The Admin who is Handling a Stuck Order.</summary>
-public sealed record HandlingAdmin(int Id, string FullName);
