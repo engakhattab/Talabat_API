@@ -10,4 +10,7 @@ public interface IAdminOrderQueries
         AdminOrderFilter filter,
         PageRequest page,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Null when there is no such order, or it was deleted.</summary>
+    Task<AdminOrderDetails?> GetAsync(int orderId, CancellationToken cancellationToken = default);
 }

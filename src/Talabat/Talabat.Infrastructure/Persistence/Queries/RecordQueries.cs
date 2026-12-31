@@ -25,17 +25,30 @@ public sealed class RecordQueries : IRecordQueries
 
         var entries = Matching(filter);
 
+        var totalCount = await entries.CountAsync(cancellationToken);
+        var items = await Named(NewestFirst(entries).Skip(page.Skip).Take(page.PageSize))
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<RecordEntryDto>(items, page.Page, page.PageSize, totalCount);
+    }
+
+    public async Task<IReadOnlyList<RecordEntryDto>> GetForOrderAsync(
+        int orderId,
+        CancellationToken cancellationToken = default) =>
+        await Named(NewestFirst(Matching(new RecordFilter(OrderId: orderId)))).ToListAsync(cancellationToken);
+
+    private static IQueryable<RecordEntry> NewestFirst(IQueryable<RecordEntry> entries) =>
+        entries
+            .OrderByDescending(entry => entry.OccurredAt)
+            .ThenByDescending(entry => entry.Id);
+
+    private IQueryable<RecordEntryDto> Named(IQueryable<RecordEntry> entries)
+    {
         // The names are read past the soft-delete filters: the Record still says who it was about.
         var users = _dbContext.Users.IgnoreQueryFilters();
         var restaurants = _dbContext.Restaurants.IgnoreQueryFilters();
 
-        var totalCount = await entries.CountAsync(cancellationToken);
-        var items = await entries
-            .OrderByDescending(entry => entry.OccurredAt)
-            .ThenByDescending(entry => entry.Id)
-            .Skip(page.Skip)
-            .Take(page.PageSize)
-            .Select(entry => new RecordEntryDto(
+        return entries.Select(entry => new RecordEntryDto(
                 entry.Id,
                 entry.OccurredAt,
                 entry.Actor,
@@ -52,10 +65,7 @@ public sealed class RecordQueries : IRecordQueries
                 restaurants
                     .Where(restaurant => restaurant.Id == entry.RestaurantId)
                     .Select(restaurant => restaurant.Name)
-                    .FirstOrDefault()))
-            .ToListAsync(cancellationToken);
-
-        return new PagedResult<RecordEntryDto>(items, page.Page, page.PageSize, totalCount);
+                    .FirstOrDefault()));
     }
 
     private IQueryable<RecordEntry> Matching(RecordFilter filter)

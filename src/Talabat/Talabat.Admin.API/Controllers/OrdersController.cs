@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Talabat.Admin.API.Auth;
 using Talabat.Admin.API.Contracts.Orders;
+using Talabat.Admin.API.Contracts.RecordEntries;
 using Talabat.Api.Shared.Extensions;
 using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
@@ -35,6 +36,7 @@ public sealed class OrdersController : ControllerBase
     private readonly ReleaseDeliveryHandler _releaseDeliveryHandler;
     private readonly CancelFulfillmentHandler _cancelHandler;
     private readonly BrowseOrdersHandler _browseHandler;
+    private readonly GetOrderForAdminHandler _getHandler;
 
     public OrdersController(
         ICurrentUser currentUser,
@@ -44,7 +46,8 @@ public sealed class OrdersController : ControllerBase
         RejectOrderHandler rejectHandler,
         ReleaseDeliveryHandler releaseDeliveryHandler,
         CancelFulfillmentHandler cancelHandler,
-        BrowseOrdersHandler browseHandler)
+        BrowseOrdersHandler browseHandler,
+        GetOrderForAdminHandler getHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
@@ -54,6 +57,7 @@ public sealed class OrdersController : ControllerBase
         _releaseDeliveryHandler = releaseDeliveryHandler ?? throw new ArgumentNullException(nameof(releaseDeliveryHandler));
         _cancelHandler = cancelHandler ?? throw new ArgumentNullException(nameof(cancelHandler));
         _browseHandler = browseHandler ?? throw new ArgumentNullException(nameof(browseHandler));
+        _getHandler = getHandler ?? throw new ArgumentNullException(nameof(getHandler));
     }
 
     [HttpGet(Name = "BrowseOrders")]
@@ -81,6 +85,18 @@ public sealed class OrdersController : ControllerBase
             orders.Page,
             orders.PageSize,
             orders.TotalCount)));
+    }
+
+    [HttpGet("{orderId:int}", Name = "GetOrder")]
+    [ProducesResponseType<OrderDetailsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Get(int orderId, CancellationToken cancellationToken)
+    {
+        var result = await _getHandler.Handle(orderId, cancellationToken);
+
+        return result.ToActionResult(found => Ok(Map(found)));
     }
 
     [HttpPost("{orderId:int}/accept", Name = "AcceptOrder")]
@@ -262,4 +278,59 @@ public sealed class OrdersController : ControllerBase
             order.CustomerName,
             order.AgentId,
             order.AgentName);
+
+    private static OrderDetailsResponse Map(AdminOrderWithRecord found)
+    {
+        var order = found.Order;
+        var kitchen = order.Kitchen;
+        var delivery = order.Delivery;
+
+        return new OrderDetailsResponse(
+            order.Id,
+            order.PlacedAt,
+            order.Status,
+            order.Total,
+            order.Lines
+                .Select(line => new OrderLineResponse(
+                    line.ProductId, line.Name, line.Quantity, line.UnitPrice, line.LineTotal))
+                .ToList(),
+            Map(order.Customer),
+            new OrderRestaurantResponse(
+                order.Restaurant.Id, order.Restaurant.Name, order.Restaurant.KitchenPhoneNumber),
+            order.Agent is null ? null : Map(order.Agent),
+            new OrderAddressResponse(
+                order.DeliveryAddress.Street,
+                order.DeliveryAddress.City,
+                order.DeliveryAddress.BuildingNumber,
+                order.DeliveryAddress.Floor),
+            new OrderKitchenResponse(
+                kitchen.Status,
+                kitchen.PlacedAt,
+                kitchen.AcceptanceDeadline,
+                kitchen.AcceptedAt,
+                kitchen.PreparingAt,
+                kitchen.ReadyAt,
+                kitchen.HandedOverAt,
+                kitchen.RejectedAt,
+                kitchen.CancelledAt),
+            delivery is null
+                ? null
+                : new OrderDeliveryResponse(
+                    delivery.Id,
+                    delivery.Status,
+                    delivery.AssignedAt,
+                    delivery.ArrivedAtRestaurantAt,
+                    delivery.PickedUpAt,
+                    delivery.OutForDeliveryAt,
+                    delivery.DeliveredAt,
+                    delivery.CancelledAt,
+                    delivery.FailedAt),
+            order.CancelledBy,
+            order.ReasonCode,
+            order.ReasonNote,
+            found.RecordEntries.Select(RecordEntryResponse.From).ToList());
+    }
+
+    private static OrderPersonResponse Map(AdminOrderPerson person) =>
+        new(person.Id, person.FullName, person.PhoneNumber, person.Email);
 }

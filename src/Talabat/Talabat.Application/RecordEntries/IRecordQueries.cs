@@ -10,4 +10,9 @@ public interface IRecordQueries
         RecordFilter filter,
         PageRequest page,
         CancellationToken cancellationToken = default);
+
+    /// <summary>All of one order's entries, newest first.</summary>
+    Task<IReadOnlyList<RecordEntryDto>> GetForOrderAsync(
+        int orderId,
+        CancellationToken cancellationToken = default);
 }
