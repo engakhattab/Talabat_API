@@ -53,7 +53,7 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
                 restaurant = new { id = 1, name = "Cairo Grill", kitchenPhoneNumber = (string?)null },
                 agent = (object?)null,
                 deliveryAddress = new { street = "9 Nile Street", city = "Giza", buildingNumber = "12B", floor = "3" },
-                kitchen = Kitchen("AwaitingRestaurant", placedAt: 0),
+                fulfillment = Fulfillment("AwaitingRestaurant", placedAt: 0),
                 delivery = (object?)null,
                 cancelledBy = (string?)null,
                 reasonCode = (string?)null,
@@ -80,8 +80,8 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
             new { id = agentId, fullName = "Omar Sayed", phoneNumber = "+201000000222", email = agentEmail },
             order.GetProperty("agent"));
         AssertJson(
-            Kitchen("HandedOver", placedAt: 0, acceptedAt: 1, preparingAt: 3, readyAt: 5, handedOverAt: 6),
-            order.GetProperty("kitchen"));
+            Fulfillment("HandedOver", placedAt: 0, acceptedAt: 1, preparingAt: 3, readyAt: 5, handedOverAt: 6),
+            order.GetProperty("fulfillment"));
         AssertJson(
             Delivery(
                 await _factory.DeliveryIdOfAsync(orderId), "OutForDelivery",
@@ -130,7 +130,7 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
 
         Assert.Equal("Rejected", order.GetProperty("status").GetString());
         AssertEnded(order, cancelledBy: null, "ItemsUnavailable", "No more koshari");
-        AssertJson(Kitchen("Rejected", placedAt: 0, rejectedAt: 4), order.GetProperty("kitchen"));
+        AssertJson(Fulfillment("Rejected", placedAt: 0, rejectedAt: 4), order.GetProperty("fulfillment"));
         Assert.Equal(JsonValueKind.Null, order.GetProperty("delivery").ValueKind);
         Assert.Equal(JsonValueKind.Null, order.GetProperty("agent").ValueKind);
     }
@@ -147,7 +147,7 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
 
         Assert.Equal("Cancelled", order.GetProperty("status").GetString());
         AssertEnded(order, "Customer", "ChangedMind", "Ordered twice");
-        AssertJson(Kitchen("Cancelled", placedAt: 0, cancelledAt: 2), order.GetProperty("kitchen"));
+        AssertJson(Fulfillment("Cancelled", placedAt: 0, cancelledAt: 2), order.GetProperty("fulfillment"));
         Assert.Equal(JsonValueKind.Null, order.GetProperty("delivery").ValueKind);
     }
 
@@ -165,7 +165,7 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
 
         Assert.Equal("Cancelled", order.GetProperty("status").GetString());
         AssertEnded(order, "Admin", "CustomerRequested", "Called support");
-        AssertJson(Kitchen("Cancelled", placedAt: 0, acceptedAt: 1, cancelledAt: 8), order.GetProperty("kitchen"));
+        AssertJson(Fulfillment("Cancelled", placedAt: 0, acceptedAt: 1, cancelledAt: 8), order.GetProperty("fulfillment"));
         AssertJson(
             Delivery(await _factory.DeliveryIdOfAsync(orderId), "Cancelled", assignedAt: 2, cancelledAt: 8),
             order.GetProperty("delivery"));
@@ -188,7 +188,7 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
 
         Assert.Equal("Cancelled", order.GetProperty("status").GetString());
         AssertEnded(order, "Restaurant", "KitchenIssue", "The oven broke");
-        AssertJson(Kitchen("Cancelled", placedAt: 0, acceptedAt: 1, cancelledAt: 9), order.GetProperty("kitchen"));
+        AssertJson(Fulfillment("Cancelled", placedAt: 0, acceptedAt: 1, cancelledAt: 9), order.GetProperty("fulfillment"));
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
         await _factory.AssertOnlyAdminsCanGetAsync(url);
     }
 
-    private static object Kitchen(
+    private static object Fulfillment(
         string status,
         int placedAt,
         int? acceptedAt = null,
