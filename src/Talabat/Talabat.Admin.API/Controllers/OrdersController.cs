@@ -327,8 +327,9 @@ public sealed class OrdersController : ControllerBase
     }
 
     /// <summary>
-    /// Sends an agent to the order's delivery (design "Acting for others"). The agent isn't asked, and can still release
-    /// it. Only an Available agent seen in the last 15 minutes can be sent.
+    /// Sends an agent to the order's delivery, releasing in the same step the holder named in <c>releaseAgentId</c>.
+    /// The agent isn't asked, and can still release it. Only an Available agent seen in the last 15 minutes can be
+    /// sent.
     /// </summary>
     [HttpPost("{orderId:int}/send-agent", Name = "SendAgent")]
     [ProducesResponseType<SendAgentResponse>(StatusCodes.Status200OK)]
@@ -350,14 +351,14 @@ public sealed class OrdersController : ControllerBase
         }
 
         var result = await _sendAgentHandler.Handle(
-            new SendAgentCommand(orderId, adminId, request.AgentId),
+            new SendAgentCommand(orderId, adminId, request.AgentId, request.ReleaseAgentId),
             cancellationToken);
 
         return result.ToActionResult(sent => Ok(new SendAgentResponse(
             sent.OrderId,
             sent.DeliveryId,
             sent.AgentId,
-            ReleasedAgentId: null,
+            sent.ReleasedAgentId,
             DeliveryStatus.Assigned.ToString())));
     }
 }

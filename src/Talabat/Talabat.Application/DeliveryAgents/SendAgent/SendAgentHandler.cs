@@ -1,6 +1,7 @@
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
 using Talabat.Domain.Aggregates.RecordEntries;
+using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
@@ -59,31 +60,55 @@ public sealed class SendAgentHandler
             return AgentNotFound();
         }
 
+        // Only the holder the Admin named is released. Another holder is one the Admin did not know about, and the
+        // domain then refuses the delivery as already assigned. A named agent who has given it back needs no release.
+        User? released = null;
+
+        if (command.ReleaseAgentId is { } named && delivery.AssignedAgentId == named)
+        {
+            released = await _userRepository.GetByIdAsync(named, cancellationToken);
+
+            if (released is null)
+            {
+                return AgentNotFound();
+            }
+        }
+
         // Read after the agent: a change of state since then also changed the agent's row, so the save is refused.
         var openPeriod = await _userRepository.GetOpenAvailabilityPeriodReadOnlyAsync(agent.Id, cancellationToken);
         var now = _clock.UtcNow;
 
         try
         {
-            _domainService.SendAgent(delivery, agent, openPeriod, now);
+            _domainService.SendAgent(delivery, agent, openPeriod, now, released);
         }
         catch (Exception exception) when (exception is DomainException or ArgumentException)
         {
             return UseCaseResult<SentAgent>.Failure(DomainExceptionMapper.Map(exception));
         }
 
-        await _records.AddAsync(
-            RecordEntry.ByAdmin(
-                command.AdminId,
-                RecordAction.AgentSent,
-                now,
-                new RecordSubject(delivery.OrderId, delivery.Id, delivery.RestaurantId, agent.Id)),
-            cancellationToken);
+        // The release first: Stuck Orders reads when an order last lost its agent from that action.
+        if (released is not null)
+        {
+            await AddEntryAsync(RecordAction.DeliveryReleased, released.Id);
+        }
 
-        // Delivery, agent and Record entry are saved in one SaveChanges, so they commit atomically.
+        await AddEntryAsync(RecordAction.AgentSent, agent.Id);
+
+        // Delivery, both agents and the entries are saved in one SaveChanges, so they commit atomically.
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return UseCaseResult<SentAgent>.Success(new SentAgent(delivery.Id, delivery.OrderId, agent.Id));
+        return UseCaseResult<SentAgent>.Success(
+            new SentAgent(delivery.Id, delivery.OrderId, agent.Id, released?.Id));
+
+        Task AddEntryAsync(RecordAction action, int personId) =>
+            _records.AddAsync(
+                RecordEntry.ByAdmin(
+                    command.AdminId,
+                    action,
+                    now,
+                    new RecordSubject(delivery.OrderId, delivery.Id, delivery.RestaurantId, personId)),
+                cancellationToken);
     }
 
     private static UseCaseResult<SentAgent> AgentNotFound() =>

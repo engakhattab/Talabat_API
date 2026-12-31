@@ -235,7 +235,8 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         var sent = await AssertSentAsync(admin, orderId, agentId, releaseAgentId: holderId);
 
         Assert.Equal(
-            (agentId, holderId), (sent.GetProperty("agentId").GetInt32(), sent.GetProperty("releasedAgentId").GetInt32()));
+            (agentId, holderId),
+            (sent.GetProperty("agentId").GetInt32(), sent.GetProperty("releasedAgentId").GetInt32()));
         var order = await admin.GetJsonAsync($"/api/orders/{orderId}");
         Assert.Equal("Dalia Magdy", order.GetProperty("agent").GetProperty("fullName").GetString());
         Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(agentId));
