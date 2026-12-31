@@ -23,8 +23,9 @@ public sealed record StuckOrder
 
     /// <summary>
     /// Whether an Admin whose last step on the order was then is still Handling it. A step from before the order was
-    /// stuck does not count, so an old name does not come back when the order gets stuck again.
+    /// stuck does not count, so an old name does not come back when the order gets stuck again. Nor does the step that
+    /// made it stuck: it was not made on a Stuck Order.
     /// </summary>
     public bool IsHandledAt(DateTime now, DateTime lastStepAt) =>
-        lastStepAt >= StuckSince && now < lastStepAt + HandlingLasts;
+        lastStepAt > StuckSince && now < lastStepAt + HandlingLasts;
 }
