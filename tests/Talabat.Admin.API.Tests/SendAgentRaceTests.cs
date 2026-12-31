@@ -43,6 +43,26 @@ public sealed class SendAgentRaceTests : IClassFixture<AdminWebApplicationFactor
         Assert.Equal(before, await admin.ReadRecordAsync($"orderId={orderId}"));
     }
 
+    // Two active deliveries for one agent are also refused by an index. Going offline is seen by the agent's row alone.
+    [Fact]
+    public async Task When_the_chosen_agent_goes_offline_first_the_first_agent_keeps_the_delivery()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        var chosenId = await _factory.CreateSeenAgentAsync();
+        MoveClockTo(minute: 3);
+        var before = await admin.ReadRecordAsync($"orderId={orderId}");
+
+        await AssertConflictAsync(
+            () => SendAsync(admin, orderId, chosenId, holderId),
+            () => _factory.GoOfflineAsync(chosenId));
+
+        Assert.Equal(holderId, await HolderOfAsync(admin, orderId));
+        Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(holderId));
+        Assert.Equal(DeliveryAgentStatus.Offline, await _factory.AgentStatusAsync(chosenId));
+        Assert.Equal(before, await admin.ReadRecordAsync($"orderId={orderId}"));
+    }
+
     [Fact]
     public async Task When_someone_claims_the_delivery_first_they_keep_it_and_the_agent_to_be_sent_stays_free()
     {

@@ -245,6 +245,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Equal(
             new StoredPeriod(DeliveryAgentStatus.Available, At(5), LastSeenAt: null, EndedAt: null),
             (await StoredPeriod.ReadAllAsync(_factory.Services, holderId))[^1]);
+        // Newest first, so the Record tells it in the order it was done: released, then sent.
         var entries = await admin.ReadRecordAsync($"orderId={orderId}");
         Assert.Equal(before.Count + 2, entries.Count);
         Assert.Equal(
@@ -252,7 +253,31 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
                 new RecordRow(At(5), "Admin", adminId, "AgentSent", orderId, deliveryId, 1, agentId),
                 new RecordRow(At(5), "Admin", adminId, "DeliveryReleased", orderId, deliveryId, 1, holderId)
             ],
-            entries.Where(entry => entry.OccurredAt == At(5)).OrderBy(entry => entry.Action, StringComparer.Ordinal));
+            entries.Take(2));
+    }
+
+    // Claimed at 2, so late from 17. The one who is sent at 20 gets the same 15 minutes.
+    [Fact]
+    public async Task Replacing_an_agent_who_has_not_arrived_takes_the_order_off_the_list_until_the_other_is_late_too()
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        MoveClockTo(minute: 4);
+        await KitchenStartsPreparingAsync(orderId);
+        MoveClockTo(minute: 5);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+        MoveClockTo(minute: 20);
+        Assert.Equal("AgentNotArrived", (await StuckRowAsync(admin, orderId))?.GetProperty("problem").GetString());
+
+        await AssertSentAsync(admin, orderId, await _factory.CreateSeenAgentAsync(), releaseAgentId: holderId);
+
+        Assert.Null(await StuckRowAsync(admin, orderId));
+        _factory.Clock.Set(At(35).AddTicks(-1));
+        Assert.Null(await StuckRowAsync(admin, orderId));
+        MoveClockTo(minute: 35);
+        var late = await StuckRowAsync(admin, orderId);
+        Assert.Equal("AgentNotArrived", late?.GetProperty("problem").GetString());
+        Assert.Equal(At(20), late?.GetProperty("waitingSince").GetDateTime());
     }
 
     [Theory]
