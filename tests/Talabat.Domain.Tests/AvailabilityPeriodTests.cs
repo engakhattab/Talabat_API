@@ -81,6 +81,51 @@ public class AvailabilityPeriodTests
         Assert.Equal(TimeSpan.FromMinutes(countedMinutes), period.GetCountedTime(At(from), At(to)));
     }
 
+    [Theory]
+    [InlineData("18:40")] // just seen
+    [InlineData("18:55")] // exactly the longest absence ago
+    public void An_available_agent_is_free_while_seen_within_the_longest_absence(string now)
+    {
+        var period = Period(DeliveryAgentStatus.Available, At("18:00"), lastSeenAt: At("18:40"));
+
+        Assert.True(period.IsFreeAt(At(now)));
+    }
+
+    [Fact]
+    public void An_available_agent_away_one_tick_longer_is_not_free()
+    {
+        var period = Period(DeliveryAgentStatus.Available, At("18:00"), lastSeenAt: At("18:40"));
+
+        Assert.False(period.IsFreeAt(At("18:55").AddTicks(1)));
+    }
+
+    [Fact]
+    public void An_agent_nobody_has_seen_in_the_period_is_not_free()
+    {
+        var period = Period(DeliveryAgentStatus.Available, At("18:00"));
+
+        Assert.False(period.IsFreeAt(At("18:00")));
+    }
+
+    [Fact]
+    public void A_period_that_has_ended_says_nothing_about_being_free_now()
+    {
+        var period = Period(DeliveryAgentStatus.Available, At("18:00"), lastSeenAt: At("18:40"), endedAt: At("18:41"));
+
+        Assert.False(period.IsFreeAt(At("18:42")));
+    }
+
+    [Theory]
+    [InlineData(DeliveryAgentStatus.Busy)]
+    [InlineData(DeliveryAgentStatus.Offline)]
+    [InlineData(DeliveryAgentStatus.Suspended)]
+    public void Only_an_available_agent_is_free(DeliveryAgentStatus state)
+    {
+        var period = Period(state, At("18:00"), lastSeenAt: At("18:40"));
+
+        Assert.False(period.IsFreeAt(At("18:41")));
+    }
+
     private static AvailabilityPeriod Period(
         DeliveryAgentStatus state,
         DateTime startedAt,
