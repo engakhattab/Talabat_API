@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Talabat.Application.AdminAgents;
 using Talabat.Application.AdminOrders;
 using Talabat.Application.AdminOverview;
 using Talabat.Application.Basket.AddItem;
@@ -157,6 +158,9 @@ public static class DependencyInjection
         services.AddScoped<GetOrderForAdminHandler>();
         services.AddScoped<BrowseStuckOrdersHandler>();
         services.AddScoped<TakeHandlingHandler>();
+
+        // The Admin's Delivery Agents
+        services.AddScoped<BrowseAgentsHandler>();
 
         // Tonight's counts
         services.AddScoped<GetOverviewHandler>();
