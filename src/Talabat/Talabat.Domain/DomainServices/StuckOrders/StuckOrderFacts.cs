@@ -1,9 +1,12 @@
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 
-namespace Talabat.Application.AdminOrders;
+namespace Talabat.Domain.DomainServices.StuckOrders;
 
-/// <summary>What <see cref="StuckOrderRule"/> needs to know about one order.</summary>
+/// <summary>
+/// What <see cref="StuckOrderDomainService"/> needs to know about one order: the stages of its fulfillment and delivery
+/// and when they were reached. A read side fills it, so no aggregate has to be loaded to judge an order.
+/// </summary>
 public sealed class StuckOrderFacts
 {
     public required int OrderId { get; init; }
@@ -12,6 +15,8 @@ public sealed class StuckOrderFacts
 
     /// <summary>Null when the order has no delivery.</summary>
     public DeliveryStatus? Delivery { get; init; }
+
+    public DateTime PlacedAt { get; init; }
 
     public DateTime AcceptanceDeadline { get; init; }
 
@@ -29,15 +34,4 @@ public sealed class StuckOrderFacts
     public DateTime? PickedUpAt { get; init; }
 
     public DateTime? FailedAt { get; init; }
-}
-
-/// <summary>One Stuck Order.</summary>
-public sealed class StuckOrder
-{
-    public required int OrderId { get; init; }
-
-    public required StuckOrderProblem Problem { get; init; }
-
-    /// <summary>The moment the order became stuck.</summary>
-    public required DateTime BeganAt { get; init; }
 }

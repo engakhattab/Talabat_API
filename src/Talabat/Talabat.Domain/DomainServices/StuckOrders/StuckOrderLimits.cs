@@ -1,4 +1,4 @@
-namespace Talabat.Application.AdminOrders;
+namespace Talabat.Domain.DomainServices.StuckOrders;
 
 /// <summary>
 /// How long an order may wait at a step before it is a Stuck Order, bound and validated by Infrastructure from the

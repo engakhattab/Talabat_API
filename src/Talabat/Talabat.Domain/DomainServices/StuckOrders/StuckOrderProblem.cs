@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Talabat.Application.AdminOrders;
+namespace Talabat.Domain.DomainServices.StuckOrders;
 
 /// <summary>Why a Stuck Order needs a person (spec 014, "Stuck Orders and Handling"). An order has at most one.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
