@@ -8,6 +8,6 @@ public sealed record AdminAgentSummary(
     string FullName,
     string? PhoneNumber,
     string? Email,
-    VehicleType VehicleType,
+    VehicleType? VehicleType,
     DeliveryAgentStatus Status,
     DateTime? LastSeenAt);

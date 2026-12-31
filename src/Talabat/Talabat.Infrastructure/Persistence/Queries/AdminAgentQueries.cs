@@ -55,7 +55,7 @@ public sealed class AdminAgentQueries : IAdminAgentQueries
                 row.Agent.FullName,
                 row.Agent.PhoneNumber,
                 row.Agent.Email,
-                row.Agent.VehicleType!.Value,
+                row.Agent.VehicleType,
                 row.Agent.DeliveryAgentStatus!.Value,
                 row.LastSeenAt))
             .ToListAsync(cancellationToken);
