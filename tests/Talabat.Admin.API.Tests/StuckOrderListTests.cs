@@ -52,8 +52,8 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
 
         var page = await ListAsync("pageSize=50");
 
-        Assert.Equal(OldestFirst, Names(page));
-        Assert.Equal((1, 50, 13), Paging(page));
+        Assert.Equal(OldestFirst, _stages.Names(page));
+        Assert.Equal((1, 50, 13), page.Paging());
     }
 
     [Theory]
@@ -125,10 +125,10 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
         var clamped = await ListAsync("page=0&pageSize=500");
         var smallest = await ListAsync("pageSize=0");
 
-        Assert.Equal(OldestFirst[5..10], Names(second));
-        Assert.Equal((2, 5, 13), Paging(second));
-        Assert.Equal((1, 50, 13), Paging(clamped));
-        Assert.Equal((1, 1, 13), Paging(smallest));
+        Assert.Equal(OldestFirst[5..10], _stages.Names(second));
+        Assert.Equal((2, 5, 13), second.Paging());
+        Assert.Equal((1, 50, 13), clamped.Paging());
+        Assert.Equal((1, 1, 13), smallest.Paging());
     }
 
     [Fact]
@@ -139,8 +139,8 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
 
         var page = await ListAsync("");
 
-        Assert.Empty(Names(page));
-        Assert.Equal((1, 20, 0), Paging(page));
+        Assert.Empty(_stages.Names(page));
+        Assert.Equal((1, 20, 0), page.Paging());
     }
 
     [Fact]
@@ -162,16 +162,16 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
         Assert.Equal(
             ["ReadyArrived", "ReadyClaimed", "ReadyWaiting", "PreparingWaiting", "AcceptedArrived", "AcceptedClaimed",
                 "AcceptedWaiting", "Placed"],
-            Names(stuck));
+            _stages.Names(stuck));
         Assert.Equal(
             ["CancelledAfterAccept", "CancelledEarly", "Rejected", "Failed", "Delivered", "OutForDelivery", "PickedUp",
                 "PreparingArrived", "PreparingClaimed"],
-            Names(others));
-        Assert.Equal((1, 50, 8), Paging(stuck));
-        Assert.Equal((1, 50, 9), Paging(others));
+            _stages.Names(others));
+        Assert.Equal((1, 50, 8), stuck.Paging());
+        Assert.Equal((1, 50, 9), others.Paging());
         Assert.Equal(
-            Names(await ListAsync("pageSize=50")).Order(StringComparer.Ordinal),
-            Names(stuck).Order(StringComparer.Ordinal));
+            _stages.Names(await ListAsync("pageSize=50")).Order(StringComparer.Ordinal),
+            _stages.Names(stuck).Order(StringComparer.Ordinal));
     }
 
     [Theory]
@@ -187,7 +187,7 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
 
         var page = await OrdersAsync(filter.Replace("{releaser}", _stages.ReleasingAgentId.ToString()));
 
-        Assert.Equal(expected, Names(page));
+        Assert.Equal(expected, _stages.Names(page));
         Assert.Equal(expected.Length, page.GetProperty("totalCount").GetInt32());
     }
 
@@ -198,8 +198,8 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
 
         var second = await OrdersAsync("stuck=true&page=2&pageSize=3");
 
-        Assert.Equal(["PreparingWaiting", "AcceptedArrived", "AcceptedClaimed"], Names(second));
-        Assert.Equal((2, 3, 8), Paging(second));
+        Assert.Equal(["PreparingWaiting", "AcceptedArrived", "AcceptedClaimed"], _stages.Names(second));
+        Assert.Equal((2, 3, 8), second.Paging());
     }
 
     [Fact]
@@ -244,15 +244,4 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
             .Where(row => row.GetProperty("id").GetInt32() == orderId)
             .Select(row => (JsonElement?)row)
             .SingleOrDefault();
-
-    private IEnumerable<string> Names(JsonElement page) =>
-        page.GetProperty("items").EnumerateArray()
-            .Select(item => item.GetProperty("id").GetInt32())
-            .Select(id => _stages.Orders.Single(order => order.Value.Id == id).Key)
-            .ToList();
-
-    private static (int, int, int) Paging(JsonElement page) =>
-        (page.GetProperty("page").GetInt32(),
-            page.GetProperty("pageSize").GetInt32(),
-            page.GetProperty("totalCount").GetInt32());
 }

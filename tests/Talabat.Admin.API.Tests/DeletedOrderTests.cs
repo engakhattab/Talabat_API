@@ -106,14 +106,7 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
     public async Task A_deleted_deliverys_problem_is_not_listed()
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
-        var agentId = await _factory.CreateAvailableAgentAsync();
-        var orderId = await _factory.PlaceOrderAsync();
-        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
-        await _factory.ClaimAsync(orderId, agentId);
-        await admin.AssertOkAsync($"/api/orders/{orderId}/start-preparing");
-        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
-        await _factory.ArriveAsync(orderId, agentId);
-        await _factory.PickUpAsync(orderId, agentId);
+        var orderId = await PickedUpOrderAsync(admin);
         _factory.Clock.Set(_factory.Clock.UtcNow.AddHours(1));
         var (listed, total) = await StuckAsync(admin, orderId);
         Assert.True(listed);
@@ -148,14 +141,7 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
     public async Task An_order_whose_delivery_is_deleted_is_not_counted_on_the_way()
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
-        var agentId = await _factory.CreateAvailableAgentAsync();
-        var orderId = await _factory.PlaceOrderAsync();
-        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
-        await _factory.ClaimAsync(orderId, agentId);
-        await admin.AssertOkAsync($"/api/orders/{orderId}/start-preparing");
-        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
-        await _factory.ArriveAsync(orderId, agentId);
-        await _factory.PickUpAsync(orderId, agentId);
+        var orderId = await PickedUpOrderAsync(admin);
         var onTheWay = await MovingAsync(admin, "onTheWay");
 
         await MarkDeletedAsync("Deliveries", "OrderId", orderId);
@@ -167,6 +153,20 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
         {
             await MarkDeletedAsync("Deliveries", "OrderId", orderId, deleted: false);
         }
+    }
+
+    // An order on the way: claimed, cooked and picked up.
+    private async Task<int> PickedUpOrderAsync(HttpClient admin)
+    {
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        var orderId = await _factory.PlaceOrderAsync();
+        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        await _factory.ClaimAsync(orderId, agentId);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/start-preparing");
+        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+        await _factory.ArriveAsync(orderId, agentId);
+        await _factory.PickUpAsync(orderId, agentId);
+        return orderId;
     }
 
     private static async Task<int> MovingAsync(HttpClient admin, string status) =>
