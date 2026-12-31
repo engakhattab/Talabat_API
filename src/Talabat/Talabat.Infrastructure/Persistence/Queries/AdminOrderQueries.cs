@@ -15,7 +15,9 @@ namespace Talabat.Infrastructure.Persistence.Queries;
 /// EF Core read side of the Admin's orders: <c>AsNoTracking</c> projections, paged in SQL. The list of Stuck Orders is
 /// the exception: the domain rule judges the orders that can be stuck, and they are ordered and paged in memory.
 /// </summary>
-/// <remarks>Who is Handling a Stuck Order is not stored: it is read from the newest Admin entry of the Record.</remarks>
+/// <remarks>
+/// Who is Handling a Stuck Order is not stored: it is read from the newest Admin entry of the Record.
+/// </remarks>
 public sealed class AdminOrderQueries : IAdminOrderQueries
 {
     private readonly TalabatDbContext _dbContext;
@@ -219,8 +221,8 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             .ToDictionaryAsync(step => step.OrderId, cancellationToken);
     }
 
-    // The Stuck Orders among these, the oldest problem first. Only an order that has not ended, or whose delivery failed,
-    // can be one, so the database leaves out the rest and the domain rule judges what is left.
+    // The Stuck Orders among these, the oldest problem first. Only an order that has not ended, or whose delivery
+    // failed, can be one, so the database leaves out the rest and the domain rule judges what is left.
     private async Task<IReadOnlyList<StuckOrder>> JudgeAsync(
         IQueryable<OrderRow> orders, DateTime now, CancellationToken cancellationToken)
     {
