@@ -1,12 +1,12 @@
-using Talabat.Domain.DomainServices.StuckOrders;
 using Talabat.Application.AdminOrders;
 using Talabat.Application.Ordering.Status;
+using Talabat.Domain.DomainServices.StuckOrders;
 
 namespace Talabat.Admin.API.Contracts.Orders;
 
 /// <summary>
-/// One row of the list of Stuck Orders: the fields of <see cref="OrderSummaryResponse"/>, then the problem and the
-/// moment the order became stuck.
+/// One row of the list of Stuck Orders: the fields of <see cref="OrderSummaryResponse"/>, then the problem, when the
+/// step the order is waiting at started and the moment the order became stuck.
 /// </summary>
 public sealed record StuckOrderSummaryResponse(
     int Id,
@@ -20,6 +20,7 @@ public sealed record StuckOrderSummaryResponse(
     int? AgentId,
     string? AgentName,
     StuckOrderProblem Problem,
+    DateTime WaitingSince,
     DateTime ProblemBeganAt)
 {
     public static StuckOrderSummaryResponse From(StuckOrderSummary stuck) =>
@@ -35,6 +36,7 @@ public sealed record StuckOrderSummaryResponse(
             stuck.Order.AgentId,
             stuck.Order.AgentName,
             stuck.Problem,
+            stuck.WaitingSince,
             stuck.ProblemBeganAt);
 }
 

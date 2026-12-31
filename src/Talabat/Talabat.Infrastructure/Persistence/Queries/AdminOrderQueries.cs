@@ -67,7 +67,8 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
         // Back in the stuck order. An order deleted since it was judged has no row.
         var items = onPage
             .Where(order => rows.ContainsKey(order.OrderId))
-            .Select(order => new StuckOrderSummary(Summary(rows[order.OrderId]), order.Problem, order.BeganAt))
+            .Select(order => new StuckOrderSummary(
+                Summary(rows[order.OrderId]), order.Problem, order.WaitingSince, order.BeganAt))
             .ToList()
             .AsReadOnly();
 

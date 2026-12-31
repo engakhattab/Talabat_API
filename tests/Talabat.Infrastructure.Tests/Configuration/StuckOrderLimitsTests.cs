@@ -1,6 +1,5 @@
-using Talabat.Domain.DomainServices.StuckOrders;
 using Microsoft.Extensions.Configuration;
-using Talabat.Application.AdminOrders;
+using Talabat.Domain.DomainServices.StuckOrders;
 
 namespace Talabat.Infrastructure.Tests.Configuration;
 
