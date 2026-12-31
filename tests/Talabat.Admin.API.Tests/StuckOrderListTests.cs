@@ -116,8 +116,8 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
         }
 
         Assert.Equal(
-            ["agentId", "agentName", "customerId", "customerName", "id", "placedAt", "problem", "problemBeganAt",
-                "restaurantId", "restaurantName", "status", "total", "waitingSince"],
+            ["agentId", "agentName", "customerId", "customerName", "handledById", "handledByName", "id", "placedAt",
+                "problem", "problemBeganAt", "restaurantId", "restaurantName", "status", "total", "waitingSince"],
             row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         // Without the Z a browser would read the time as its own local one.
         Assert.EndsWith("Z", row.GetProperty("waitingSince").GetString());

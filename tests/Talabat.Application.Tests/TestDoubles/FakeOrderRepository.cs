@@ -9,6 +9,9 @@ public sealed class FakeOrderRepository : IOrderRepository
 
     public int AddCount { get; private set; }
 
+    public Task<bool> LockAsync(int orderId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Orders.Any(order => order.Id == orderId));
+
     public Task<Order?> GetByIdAsync(
         int orderId,
         CancellationToken cancellationToken = default)

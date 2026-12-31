@@ -101,6 +101,10 @@ a different state.
   longer stuck, or 15 minutes after that Admin's last step. Any Admin may still act.
 - Taking an order that someone else is Handling needs an explicit take-over; without it the answer is
   `409 OrderAlreadyHandled` with the name. Two Admins who press at the same moment can't both believe they have it.
+- A take-over says who it is from. If a third Admin has taken the order since, the answer is again `409` with the new
+  name. (Added by T4b.)
+- Handling isn't stored. An Admin's last step on an order is their newest entry about it in the Record, which every
+  action already writes, so an action can't forget to put the name on. (Added by T4b.)
 - Tonight's counts: orders moving by stage, agents free and on the road, applicants waiting, and restaurants not yet
   opened (added by T7, which first stores that fact). "Free" uses the 15-minute rule.
 

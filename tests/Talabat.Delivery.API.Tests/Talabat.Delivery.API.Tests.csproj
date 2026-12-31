@@ -31,5 +31,6 @@
     <Compile Include="../Shared/TestClock.cs" Link="Shared/TestClock.cs" />
     <Compile Include="../Shared/RefusingRecord.cs" Link="Shared/RefusingRecord.cs" />
     <Compile Include="../Shared/SaveGate.cs" Link="Shared/SaveGate.cs" />
+    <Compile Include="../Shared/BlockedConnections.cs" Link="Shared/BlockedConnections.cs" />
   </ItemGroup>
 </Project>

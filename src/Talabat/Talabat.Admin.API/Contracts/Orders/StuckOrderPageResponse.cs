@@ -6,7 +6,8 @@ namespace Talabat.Admin.API.Contracts.Orders;
 
 /// <summary>
 /// One row of the list of Stuck Orders: the fields of <see cref="OrderSummaryResponse"/>, then the problem, when the
-/// step the order is waiting at started and the moment the order became stuck.
+/// step the order is waiting at started, the moment the order became stuck and the Admin who is Handling it.
+/// <c>handledById</c> and <c>handledByName</c> are null when nobody is.
 /// </summary>
 public sealed record StuckOrderSummaryResponse(
     int Id,
@@ -21,7 +22,9 @@ public sealed record StuckOrderSummaryResponse(
     string? AgentName,
     StuckOrderProblem Problem,
     DateTime WaitingSince,
-    DateTime ProblemBeganAt)
+    DateTime ProblemBeganAt,
+    int? HandledById,
+    string? HandledByName)
 {
     public static StuckOrderSummaryResponse From(StuckOrderSummary stuck) =>
         new(
@@ -37,7 +40,9 @@ public sealed record StuckOrderSummaryResponse(
             stuck.Order.AgentName,
             stuck.Problem,
             stuck.WaitingSince,
-            stuck.ProblemBeganAt);
+            stuck.ProblemBeganAt,
+            stuck.HandledBy?.Id,
+            stuck.HandledBy?.FullName);
 }
 
 /// <summary>A page of the Stuck Orders, oldest problem first; <c>totalCount</c> counts every page.</summary>

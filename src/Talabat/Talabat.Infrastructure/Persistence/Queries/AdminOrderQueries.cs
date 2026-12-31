@@ -15,6 +15,9 @@ namespace Talabat.Infrastructure.Persistence.Queries;
 /// EF Core read side of the Admin's orders: <c>AsNoTracking</c> projections, paged in SQL. The list of Stuck Orders is
 /// the exception: the domain rule judges the orders that can be stuck, and they are ordered and paged in memory.
 /// </summary>
+/// <remarks>
+/// Who is Handling a Stuck Order is not stored: it is read from the newest Admin entry of the Record.
+/// </remarks>
 public sealed class AdminOrderQueries : IAdminOrderQueries
 {
     private readonly TalabatDbContext _dbContext;
@@ -57,22 +60,22 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        var stuck = await FindStuckAsync(cancellationToken);
+        var now = _clock.UtcNow;
+        var stuck = await JudgeAsync(OrderRow.All(_dbContext), now, cancellationToken);
         var onPage = stuck.Skip(page.Skip).Take(page.PageSize).ToList();
 
-        var ids = onPage.Select(order => order.OrderId).ToList();
-        var rows = await Columns(OrderRow.All(_dbContext).Where(row => ids.Contains(row.Order.Id)))
-            .ToDictionaryAsync(row => row.Id, cancellationToken);
-
-        // Back in the stuck order. An order deleted since it was judged has no row.
-        var items = onPage
-            .Where(order => rows.ContainsKey(order.OrderId))
-            .Select(order => new StuckOrderSummary(
-                Summary(rows[order.OrderId]), order.Problem, order.WaitingSince, order.BeganAt))
-            .ToList()
-            .AsReadOnly();
+        var items = await StuckRowsAsync(onPage, now, cancellationToken);
 
         return new PagedResult<StuckOrderSummary>(items, page.Page, page.PageSize, stuck.Count);
+    }
+
+    public async Task<StuckOrderSummary?> FindStuckAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        var now = _clock.UtcNow;
+        var order = OrderRow.All(_dbContext).Where(row => row.Order.Id == orderId);
+        var stuck = await JudgeAsync(order, now, cancellationToken);
+
+        return (await StuckRowsAsync(stuck, now, cancellationToken)).SingleOrDefault();
     }
 
     public async Task<AdminOrderDetails?> GetAsync(int orderId, CancellationToken cancellationToken = default)
@@ -170,12 +173,61 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             failed ? row.FailureNote : row.ReasonNote);
     }
 
-    // Every Stuck Order now, the oldest problem first. Only an order that has not ended, or whose delivery failed, can
-    // be one, so the database leaves out the rest and the domain rule judges what is left.
-    private async Task<IReadOnlyList<StuckOrder>> FindStuckAsync(CancellationToken cancellationToken)
+    // The rows of these Stuck Orders as the list shows them, in the order given.
+    private async Task<IReadOnlyList<StuckOrderSummary>> StuckRowsAsync(
+        IReadOnlyList<StuckOrder> stuck, DateTime now, CancellationToken cancellationToken)
+    {
+        var ids = stuck.Select(order => order.OrderId).ToList();
+        var rows = await Columns(OrderRow.All(_dbContext).Where(row => ids.Contains(row.Order.Id)))
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
+        var steps = await NewestAdminStepsAsync(ids, cancellationToken);
+
+        // An order deleted since it was judged has no row.
+        return stuck
+            .Where(order => rows.ContainsKey(order.OrderId))
+            .Select(order => new StuckOrderSummary(
+                Summary(rows[order.OrderId]),
+                order.Problem,
+                order.WaitingSince,
+                order.BeganAt,
+                steps.TryGetValue(order.OrderId, out var step) && order.IsHandledAt(now, step.OccurredAt)
+                    ? new HandlingAdmin(step.AdminId, step.FullName)
+                    : null))
+            .ToList()
+            .AsReadOnly();
+    }
+
+    // The newest entry of the Record by an Admin for each of these orders that has one, in one statement.
+    private async Task<IReadOnlyDictionary<int, AdminStep>> NewestAdminStepsAsync(
+        IReadOnlyList<int> orderIds, CancellationToken cancellationToken)
+    {
+        // A deleted Admin is still named, as in the Record.
+        var users = _dbContext.Users.IgnoreQueryFilters();
+
+        return await _dbContext.Orders
+            .Where(order => orderIds.Contains(order.Id))
+            .SelectMany(order => _dbContext.RecordEntries
+                .Where(entry => entry.OrderId == order.Id && entry.Actor == RecordActor.Admin)
+                .OrderByDescending(entry => entry.OccurredAt)
+                .ThenByDescending(entry => entry.Id)
+                .Take(1))
+            .Select(entry => new AdminStep
+            {
+                OrderId = entry.OrderId!.Value,
+                AdminId = entry.ActorId!.Value,
+                OccurredAt = entry.OccurredAt,
+                FullName = users.Where(user => user.Id == entry.ActorId).Select(user => user.FullName).First()
+            })
+            .ToDictionaryAsync(step => step.OrderId, cancellationToken);
+    }
+
+    // The Stuck Orders among these, the oldest problem first. Only an order that has not ended, or whose delivery
+    // failed, can be one, so the database leaves out the rest and the domain rule judges what is left.
+    private async Task<IReadOnlyList<StuckOrder>> JudgeAsync(
+        IQueryable<OrderRow> orders, DateTime now, CancellationToken cancellationToken)
     {
         var candidates = OrderRow.In(
-            OrderRow.All(_dbContext),
+            orders,
             CustomerOrderStatus.Placed,
             CustomerOrderStatus.Accepted,
             CustomerOrderStatus.Preparing,
@@ -204,7 +256,6 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             })
             .ToListAsync(cancellationToken);
 
-        var now = _clock.UtcNow;
         return facts
             .Select(order => _stuckOrders.Find(order, now))
             .OfType<StuckOrder>()
@@ -274,13 +325,23 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
 
         if (filter.Stuck is { } stuck)
         {
-            var stuckIds = (await FindStuckAsync(cancellationToken)).Select(order => order.OrderId).ToList();
+            var stuckIds = (await JudgeAsync(OrderRow.All(_dbContext), _clock.UtcNow, cancellationToken))
+                .Select(order => order.OrderId)
+                .ToList();
             orders = stuck
                 ? orders.Where(row => stuckIds.Contains(row.Order.Id))
                 : orders.Where(row => !stuckIds.Contains(row.Order.Id));
         }
 
         return orders;
+    }
+
+    private sealed class AdminStep
+    {
+        public int OrderId { get; init; }
+        public int AdminId { get; init; }
+        public DateTime OccurredAt { get; init; }
+        public required string FullName { get; init; }
     }
 
     private sealed class OrderColumns

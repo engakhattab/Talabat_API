@@ -48,6 +48,45 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
         Assert.Equal("Gone Agent", details.GetProperty("agent").GetProperty("fullName").GetString());
     }
 
+    [Fact]
+    public async Task A_deleted_order_cannot_be_taken()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+        // Past the Acceptance Deadline.
+        _factory.Clock.Set(_factory.Clock.UtcNow.AddHours(1));
+        await MarkDeletedAsync("Orders", "Id", orderId);
+
+        using var refused = await admin.PostAsJsonAsync($"/api/orders/{orderId}/handling", new { });
+
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("OrderNotFound", problem.GetProperty("errorCode").GetString());
+    }
+
+    [Fact]
+    public async Task A_deleted_admin_is_still_named_as_handling_the_order()
+    {
+        var adminId = await _factory.CreateAdminAsync("Gone Admin");
+        using var gone = _factory.CreateClientFor(adminId);
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+        await gone.AssertOkAsync($"/api/orders/{orderId}/accept");
+        // A slow kitchen, so the step that follows is made while the order is stuck.
+        _factory.Clock.Set(_factory.Clock.UtcNow.AddHours(1));
+        await gone.AssertOkAsync($"/api/orders/{orderId}/start-preparing");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var capabilities = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
+            Assert.True((await capabilities.SoftDeleteUserAsync(adminId, "test")).IsSuccess);
+        }
+
+        var row = (await admin.GetJsonAsync("/api/orders/stuck?pageSize=50")).GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetInt32() == orderId);
+
+        Assert.Equal("Gone Admin", row.GetProperty("handledByName").GetString());
+    }
+
     [Theory]
     [InlineData("Orders", "Id")]
     [InlineData("OrderFulfillments", "OrderId")]

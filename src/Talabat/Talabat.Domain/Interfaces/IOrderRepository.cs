@@ -4,6 +4,11 @@ namespace Talabat.Domain.Interfaces;
 
 public interface IOrderRepository
 {
+    /// <summary>
+    /// Makes the others who lock this order wait until the running transaction ends. False when there is no such order.
+    /// </summary>
+    Task<bool> LockAsync(int orderId, CancellationToken cancellationToken = default);
+
     Task<Order?> GetByIdAsync(
         int orderId,
         CancellationToken cancellationToken = default);

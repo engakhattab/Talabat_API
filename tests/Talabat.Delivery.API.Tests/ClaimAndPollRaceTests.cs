@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,7 +65,7 @@ public sealed class ClaimAndPollRaceTests : IClassFixture<CustomWebApplicationFa
         await hold.Reached;
         MoveClockTo(minute: 25);
         var poll = PollAsync(agent);
-        await WaitUntilBlockedAsync(connections: 1);
+        await _factory.Services.WaitUntilBlockedAsync(connections: 1);
         hold.Release();
 
         await AssertOkAsync(claim);
@@ -122,10 +121,10 @@ public sealed class ClaimAndPollRaceTests : IClassFixture<CustomWebApplicationFa
             """);
         MoveClockTo(minute: 5);
         var first = PollAsync(agent);
-        await WaitUntilBlockedAsync(connections: 1);
+        await _factory.Services.WaitUntilBlockedAsync(connections: 1);
         _factory.Clock.Set(At(5).AddSeconds(30));
         var second = PollAsync(agent);
-        await WaitUntilBlockedAsync(connections: 2);
+        await _factory.Services.WaitUntilBlockedAsync(connections: 2);
         await holding.CommitAsync();
         await AssertOkAsync(first);
         await AssertOkAsync(second);
@@ -158,31 +157,5 @@ public sealed class ClaimAndPollRaceTests : IClassFixture<CustomWebApplicationFa
         Assert.True(
             response.StatusCode == HttpStatusCode.OK,
             $"Answered {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
-    }
-
-    /// <summary>Returns once SQL Server reports this many connections to the database waiting for a lock.</summary>
-    private async Task WaitUntilBlockedAsync(int connections)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-        var waited = Stopwatch.StartNew();
-        while (waited.Elapsed < TimeSpan.FromSeconds(20))
-        {
-            var blocked = await db.Database
-                .SqlQuery<int>($"""
-                    SELECT COUNT(*) AS [Value]
-                    FROM sys.dm_tran_locks
-                    WHERE [resource_database_id] = DB_ID() AND [request_status] = 'WAIT'
-                    """)
-                .SingleAsync();
-            if (blocked >= connections)
-            {
-                return;
-            }
-
-            await Task.Delay(20);
-        }
-
-        Assert.Fail($"There were never {connections} connections waiting, so the requests did not meet.");
     }
 }

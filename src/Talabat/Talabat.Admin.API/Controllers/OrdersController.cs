@@ -37,6 +37,7 @@ public sealed class OrdersController : ControllerBase
     private readonly BrowseOrdersHandler _browseHandler;
     private readonly BrowseStuckOrdersHandler _browseStuckHandler;
     private readonly GetOrderForAdminHandler _getHandler;
+    private readonly TakeHandlingHandler _takeHandlingHandler;
 
     public OrdersController(
         ICurrentUser currentUser,
@@ -48,7 +49,8 @@ public sealed class OrdersController : ControllerBase
         CancelFulfillmentHandler cancelHandler,
         BrowseOrdersHandler browseHandler,
         BrowseStuckOrdersHandler browseStuckHandler,
-        GetOrderForAdminHandler getHandler)
+        GetOrderForAdminHandler getHandler,
+        TakeHandlingHandler takeHandlingHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
@@ -60,6 +62,7 @@ public sealed class OrdersController : ControllerBase
         _browseHandler = browseHandler ?? throw new ArgumentNullException(nameof(browseHandler));
         _browseStuckHandler = browseStuckHandler ?? throw new ArgumentNullException(nameof(browseStuckHandler));
         _getHandler = getHandler ?? throw new ArgumentNullException(nameof(getHandler));
+        _takeHandlingHandler = takeHandlingHandler ?? throw new ArgumentNullException(nameof(takeHandlingHandler));
     }
 
     [HttpGet(Name = "BrowseOrders")]
@@ -120,6 +123,36 @@ public sealed class OrdersController : ControllerBase
         var result = await _getHandler.Handle(orderId, cancellationToken);
 
         return result.ToActionResult(found => Ok(OrderDetailsResponse.From(found)));
+    }
+
+    /// <summary>
+    /// Takes a Stuck Order: the list shows this Admin as Handling it. It stops no other Admin from acting. Taking one
+    /// that another Admin is Handling needs <c>takeOverFromId</c>.
+    /// </summary>
+    [HttpPost("{orderId:int}/handling", Name = "TakeHandling")]
+    [ProducesResponseType<TakeHandlingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> TakeHandling(
+        int orderId,
+        TakeHandlingRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _takeHandlingHandler.Handle(
+            new TakeHandlingCommand(orderId, adminId, request.TakeOverFromId),
+            cancellationToken);
+
+        return result.ToActionResult(taken => Ok(new TakeHandlingResponse(taken.OrderId, taken.TakenAt)));
     }
 
     [HttpPost("{orderId:int}/accept", Name = "AcceptOrder")]

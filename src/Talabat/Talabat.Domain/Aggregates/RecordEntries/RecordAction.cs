@@ -17,5 +17,7 @@ public enum RecordAction
     ApplicationRejected = 9,
     AgentSuspended = 10,
     AgentReactivated = 11,
-    AdminGranted = 12
+    AdminGranted = 12,
+    HandlingTaken = 13,
+    HandlingTakenOver = 14
 }
