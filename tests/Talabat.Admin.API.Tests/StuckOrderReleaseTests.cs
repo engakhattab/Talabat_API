@@ -32,13 +32,13 @@ public sealed class StuckOrderReleaseTests : IClassFixture<AdminWebApplicationFa
         await ReleaseAsync(20);
 
         Assert.Null(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(25).AddTicks(-1)));
-        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(25)), minute: 25);
+        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(25)), since: 20);
 
         _factory.Clock.Set(Evening.AddMinutes(30));
         await _factory.ClaimAsync(orderId, agentId);
         await ReleaseAsync(40);
 
-        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(45)), minute: 45);
+        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(45)), since: 40);
 
         async Task ReleaseAsync(int minute)
         {
@@ -64,7 +64,7 @@ public sealed class StuckOrderReleaseTests : IClassFixture<AdminWebApplicationFa
         await _factory.ReleaseAsync(orderId, agentId);
         await ReadyAsync(_factory, admin, orderId);
 
-        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(10)), minute: 5 + 5);
+        AssertNoAgent(await FindAsync(_factory, admin, orderId, Evening.AddMinutes(10)), since: 5);
     }
 
     // Claimed at 2 and ready at 25, so stuck from 25: after an order that became stuck at 20, between claim + 15 and then.
@@ -84,9 +84,15 @@ public sealed class StuckOrderReleaseTests : IClassFixture<AdminWebApplicationFa
         _factory.Clock.Set(Evening.AddMinutes(26));
         var rows = (await admin.GetJsonAsync("/api/orders/stuck?pageSize=50")).GetProperty("items").EnumerateArray()
             .Where(row => row.GetProperty("id").GetInt32() == early || row.GetProperty("id").GetInt32() == unanswered)
-            .Select(row => (row.GetProperty("id").GetInt32(), row.GetProperty("problemBeganAt").GetDateTime()));
+            .Select(row => (
+                row.GetProperty("id").GetInt32(),
+                row.GetProperty("waitingSince").GetDateTime(),
+                row.GetProperty("problemBeganAt").GetDateTime()));
 
-        Assert.Equal([(unanswered, Evening.AddMinutes(20)), (early, Evening.AddMinutes(25))], rows);
+        Assert.Equal(
+            [(unanswered, Evening.AddMinutes(10), Evening.AddMinutes(20)),
+                (early, Evening.AddMinutes(2), Evening.AddMinutes(25))],
+            rows);
     }
 
     [Fact]
@@ -103,7 +109,7 @@ public sealed class StuckOrderReleaseTests : IClassFixture<AdminWebApplicationFa
 
         // The default of 5 minutes would have listed it at 19:10.
         Assert.Null(await FindAsync(factory, admin, orderId, Evening.AddMinutes(17).AddTicks(-1)));
-        AssertNoAgent(await FindAsync(factory, admin, orderId, Evening.AddMinutes(17)), minute: 5 + 12);
+        AssertNoAgent(await FindAsync(factory, admin, orderId, Evening.AddMinutes(17)), since: 5, limit: 12);
     }
 
     // Placed at minute 0 and accepted at 1.
@@ -145,11 +151,15 @@ public sealed class StuckOrderReleaseTests : IClassFixture<AdminWebApplicationFa
             .SingleOrDefault();
     }
 
-    private static void AssertNoAgent(JsonElement? row, int minute)
+    private static void AssertNoAgent(JsonElement? row, int since, int limit = 5)
     {
         Assert.NotNull(row);
         Assert.Equal(
-            ("NoAgent", Evening.AddMinutes(minute)),
-            (row.Value.GetProperty("problem").GetString(), row.Value.GetProperty("problemBeganAt").GetDateTime()));
+            ("NoAgent", Evening.AddMinutes(since), Evening.AddMinutes(since + limit)),
+            (row.Value.GetProperty("problem").GetString(),
+                row.Value.GetProperty("waitingSince").GetDateTime(),
+                row.Value.GetProperty("problemBeganAt").GetDateTime()));
+        // A time read from the Record must say it is UTC, like the others.
+        Assert.EndsWith("Z", row.Value.GetProperty("waitingSince").GetString());
     }
 }

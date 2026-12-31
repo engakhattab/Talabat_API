@@ -27,7 +27,10 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
         _stages = stages;
     }
 
-    /// <summary>Each stage's problem, the time of its timeline it is counted from, and the spec's limit.</summary>
+    /// <summary>
+    /// Each stage's problem, the time of its timeline it is counted from, and the spec's limit. The order has waited since
+    /// that time too, except an unanswered one, which has waited since it was placed.
+    /// </summary>
     public static TheoryData<string, string, string, string, int> Stuck() => new()
     {
         { "Placed", "KitchenNotAnswering", "fulfillment", "acceptanceDeadline", 0 },
@@ -62,7 +65,9 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
         string name, string problem, string timeline, string countedFrom, int limit)
     {
         var order = _stages.Orders[name];
-        var beganAt = (await TimeAsync(order.Id, timeline, countedFrom)).AddMinutes(limit);
+        var countedAt = await TimeAsync(order.Id, timeline, countedFrom);
+        var beganAt = countedAt.AddMinutes(limit);
+        var waitingSince = name == "Placed" ? await TimeAsync(order.Id, "fulfillment", "placedAt") : countedAt;
 
         Assert.Null(await RowAtAsync(beganAt.AddTicks(-1), order.Id));
 
@@ -72,8 +77,10 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
 
             Assert.NotNull(row);
             Assert.Equal(
-                (problem, beganAt),
-                (row.Value.GetProperty("problem").GetString(), row.Value.GetProperty("problemBeganAt").GetDateTime()));
+                (problem, waitingSince, beganAt),
+                (row.Value.GetProperty("problem").GetString(),
+                    row.Value.GetProperty("waitingSince").GetDateTime(),
+                    row.Value.GetProperty("problemBeganAt").GetDateTime()));
         }
     }
 
@@ -94,7 +101,7 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
     }
 
     [Fact]
-    public async Task A_row_is_the_orders_row_with_its_problem_and_when_it_began()
+    public async Task A_row_is_the_orders_row_with_its_problem_and_its_two_times()
     {
         _stages.Factory.Clock.Set(NextDay);
         var id = _stages.Orders["ReadyClaimed"].Id;
@@ -110,9 +117,10 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
 
         Assert.Equal(
             ["agentId", "agentName", "customerId", "customerName", "id", "placedAt", "problem", "problemBeganAt",
-                "restaurantId", "restaurantName", "status", "total"],
+                "restaurantId", "restaurantName", "status", "total", "waitingSince"],
             row.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         // Without the Z a browser would read the time as its own local one.
+        Assert.EndsWith("Z", row.GetProperty("waitingSince").GetString());
         Assert.EndsWith("Z", row.GetProperty("problemBeganAt").GetString());
     }
 
