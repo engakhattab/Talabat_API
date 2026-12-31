@@ -526,6 +526,13 @@
             }
           },
           {
+            "name": "stuck",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "schema": {
@@ -551,6 +558,83 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrderPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "admin.api"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/orders/stuck": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "BrowseStuckOrders",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StuckOrderPageResponse"
                 }
               }
             }
@@ -1198,6 +1282,53 @@
         ]
       }
     },
+    "/api/overview": {
+      "get": {
+        "tags": [
+          "Overview"
+        ],
+        "operationId": "GetOverview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "admin.api"
+            ]
+          }
+        ]
+      }
+    },
     "/api/record": {
       "get": {
         "tags": [
@@ -1357,6 +1488,23 @@
           "Approved",
           "Rejected"
         ]
+      },
+      "AgentCountsResponse": {
+        "required": [
+          "free",
+          "onTheRoad"
+        ],
+        "type": "object",
+        "properties": {
+          "free": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "onTheRoad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          }
+        }
       },
       "ApplicationActionResponse": {
         "required": [
@@ -1916,6 +2064,38 @@
           }
         }
       },
+      "OrdersMovingResponse": {
+        "required": [
+          "placed",
+          "accepted",
+          "preparing",
+          "readyForPickup",
+          "onTheWay"
+        ],
+        "type": "object",
+        "properties": {
+          "placed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "accepted": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "preparing": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "readyForPickup": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "onTheWay": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          }
+        }
+      },
       "OrderSummaryResponse": {
         "required": [
           "id",
@@ -1968,6 +2148,26 @@
           "agentName": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "OverviewResponse": {
+        "required": [
+          "ordersMoving",
+          "agents",
+          "applicantsWaiting"
+        ],
+        "type": "object",
+        "properties": {
+          "ordersMoving": {
+            "$ref": "#/components/schemas/OrdersMovingResponse"
+          },
+          "agents": {
+            "$ref": "#/components/schemas/AgentCountsResponse"
+          },
+          "applicantsWaiting": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
           }
         }
       },
@@ -2226,6 +2426,110 @@
           }
         }
       },
+      "StuckOrderPageResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StuckOrderSummaryResponse"
+            }
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "pageSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          }
+        }
+      },
+      "StuckOrderProblem": {
+        "enum": [
+          "KitchenNotAnswering",
+          "KitchenSlow",
+          "NoAgent",
+          "AgentNotArrived",
+          "FoodNotPickedUp",
+          "DropOffLate",
+          "DeliveryFailed"
+        ]
+      },
+      "StuckOrderSummaryResponse": {
+        "required": [
+          "id",
+          "placedAt",
+          "status",
+          "total",
+          "restaurantId",
+          "restaurantName",
+          "customerId",
+          "customerName",
+          "agentId",
+          "agentName",
+          "problem",
+          "problemBeganAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CustomerOrderStatus"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "format": "double"
+          },
+          "restaurantId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "restaurantName": {
+            "type": "string"
+          },
+          "customerId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "agentId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32",
+            "nullable": true
+          },
+          "agentName": {
+            "type": "string",
+            "nullable": true
+          },
+          "problem": {
+            "$ref": "#/components/schemas/StuckOrderProblem"
+          },
+          "problemBeganAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "SuspendDeliveryAgentRequest": {
         "required": [
           "note"
@@ -2271,6 +2575,9 @@
     },
     {
       "name": "Orders"
+    },
+    {
+      "name": "Overview"
     },
     {
       "name": "Record"
