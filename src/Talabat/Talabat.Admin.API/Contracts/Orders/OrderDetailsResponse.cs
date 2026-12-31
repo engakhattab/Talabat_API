@@ -6,8 +6,8 @@ using Talabat.Domain.Aggregates.RestaurantOperations;
 namespace Talabat.Admin.API.Contracts.Orders;
 
 /// <summary>
-/// One order: what was ordered, who it is between, the kitchen's and the road's timelines, why it ended early and its
-/// entries of the Record, newest first. <c>agent</c> and <c>delivery</c> are null while there is none.
+/// One order: what was ordered, who it is between, the timelines of its fulfillment and its delivery, why it ended
+/// early and its entries of the Record, newest first. <c>agent</c> and <c>delivery</c> are null while there is none.
 /// </summary>
 public sealed record OrderDetailsResponse(
     int Id,
@@ -19,7 +19,7 @@ public sealed record OrderDetailsResponse(
     OrderRestaurantResponse Restaurant,
     OrderPersonResponse? Agent,
     OrderAddressResponse DeliveryAddress,
-    OrderKitchenResponse Kitchen,
+    OrderFulfillmentResponse Fulfillment,
     OrderDeliveryResponse? Delivery,
     CancellationActor? CancelledBy,
     FulfillmentReasonCode? ReasonCode,
@@ -35,7 +35,7 @@ public sealed record OrderRestaurantResponse(int Id, string Name, string? Kitche
 
 public sealed record OrderAddressResponse(string Street, string City, string BuildingNumber, string? Floor);
 
-public sealed record OrderKitchenResponse(
+public sealed record OrderFulfillmentResponse(
     OrderFulfillmentStatus Status,
     DateTime PlacedAt,
     DateTime AcceptanceDeadline,

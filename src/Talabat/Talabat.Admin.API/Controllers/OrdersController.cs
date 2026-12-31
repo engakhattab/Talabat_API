@@ -282,7 +282,7 @@ public sealed class OrdersController : ControllerBase
     private static OrderDetailsResponse Map(AdminOrderWithRecord found)
     {
         var order = found.Order;
-        var kitchen = order.Kitchen;
+        var fulfillment = order.Fulfillment;
         var delivery = order.Delivery;
 
         return new OrderDetailsResponse(
@@ -303,16 +303,16 @@ public sealed class OrdersController : ControllerBase
                 order.DeliveryAddress.City,
                 order.DeliveryAddress.BuildingNumber,
                 order.DeliveryAddress.Floor),
-            new OrderKitchenResponse(
-                kitchen.Status,
-                kitchen.PlacedAt,
-                kitchen.AcceptanceDeadline,
-                kitchen.AcceptedAt,
-                kitchen.PreparingAt,
-                kitchen.ReadyAt,
-                kitchen.HandedOverAt,
-                kitchen.RejectedAt,
-                kitchen.CancelledAt),
+            new OrderFulfillmentResponse(
+                fulfillment.Status,
+                fulfillment.PlacedAt,
+                fulfillment.AcceptanceDeadline,
+                fulfillment.AcceptedAt,
+                fulfillment.PreparingAt,
+                fulfillment.ReadyAt,
+                fulfillment.HandedOverAt,
+                fulfillment.RejectedAt,
+                fulfillment.CancelledAt),
             delivery is null
                 ? null
                 : new OrderDeliveryResponse(

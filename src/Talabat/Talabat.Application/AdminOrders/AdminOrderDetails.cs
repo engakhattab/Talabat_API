@@ -20,7 +20,7 @@ public sealed record AdminOrderDetails(
     AdminOrderRestaurant Restaurant,
     AdminOrderPerson? Agent,
     AdminOrderAddress DeliveryAddress,
-    AdminOrderKitchen Kitchen,
+    AdminOrderFulfillment Fulfillment,
     AdminOrderDelivery? Delivery,
     CancellationActor? CancelledBy,
     FulfillmentReasonCode? ReasonCode,
@@ -36,8 +36,8 @@ public sealed record AdminOrderRestaurant(int Id, string Name, string? KitchenPh
 
 public sealed record AdminOrderAddress(string Street, string City, string BuildingNumber, string? Floor);
 
-/// <summary>The kitchen's timeline: the order fulfillment.</summary>
-public sealed record AdminOrderKitchen(
+/// <summary>The fulfillment's timeline, in the restaurant's kitchen.</summary>
+public sealed record AdminOrderFulfillment(
     OrderFulfillmentStatus Status,
     DateTime PlacedAt,
     DateTime AcceptanceDeadline,
@@ -48,7 +48,7 @@ public sealed record AdminOrderKitchen(
     DateTime? RejectedAt,
     DateTime? CancelledAt);
 
-/// <summary>The road's timeline: the delivery. A release clears the claim's times; the Record keeps them.</summary>
+/// <summary>The delivery's timeline, on the road. A release clears the claim's times; the Record keeps them.</summary>
 public sealed record AdminOrderDelivery(
     int Id,
     DeliveryStatus Status,

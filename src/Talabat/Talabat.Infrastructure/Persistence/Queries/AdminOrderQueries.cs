@@ -93,7 +93,7 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
                 row.Order.DeliveryAddress.City,
                 row.Order.DeliveryAddress.BuildingNumber,
                 row.Order.DeliveryAddress.Floor,
-                Kitchen = new AdminOrderKitchen(
+                Fulfillment = new AdminOrderFulfillment(
                     row.Fulfillment.Status,
                     row.Fulfillment.PlacedAt,
                     row.Fulfillment.AcceptanceDeadline,
@@ -147,8 +147,8 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
 
         return new AdminOrderDetails(
             row.Id,
-            row.Kitchen.PlacedAt,
-            CustomerOrderStatusMapper.StatusOf(row.Kitchen.Status, row.Delivery?.Status),
+            row.Fulfillment.PlacedAt,
+            CustomerOrderStatusMapper.StatusOf(row.Fulfillment.Status, row.Delivery?.Status),
             row.Amount,
             lines.AsReadOnly(),
             new AdminOrderPerson(row.CustomerId, row.CustomerName, row.CustomerPhone, row.CustomerEmail),
@@ -157,7 +157,7 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
                 ? new AdminOrderPerson(agentId, row.AgentName!, row.AgentPhone, row.AgentEmail)
                 : null,
             new AdminOrderAddress(row.Street, row.City, row.BuildingNumber, row.Floor),
-            row.Kitchen,
+            row.Fulfillment,
             row.Delivery,
             row.CancelledBy,
             failed ? row.FailureReasonCode : row.ReasonCode,
