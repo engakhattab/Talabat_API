@@ -1653,7 +1653,7 @@
           "restaurant",
           "agent",
           "deliveryAddress",
-          "kitchen",
+          "fulfillment",
           "delivery",
           "cancelledBy",
           "reasonCode",
@@ -1701,8 +1701,8 @@
           "deliveryAddress": {
             "$ref": "#/components/schemas/OrderAddressResponse"
           },
-          "kitchen": {
-            "$ref": "#/components/schemas/OrderKitchenResponse"
+          "fulfillment": {
+            "$ref": "#/components/schemas/OrderFulfillmentResponse"
           },
           "delivery": {
             "type": "object",
@@ -1741,18 +1741,7 @@
           }
         }
       },
-      "OrderFulfillmentStatus": {
-        "enum": [
-          "AwaitingRestaurant",
-          "Accepted",
-          "Preparing",
-          "ReadyForPickup",
-          "HandedOver",
-          "Rejected",
-          "Cancelled"
-        ]
-      },
-      "OrderKitchenResponse": {
+      "OrderFulfillmentResponse": {
         "required": [
           "status",
           "placedAt",
@@ -1808,6 +1797,17 @@
             "nullable": true
           }
         }
+      },
+      "OrderFulfillmentStatus": {
+        "enum": [
+          "AwaitingRestaurant",
+          "Accepted",
+          "Preparing",
+          "ReadyForPickup",
+          "HandedOver",
+          "Rejected",
+          "Cancelled"
+        ]
       },
       "OrderLineResponse": {
         "required": [
