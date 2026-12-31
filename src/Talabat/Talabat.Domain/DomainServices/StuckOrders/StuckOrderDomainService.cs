@@ -52,7 +52,14 @@ public sealed class StuckOrderDomainService
             };
 
         return found is (var problem, { } since, { } beganAt) && beganAt <= now
-            ? new StuckOrder { OrderId = order.OrderId, Problem = problem, WaitingSince = since, BeganAt = beganAt }
+            ? new StuckOrder
+            {
+                OrderId = order.OrderId,
+                Problem = problem,
+                WaitingSince = since,
+                BeganAt = beganAt,
+                StuckSince = beganAt
+            }
             : null;
     }
 

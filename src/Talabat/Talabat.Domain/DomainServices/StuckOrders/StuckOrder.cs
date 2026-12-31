@@ -12,4 +12,13 @@ public sealed record StuckOrder
 
     /// <summary>The moment the order became stuck.</summary>
     public required DateTime BeganAt { get; init; }
+
+    /// <summary>
+    /// Since when the order has been stuck without a break. Earlier than <see cref="BeganAt"/> when an older problem
+    /// lasted until this one began.
+    /// </summary>
+    public required DateTime StuckSince { get; init; }
+
+    /// <summary>Whether an Admin whose last step on the order was then is still Handling it.</summary>
+    public bool IsHandledAt(DateTime now, DateTime lastStepAt) => false;
 }

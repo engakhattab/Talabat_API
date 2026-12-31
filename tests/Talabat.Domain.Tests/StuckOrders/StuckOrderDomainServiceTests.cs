@@ -193,6 +193,78 @@ public sealed class StuckOrderDomainServiceTests
         Assert.Equal(moment, service.Find(order, moment)?.BeganAt);
     }
 
+    // P8-T4b: Handling is counted from the moment the order has been stuck without a break.
+
+    [Theory]
+    [MemberData(nameof(Problems))]
+    public void An_order_has_usually_been_stuck_since_its_problem_began(
+        StuckOrderProblem problem, int since, int began)
+    {
+        _ = since;
+
+        Assert.Equal(At(began), Service.Find(OrderWith(problem), At(100))?.StuckSince);
+    }
+
+    /// <summary>
+    /// Accepted at 1, so a slow kitchen begins at 31. An agent who is not there when the food is ready, and whose claim
+    /// is 15 minutes old by then, is stuck from that very moment.
+    /// </summary>
+    [Theory]
+    [InlineData(40, 2, 31)]
+    [InlineData(31, 2, 31)] // Ready as the kitchen becomes slow.
+    [InlineData(30, 2, 30)] // Ready before it did.
+    [InlineData(40, 25, 31)] // The claim limit ends as the food is ready.
+    [InlineData(40, 26, 41)] // It ends after, so there is a gap.
+    public void An_agent_who_is_not_there_carries_on_from_a_slow_kitchen(int ready, int claimed, int stuckSince)
+    {
+        var order = Order(
+            OrderFulfillmentStatus.ReadyForPickup, DeliveryStatus.Assigned, ready: ready, claimed: claimed);
+
+        Assert.Equal(At(stuckSince), Service.Find(order, At(100))?.StuckSince);
+    }
+
+    /// <summary>Picked up at 22, so a drop-off is late from 67.</summary>
+    [Theory]
+    [InlineData(70, 67)]
+    [InlineData(67, 67)] // Failed as the drop-off becomes late.
+    [InlineData(66, 66)] // Failed before it did.
+    public void A_failed_delivery_carries_on_from_a_late_drop_off(int failed, int stuckSince)
+    {
+        var order = Order(OrderFulfillmentStatus.HandedOver, DeliveryStatus.Failed, failed: failed);
+
+        Assert.Equal(At(stuckSince), Service.Find(order, At(100))?.StuckSince);
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    public void Only_a_step_made_while_the_order_was_stuck_counts(int ticks, bool handled)
+    {
+        var lastStepAt = At(31).AddTicks(ticks);
+
+        Assert.Equal(handled, StuckSinceMinute(31).IsHandledAt(At(32), lastStepAt));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    public void Handling_ends_15_minutes_after_the_step(int ticks, bool handled)
+    {
+        var now = At(35 + 15).AddTicks(ticks);
+
+        Assert.Equal(handled, StuckSinceMinute(31).IsHandledAt(now, lastStepAt: At(35)));
+    }
+
+    // Stuck since before its problem began, as with an agent who is not there after a slow kitchen.
+    private static StuckOrder StuckSinceMinute(int minute) => new()
+    {
+        OrderId = OrderId,
+        Problem = StuckOrderProblem.AgentNotArrived,
+        WaitingSince = At(2),
+        BeganAt = At(40),
+        StuckSince = At(minute)
+    };
+
     private static readonly IReadOnlyList<(OrderFulfillmentStatus Fulfillment, DeliveryStatus? Delivery)> EveryPair = (
         from fulfillment in Enum.GetValues<OrderFulfillmentStatus>()
         from delivery in Enum.GetValues<DeliveryStatus>().Cast<DeliveryStatus?>().Prepend(null)
@@ -220,7 +292,8 @@ public sealed class StuckOrderDomainServiceTests
         int ready = 20,
         int? released = null,
         int claimed = 2,
-        int arrived = 4) => new()
+        int arrived = 4,
+        int failed = 40) => new()
     {
         OrderId = OrderId,
         Fulfillment = fulfillment,
@@ -233,7 +306,7 @@ public sealed class StuckOrderDomainServiceTests
         AssignedAt = At(claimed),
         ArrivedAtRestaurantAt = At(arrived),
         PickedUpAt = At(22),
-        FailedAt = At(40)
+        FailedAt = At(failed)
     };
 
     private static void AssertStuck(
