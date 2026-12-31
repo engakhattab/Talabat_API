@@ -97,6 +97,26 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Equal((omarId, Omar), await HandlerOfAsync(nadia, orderId));
     }
 
+    // The agent's 15 minutes are over at 17 and the kitchen is slow only from 31, so this step is what makes the order
+    // stuck. It was not a step on a Stuck Order.
+    [Fact]
+    public async Task Marking_food_ready_that_was_not_late_puts_no_name_on_the_order()
+    {
+        var (nadiaId, nadia) = await AdminAsync(Nadia);
+        var (_, omar) = await AdminAsync(Omar);
+        var (orderId, _) = await ClaimedOrderAsync();
+        await KitchenStartsPreparingAsync(orderId);
+        MoveClockTo(minute: 20);
+        Assert.Null(await StuckRowAsync(omar, orderId));
+
+        await omar.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+
+        Assert.Equal((null, null), await HandlerOfAsync(omar, orderId));
+        MoveClockTo(minute: 21);
+        await AssertTakenAsync(nadia, orderId);
+        Assert.Equal((nadiaId, Nadia), await HandlerOfAsync(omar, orderId));
+    }
+
     [Fact]
     public async Task A_refused_action_puts_no_name_on_the_order()
     {

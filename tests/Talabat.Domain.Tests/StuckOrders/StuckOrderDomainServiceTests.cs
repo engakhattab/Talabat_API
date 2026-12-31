@@ -197,7 +197,7 @@ public sealed class StuckOrderDomainServiceTests
 
     [Theory]
     [MemberData(nameof(Problems))]
-    public void An_order_has_usually_been_stuck_since_its_problem_began(
+    public void An_order_with_no_older_problem_has_been_stuck_since_this_one_began(
         StuckOrderProblem problem, int since, int began)
     {
         _ = since;
@@ -237,7 +237,8 @@ public sealed class StuckOrderDomainServiceTests
 
     [Theory]
     [InlineData(-1, false)]
-    [InlineData(0, true)]
+    [InlineData(0, false)] // The step that made the order stuck.
+    [InlineData(1, true)]
     public void Only_a_step_made_while_the_order_was_stuck_counts(int ticks, bool handled)
     {
         var lastStepAt = At(31).AddTicks(ticks);
