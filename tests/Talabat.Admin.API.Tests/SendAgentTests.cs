@@ -186,6 +186,169 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Null(await StuckRowAsync(admin, orderId));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_delivery_someone_holds_is_not_taken_without_naming_them(bool nameSomeoneElse)
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        var agentId = await _factory.CreateSeenAgentAsync();
+        var someoneElse = await _factory.CreateSeenAgentAsync();
+
+        await AssertRefusedAsync(
+            admin, orderId, HttpStatusCode.Conflict, "DeliveryAlreadyAssignedException",
+            agentId, nameSomeoneElse ? someoneElse : null);
+
+        Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(holderId));
+        Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(agentId));
+    }
+
+    [Fact]
+    public async Task A_delivery_the_named_holder_already_gave_back_is_simply_sent()
+    {
+        var (adminId, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        MoveClockTo(minute: 3);
+        await _factory.ReleaseAsync(orderId, holderId);
+        var agentId = await _factory.CreateSeenAgentAsync();
+
+        MoveClockTo(minute: 4);
+        var sent = await AssertSentAsync(admin, orderId, agentId, releaseAgentId: holderId);
+
+        Assert.Equal(JsonValueKind.Null, sent.GetProperty("releasedAgentId").ValueKind);
+        var entry = Assert.Single(
+            await admin.ReadRecordAsync($"orderId={orderId}"), item => item.OccurredAt == At(4));
+        Assert.Equal(("AgentSent", adminId, agentId), (entry.Action, entry.ActorId!.Value, entry.PersonId!.Value));
+    }
+
+    [Fact]
+    public async Task Replacing_an_agent_frees_them_and_assigns_the_other_in_one_step()
+    {
+        var (adminId, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        var agentId = await _factory.CreateSeenAgentAsync("Dalia Magdy");
+        var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
+        var before = await admin.ReadRecordAsync($"orderId={orderId}");
+
+        MoveClockTo(minute: 5);
+        var sent = await AssertSentAsync(admin, orderId, agentId, releaseAgentId: holderId);
+
+        Assert.Equal(
+            (agentId, holderId), (sent.GetProperty("agentId").GetInt32(), sent.GetProperty("releasedAgentId").GetInt32()));
+        var order = await admin.GetJsonAsync($"/api/orders/{orderId}");
+        Assert.Equal("Dalia Magdy", order.GetProperty("agent").GetProperty("fullName").GetString());
+        Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(agentId));
+        Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(holderId));
+        // An Admin's action is not the agent being seen, so the freed agent can't be sent until their app asks.
+        Assert.Equal(
+            new StoredPeriod(DeliveryAgentStatus.Available, At(5), LastSeenAt: null, EndedAt: null),
+            (await StoredPeriod.ReadAllAsync(_factory.Services, holderId))[^1]);
+        var entries = await admin.ReadRecordAsync($"orderId={orderId}");
+        Assert.Equal(before.Count + 2, entries.Count);
+        Assert.Equal(
+            [
+                new RecordRow(At(5), "Admin", adminId, "AgentSent", orderId, deliveryId, 1, agentId),
+                new RecordRow(At(5), "Admin", adminId, "DeliveryReleased", orderId, deliveryId, 1, holderId)
+            ],
+            entries.Where(entry => entry.OccurredAt == At(5)).OrderBy(entry => entry.Action, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("not seen", "AgentNotSeenRecently")]
+    [InlineData("offline", "AgentNotAvailableException")]
+    [InlineData("busy", "AgentNotAvailableException")]
+    [InlineData("suspended", "AgentNotAvailableException")]
+    [InlineData("unknown", "UserNotFound")]
+    public async Task A_replacement_who_cannot_take_it_leaves_the_first_agent_with_the_delivery(
+        string why, string errorCode)
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        var agentId = why switch
+        {
+            "not seen" => await _factory.CreateAvailableAgentAsync(),
+            "busy" => (await ClaimedOrderAsync()).AgentId,
+            "unknown" => 999_999,
+            _ => await _factory.CreateSeenAgentAsync()
+        };
+        if (why == "offline")
+        {
+            await _factory.GoOfflineAsync(agentId);
+        }
+        else if (why == "suspended")
+        {
+            await admin.AssertOkAsync(
+                $"/api/delivery-agent-applications/{agentId}/suspend", new { note = "Missed three pickups" });
+        }
+
+        await AssertRefusedAsync(
+            admin,
+            orderId,
+            why == "unknown" ? HttpStatusCode.NotFound : HttpStatusCode.Conflict,
+            errorCode,
+            agentId,
+            releaseAgentId: holderId);
+
+        Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(holderId));
+    }
+
+    [Fact]
+    public async Task An_agent_cannot_replace_themselves()
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+
+        await AssertRefusedAsync(
+            admin, orderId, HttpStatusCode.Conflict, "AgentNotAvailableException", holderId, releaseAgentId: holderId);
+
+        Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(holderId));
+    }
+
+    [Fact]
+    public async Task An_agent_who_has_picked_the_order_up_is_not_replaced()
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        MoveClockTo(minute: 3);
+        await KitchenStartsPreparingAsync(orderId);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+        await _factory.ArriveAsync(orderId, holderId);
+        await _factory.PickUpAsync(orderId, holderId);
+        var agentId = await _factory.CreateSeenAgentAsync();
+
+        await AssertRefusedAsync(
+            admin, orderId, HttpStatusCode.Conflict, "InvalidDeliveryStatusTransitionException",
+            agentId, releaseAgentId: holderId);
+
+        Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(holderId));
+        Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(agentId));
+    }
+
+    // Accepted at 1, so the kitchen is slow from 31.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Replacing_the_agent_of_a_slow_order_puts_the_admins_name_on_it(bool someoneElseHasIt)
+    {
+        var (_, nadia) = await AdminAsync("Nadia Adel");
+        var (omarId, omar) = await AdminAsync("Omar Samir");
+        var (orderId, holderId) = await ClaimedOrderAsync();
+        MoveClockTo(minute: 35);
+        if (someoneElseHasIt)
+        {
+            await nadia.AssertOkAsync($"/api/orders/{orderId}/handling", new { });
+        }
+
+        MoveClockTo(minute: 36);
+        var agentId = await _factory.CreateSeenAgentAsync();
+        await AssertSentAsync(omar, orderId, agentId, releaseAgentId: holderId);
+
+        var row = await StuckRowAsync(nadia, orderId);
+        Assert.NotNull(row);
+        Assert.Equal(omarId, row.Value.GetProperty("handledById").GetInt32());
+    }
+
     [Fact]
     public async Task Sending_an_agent_needs_admin_access()
     {
