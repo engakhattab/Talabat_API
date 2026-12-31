@@ -38,6 +38,12 @@ public sealed class DeliveryAssignmentDomainService
         ArgumentNullException.ThrowIfNull(delivery);
         ArgumentNullException.ThrowIfNull(agent);
 
+        // A delivery that is over keeps its agent's id, and that agent is free again. No refusal about an agent fits.
+        if (delivery.IsTerminal())
+        {
+            throw new DeliveryTerminalStateException();
+        }
+
         // Both checks of the chosen agent come before the release, so a refusal leaves the holder with the delivery.
         if (!agent.IsAvailable())
         {
