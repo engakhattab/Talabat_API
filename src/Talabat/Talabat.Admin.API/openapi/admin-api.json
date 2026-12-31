@@ -2479,6 +2479,7 @@
           "agentId",
           "agentName",
           "problem",
+          "waitingSince",
           "problemBeganAt"
         ],
         "type": "object",
@@ -2523,6 +2524,10 @@
           },
           "problem": {
             "$ref": "#/components/schemas/StuckOrderProblem"
+          },
+          "waitingSince": {
+            "type": "string",
+            "format": "date-time"
           },
           "problemBeganAt": {
             "type": "string",
