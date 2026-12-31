@@ -1,4 +1,3 @@
-using Talabat.Domain.DomainServices.StuckOrders;
 using Microsoft.EntityFrameworkCore;
 using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
@@ -8,20 +7,24 @@ using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.Ordering;
 using Talabat.Domain.Aggregates.RecordEntries;
 using Talabat.Domain.Aggregates.RestaurantOperations;
+using Talabat.Domain.DomainServices.StuckOrders;
 
 namespace Talabat.Infrastructure.Persistence.Queries;
 
-/// <summary>EF Core read side of the Admin's orders: <c>AsNoTracking</c> projections, paged in SQL.</summary>
+/// <summary>
+/// EF Core read side of the Admin's orders: <c>AsNoTracking</c> projections, paged in SQL. The list of Stuck Orders is
+/// the exception: the domain rule judges the orders that can be stuck, and they are ordered and paged in memory.
+/// </summary>
 public sealed class AdminOrderQueries : IAdminOrderQueries
 {
     private readonly TalabatDbContext _dbContext;
-    private readonly StuckOrderRule _stuckOrderRule;
+    private readonly StuckOrderDomainService _stuckOrders;
     private readonly IClock _clock;
 
-    public AdminOrderQueries(TalabatDbContext dbContext, StuckOrderRule stuckOrderRule, IClock clock)
+    public AdminOrderQueries(TalabatDbContext dbContext, StuckOrderDomainService stuckOrders, IClock clock)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
-        _stuckOrderRule = stuckOrderRule ?? throw new ArgumentNullException(nameof(stuckOrderRule));
+        _stuckOrders = stuckOrders ?? throw new ArgumentNullException(nameof(stuckOrders));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
@@ -33,20 +36,14 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
 
-        var orders = Matching(filter);
+        var orders = await MatchingAsync(filter, cancellationToken);
 
         var totalCount = await orders.CountAsync(cancellationToken);
         var rows = await Columns(orders
                 .OrderByDescending(row => row.Fulfillment.PlacedAt)
                 .ThenByDescending(row => row.Order.Id)
                 .Skip(page.Skip)
-                .Take(page.PageSize)
-                .Select(row => new ListedOrder
-                {
-                    Row = row,
-                    Problem = (StuckOrderProblem?)null,
-                    ProblemBeganAt = (DateTime?)null
-                }))
+                .Take(page.PageSize))
             .ToListAsync(cancellationToken);
 
         var items = rows.Select(Summary).ToList().AsReadOnly();
@@ -60,26 +57,21 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        var stuck = _stuckOrderRule.Among(Facts(), _clock.UtcNow);
+        var stuck = await FindStuckAsync(cancellationToken);
+        var onPage = stuck.Skip(page.Skip).Take(page.PageSize).ToList();
 
-        var totalCount = await stuck.CountAsync(cancellationToken);
-        // One statement, so a row's status and its problem are of the same moment.
-        var oldestFirst =
-            (from found in stuck
-             join row in OrderRow.All(_dbContext) on found.OrderId equals row.Order.Id
-             select new ListedOrder { Row = row, Problem = found.Problem, ProblemBeganAt = found.BeganAt })
-            .OrderBy(order => order.ProblemBeganAt)
-            .ThenBy(order => order.Row.Order.Id)
-            .Skip(page.Skip)
-            .Take(page.PageSize);
-        var rows = await Columns(oldestFirst).ToListAsync(cancellationToken);
+        var ids = onPage.Select(order => order.OrderId).ToList();
+        var rows = await Columns(OrderRow.All(_dbContext).Where(row => ids.Contains(row.Order.Id)))
+            .ToDictionaryAsync(row => row.Id, cancellationToken);
 
-        var items = rows
-            .Select(row => new StuckOrderSummary(Summary(row), row.Problem!.Value, row.ProblemBeganAt!.Value))
+        // Back in the stuck order. An order deleted since it was judged has no row.
+        var items = onPage
+            .Where(order => rows.ContainsKey(order.OrderId))
+            .Select(order => new StuckOrderSummary(Summary(rows[order.OrderId]), order.Problem, order.BeganAt))
             .ToList()
             .AsReadOnly();
 
-        return new PagedResult<StuckOrderSummary>(items, page.Page, page.PageSize, totalCount);
+        return new PagedResult<StuckOrderSummary>(items, page.Page, page.PageSize, stuck.Count);
     }
 
     public async Task<AdminOrderDetails?> GetAsync(int orderId, CancellationToken cancellationToken = default)
@@ -177,53 +169,64 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             failed ? row.FailureNote : row.ReasonNote);
     }
 
-    // What the Stuck Order rule needs of every order. A Release leaves no time on the delivery, so the last one comes
-    // from the Record; grouped and joined, so that the database works it out once however often the rule reads it.
-    private IQueryable<StuckOrderFacts> Facts()
+    // Every Stuck Order now, the oldest problem first. Only an order that has not ended, or whose delivery failed, can
+    // be one, so the database leaves out the rest and the domain rule judges what is left.
+    private async Task<IReadOnlyList<StuckOrder>> FindStuckAsync(CancellationToken cancellationToken)
     {
-        var lastReleases = _dbContext.RecordEntries
-            .AsNoTracking()
-            .Where(entry => entry.Action == RecordAction.DeliveryReleased)
-            .GroupBy(entry => entry.OrderId)
-            .Select(releases => new { OrderId = releases.Key, At = releases.Max(entry => entry.OccurredAt) });
+        var candidates = OrderRow.In(
+            OrderRow.All(_dbContext),
+            CustomerOrderStatus.Placed,
+            CustomerOrderStatus.Accepted,
+            CustomerOrderStatus.Preparing,
+            CustomerOrderStatus.ReadyForPickup,
+            CustomerOrderStatus.OnTheWay,
+            CustomerOrderStatus.DeliveryFailed);
 
-        return
-            from row in OrderRow.All(_dbContext)
-            join release in lastReleases on (int?)row.Order.Id equals release.OrderId into found
-            from release in found.DefaultIfEmpty()
-            select new StuckOrderFacts
+        var facts = await candidates
+            .Select(row => new StuckOrderFacts
             {
                 OrderId = row.Order.Id,
                 Fulfillment = row.Fulfillment.Status,
                 Delivery = row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status,
+                PlacedAt = row.Fulfillment.PlacedAt,
                 AcceptanceDeadline = row.Fulfillment.AcceptanceDeadline,
                 AcceptedAt = row.Fulfillment.AcceptedAt,
                 ReadyAt = row.Fulfillment.ReadyAt,
-                LastReleasedAt = release == null ? (DateTime?)null : release.At,
+                // A Release leaves no time on the delivery, so the last one comes from the Record.
+                LastReleasedAt = _dbContext.RecordEntries
+                    .Where(entry => entry.OrderId == row.Order.Id && entry.Action == RecordAction.DeliveryReleased)
+                    .Max(entry => (DateTime?)entry.OccurredAt),
                 AssignedAt = row.Delivery == null ? null : row.Delivery.AssignedAt,
                 ArrivedAtRestaurantAt = row.Delivery == null ? null : row.Delivery.ArrivedAtRestaurantAt,
                 PickedUpAt = row.Delivery == null ? null : row.Delivery.PickedUpAt,
                 FailedAt = row.Delivery == null ? null : row.Delivery.FailedAt
-            };
+            })
+            .ToListAsync(cancellationToken);
+
+        var now = _clock.UtcNow;
+        return facts
+            .Select(order => _stuckOrders.Find(order, now))
+            .OfType<StuckOrder>()
+            .OrderBy(order => order.BeganAt)
+            .ThenBy(order => order.OrderId)
+            .ToList();
     }
 
     // The columns of a row in either list of orders.
-    private static IQueryable<OrderColumns> Columns(IQueryable<ListedOrder> orders) =>
-        orders.Select(order => new OrderColumns
+    private static IQueryable<OrderColumns> Columns(IQueryable<OrderRow> orders) =>
+        orders.Select(row => new OrderColumns
         {
-            Id = order.Row.Order.Id,
-            PlacedAt = order.Row.Fulfillment.PlacedAt,
-            FulfillmentStatus = order.Row.Fulfillment.Status,
-            DeliveryStatus = order.Row.Delivery == null ? (DeliveryStatus?)null : order.Row.Delivery.Status,
-            Total = order.Row.Order.TotalAmount.Amount,
-            RestaurantId = order.Row.Order.RestaurantId,
-            RestaurantName = order.Row.Order.RestaurantName,
-            CustomerId = order.Row.Order.CustomerId,
-            CustomerName = order.Row.Customer.FullName,
-            AgentId = order.Row.Delivery == null ? null : order.Row.Delivery.AssignedAgentId,
-            AgentName = order.Row.Agent == null ? null : order.Row.Agent.FullName,
-            Problem = order.Problem,
-            ProblemBeganAt = order.ProblemBeganAt
+            Id = row.Order.Id,
+            PlacedAt = row.Fulfillment.PlacedAt,
+            FulfillmentStatus = row.Fulfillment.Status,
+            DeliveryStatus = row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status,
+            Total = row.Order.TotalAmount.Amount,
+            RestaurantId = row.Order.RestaurantId,
+            RestaurantName = row.Order.RestaurantName,
+            CustomerId = row.Order.CustomerId,
+            CustomerName = row.Customer.FullName,
+            AgentId = row.Delivery == null ? null : row.Delivery.AssignedAgentId,
+            AgentName = row.Agent == null ? null : row.Agent.FullName
         });
 
     private static AdminOrderSummary Summary(OrderColumns row) =>
@@ -239,16 +242,13 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             row.AgentId,
             row.AgentName);
 
-    private IQueryable<OrderRow> Matching(AdminOrderFilter filter)
+    private async Task<IQueryable<OrderRow>> MatchingAsync(AdminOrderFilter filter, CancellationToken cancellationToken)
     {
         var orders = OrderRow.All(_dbContext);
 
         if (filter.Status is { } status)
         {
-            var stages = CustomerOrderStatusMapper.StagesOf(status);
-            var deliveries = stages.Deliveries;
-            orders = orders.Where(row => row.Fulfillment.Status == stages.Fulfillment
-                && deliveries.Contains(row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status));
+            orders = OrderRow.In(orders, status);
         }
 
         if (filter.RestaurantId is { } restaurantId)
@@ -273,21 +273,14 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
 
         if (filter.Stuck is { } stuck)
         {
-            var stuckIds = _stuckOrderRule.Among(Facts(), _clock.UtcNow).Select(order => order.OrderId);
+            // One parameter for all the ids, whatever their number: SQL Server takes 2100 parameters at most.
+            var stuckIds = (await FindStuckAsync(cancellationToken)).Select(order => order.OrderId).ToArray();
             orders = stuck
-                ? orders.Where(row => stuckIds.Contains(row.Order.Id))
-                : orders.Where(row => !stuckIds.Contains(row.Order.Id));
+                ? orders.Where(row => EF.Parameter(stuckIds).Contains(row.Order.Id))
+                : orders.Where(row => !EF.Parameter(stuckIds).Contains(row.Order.Id));
         }
 
         return orders;
-    }
-
-    /// <summary>An order to list, with its problem when the list is that of the Stuck Orders.</summary>
-    private sealed class ListedOrder
-    {
-        public required OrderRow Row { get; init; }
-        public StuckOrderProblem? Problem { get; init; }
-        public DateTime? ProblemBeganAt { get; init; }
     }
 
     private sealed class OrderColumns
@@ -303,7 +296,5 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
         public required string CustomerName { get; init; }
         public int? AgentId { get; init; }
         public string? AgentName { get; init; }
-        public StuckOrderProblem? Problem { get; init; }
-        public DateTime? ProblemBeganAt { get; init; }
     }
 }

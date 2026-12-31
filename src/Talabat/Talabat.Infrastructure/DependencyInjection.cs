@@ -86,9 +86,12 @@ public static class DependencyInjection
         return options;
     }
 
+    // Domain holds the limits and knows nothing of configuration, so the section is named here.
+    private const string StuckOrdersSection = "StuckOrders";
+
     private static StuckOrderLimits BindStuckOrderLimits(IConfiguration configuration)
     {
-        var limits = configuration.GetSection(StuckOrderLimits.SectionName).Get<StuckOrderLimits>()
+        var limits = configuration.GetSection(StuckOrdersSection).Get<StuckOrderLimits>()
             ?? new StuckOrderLimits();
 
         foreach (var (name, limit) in new[]
@@ -103,7 +106,7 @@ public static class DependencyInjection
             if (limit <= TimeSpan.Zero)
             {
                 throw new InvalidOperationException(
-                    $"{StuckOrderLimits.SectionName}:{name} must be greater than zero (configured: {limit}).");
+                    $"{StuckOrdersSection}:{name} must be greater than zero (configured: {limit}).");
             }
         }
 

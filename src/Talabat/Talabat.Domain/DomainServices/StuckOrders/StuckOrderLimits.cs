@@ -1,13 +1,11 @@
 namespace Talabat.Domain.DomainServices.StuckOrders;
 
 /// <summary>
-/// How long an order may wait at a step before it is a Stuck Order, bound and validated by Infrastructure from the
-/// <c>StuckOrders</c> configuration section. An unanswered order has no limit here: its Acceptance Deadline is one.
+/// How long an order may wait at a step before it is a Stuck Order. An unanswered order has no limit here: its
+/// Acceptance Deadline is one.
 /// </summary>
 public sealed class StuckOrderLimits
 {
-    public const string SectionName = "StuckOrders";
-
     /// <summary>From Acceptance until the food is ready.</summary>
     public TimeSpan KitchenSlow { get; init; } = TimeSpan.FromMinutes(30);
 

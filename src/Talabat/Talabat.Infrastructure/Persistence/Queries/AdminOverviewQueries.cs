@@ -47,18 +47,21 @@ public sealed class AdminOverviewQueries : IAdminOverviewQueries
         var preparing = CustomerOrderStatusMapper.StagesOf(CustomerOrderStatus.Preparing);
         var ready = CustomerOrderStatusMapper.StagesOf(CustomerOrderStatus.ReadyForPickup);
         var onTheWay = CustomerOrderStatusMapper.StagesOf(CustomerOrderStatus.OnTheWay);
-        CustomerOrderStages[] moving = [placed, accepted, preparing, ready, onTheWay];
-        var fulfillments = moving.Select(stages => stages.Fulfillment).ToList();
-        var deliveries = moving.SelectMany(stages => stages.Deliveries).Distinct().ToList();
 
         // Ended orders are left out by the database, because there are ever more of them.
-        var counts = await OrderRow.All(_dbContext)
+        var moving = OrderRow.In(
+            OrderRow.All(_dbContext),
+            CustomerOrderStatus.Placed,
+            CustomerOrderStatus.Accepted,
+            CustomerOrderStatus.Preparing,
+            CustomerOrderStatus.ReadyForPickup,
+            CustomerOrderStatus.OnTheWay);
+        var counts = await moving
             .Select(row => new
             {
                 Fulfillment = row.Fulfillment.Status,
                 Delivery = row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status
             })
-            .Where(order => fulfillments.Contains(order.Fulfillment) && deliveries.Contains(order.Delivery))
             .GroupBy(order => new { order.Fulfillment, order.Delivery })
             .Select(group => new { group.Key.Fulfillment, group.Key.Delivery, Orders = group.Count() })
             .ToListAsync(cancellationToken);

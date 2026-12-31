@@ -8,7 +8,7 @@ public sealed record StuckOrder
     public required StuckOrderProblem Problem { get; init; }
 
     /// <summary>When the step the order is waiting at started.</summary>
-    public DateTime WaitingSince { get; init; }
+    public required DateTime WaitingSince { get; init; }
 
     /// <summary>The moment the order became stuck.</summary>
     public required DateTime BeganAt { get; init; }

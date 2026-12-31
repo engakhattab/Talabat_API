@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Talabat.Application.Ordering.Status;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.Ordering;
 using Talabat.Domain.Aggregates.RestaurantOperations;
@@ -42,4 +43,18 @@ internal sealed class OrderRow
             Delivery = delivery,
             Agent = agent
         };
+
+    /// <summary>
+    /// Narrows <paramref name="orders"/> to the stored statuses behind these customer statuses, so the database leaves
+    /// out the others. Exact for one status. For several it may let through a pair no lifecycle allows, never too little.
+    /// </summary>
+    public static IQueryable<OrderRow> In(IQueryable<OrderRow> orders, params CustomerOrderStatus[] statuses)
+    {
+        var stages = statuses.Select(CustomerOrderStatusMapper.StagesOf).ToList();
+        var fulfillments = stages.Select(stage => stage.Fulfillment).Distinct().ToList();
+        var deliveries = stages.SelectMany(stage => stage.Deliveries).Distinct().ToList();
+
+        return orders.Where(row => fulfillments.Contains(row.Fulfillment.Status)
+            && deliveries.Contains(row.Delivery == null ? (DeliveryStatus?)null : row.Delivery.Status));
+    }
 }
