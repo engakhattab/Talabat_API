@@ -9,7 +9,8 @@ Handling", "API contract" and "Testing".
 Before this ticket a forgotten order stayed forgotten: nothing showed which orders needed a person. Now an **Admin** can
 see the **Stuck Orders** and Tonight's counts.
 
-- `GET /api/orders/stuck`: the Stuck Orders, oldest problem first, each with its `problem` and `problemBeganAt`.
+- `GET /api/orders/stuck`: the Stuck Orders, oldest problem first, each with its `problem`, `waitingSince` and
+  `problemBeganAt`.
 - `GET /api/orders?stuck=true|false`: the list of all orders, narrowed to the stuck ones or to the others.
 - `GET /api/overview`: orders moving by **Customer Order Status**, **Delivery Agents** free and on the road, and
   applicants waiting.
@@ -20,180 +21,224 @@ and never stored. The table of the seven problems is in
 
 | Rule | Where it is enforced |
 |---|---|
-| Which orders are stuck, since when, and why (Q3, Q17) | `StuckOrderRule` |
+| Which orders are stuck, why, since when (Q3, Q17) | `StuckOrderDomainService` |
 | The limits are configuration, and greater than zero | `StuckOrderLimits`, `BindStuckOrderLimits` |
+| Who is free: `Available` and seen in the last 15 minutes | `AvailabilityPeriod.IsFreeAt` |
 | The customer status has one rule (lifecycle design D9) | `CustomerOrderStatusMapper` |
-| "Free" is `Available` and seen in the last 15 minutes | `AdminOverviewQueries`, `AvailabilityPeriod.LongestAbsence` |
+| Business rules live in Domain (constitution, principle 2) | the two rows above that name Domain types |
+| `IQueryable` stays in Infrastructure (principle 4) | `QueryableArchitectureTests` |
 | All three routes need Admin access | `AdminAccess` |
 
-### Choices the spec left open
+### Two times, not one
 
-- **`problemBeganAt` is the moment the order became stuck**, not the moment the waiting started: the time the problem is
-  counted from plus its limit. An order is stuck when that moment is now or past. So one comparison serves all seven
-  problems, the **Acceptance Deadline** included: exactly at the limit is stuck, one tick before is not.
-- **Oldest first** is `problemBeganAt` ascending, then order id ascending.
+- **`problemBeganAt`** is the moment the order became stuck. An order is stuck when that moment is now or past, so one
+  comparison serves all seven problems: exactly at the limit is stuck, one tick before is not. The list is ordered by
+  it, then by order id.
+- **`waitingSince`** is when the step the order is waiting at started. A screen shows "33 min" as now minus this. It
+  can't be worked out from `problemBeganAt` by a client that doesn't know the limits.
+
+They differ by the limit, with two exceptions. An unanswered order has waited since it was placed, and became stuck at
+its **Acceptance Deadline**. An **Agent** who claimed before the food was ready has waited since the claim, but nothing
+was wrong until there was food to collect, so `problemBeganAt` is the later of "claim plus 15 minutes" and "ready".
+
+### Other choices
+
 - **The last Release comes from the Record**, the latest `DeliveryReleased` entry of the order. A Release clears the
   claim's times on the delivery and stores no time of its own. A Release before the food was ready does not matter,
   because "ready" is later; of several, the last one counts.
-- **An agent who claimed early and is not at the kitchen** is `AgentNotArrived` as soon as the food is ready, counted
-  from the claim. So `problemBeganAt` can be earlier than the time the food was ready. An agent who is already there is
-  `ArrivedAtRestaurant`, so is never `AgentNotArrived`.
-- **A limit with a part of a second** is rounded up to the next whole second (see section 4).
-- **`LongestAbsence` became public.** "Free" reuses the 15 minutes of the availability log instead of writing them
-  again, and they are not configuration.
+- **A missing time gives no problem.** No lifecycle leaves an accepted order without its Acceptance, so the domain
+  service does not guess.
 
 ## 2. Layer-by-layer flow
 
 ```text
 GET /api/orders/stuck?page=&pageSize=
   OrdersController → BrowseStuckOrdersHandler → IAdminOrderQueries → AdminOrderQueries
-                       Facts()                 one row of facts per order, from OrderRow.All and the Record
-                       StuckOrderRule.Among()  Application: keeps the stuck ones, with problem and moment
-                       count, order, page      in SQL
-                       join to OrderRow        the columns of the row; the status is computed in memory
+      statement 1   the facts of the orders that can be stuck (Infrastructure)
+      in memory     StuckOrderDomainService.Find on each (Domain); order by BeganAt, id; take the page
+      statement 2   the columns of the page's rows by id, put back in the stuck order
 
-GET /api/orders?stuck=                          the same rule, as a condition: order id IN (stuck ids), or NOT IN
+GET /api/orders?stuck=true|false
+      the same facts and service give the stuck ids
+      SQL           order id IN / NOT IN those ids, then the other filters, count, order, page
 
 GET /api/overview
-  OverviewController → GetOverviewHandler → IAdminOverviewQueries → AdminOverviewQueries   four counts in SQL
+  OverviewController → GetOverviewHandler → IAdminOverviewQueries → AdminOverviewQueries
+      counts in SQL, except "free": the open Available periods are loaded and each is asked IsFreeAt
 ```
 
-The Domain layer only lends its statuses and the 15 minutes. No aggregate is loaded and nothing is written.
+Nothing is written. No order aggregate is loaded: the service judges plain facts.
 
 ## 3. File-by-file breakdown
 
 ### Domain
 
-- **`Aggregates/Users/AvailabilityPeriod.cs`**: `LongestAbsence` is public, for the overview.
+- **`DomainServices/StuckOrders/StuckOrderDomainService.cs`** (new): the rule. It is a business rule, so it is in
+  Domain. It is a domain service because it judges a fulfillment, its delivery and the last Release together, and no one
+  aggregate holds all three.
+- **`DomainServices/StuckOrders/StuckOrderFacts.cs`, `StuckOrder.cs`** (new): the question and the answer. They are here
+  because they are the service's interface. They are plain classes, so a read side fills them without loading
+  aggregates and a test builds them by hand.
+- **`DomainServices/StuckOrders/StuckOrderLimits.cs`, `StuckOrderProblem.cs`** (new): the limits and the problems are
+  words of the rule. Domain does not know where the limits come from.
+- **`Aggregates/Users/AvailabilityPeriod.cs`**: `IsFreeAt`. The period holds the state, the last sighting and the end,
+  so the question is its own. T5a needs the same answer when an Admin assigns an order.
 
 ### Application
 
-- **`AdminOrders/StuckOrderProblem.cs`** (new): the seven problems, numbered in the order of the spec's table.
-- **`AdminOrders/StuckOrderLimits.cs`** (new): the five limits with their defaults. An unanswered order has none; its
-  deadline was stored at checkout.
-- **`AdminOrders/StuckOrderFacts.cs`** (new): `StuckOrderFacts`, what the rule needs to know about one order, and
-  `StuckOrder`, its answer. Neither is an EF type, so a test builds facts by hand.
-- **`AdminOrders/StuckOrderRule.cs`** (new): the rule. It lives in Application because it combines two aggregates and
-  the Record, so no single aggregate owns it.
-- **`AdminOrders/StuckOrderSummary.cs`, `BrowseStuckOrdersHandler.cs`** (new): one row and the use case.
-- **`AdminOrders/AdminOrderFilter.cs`**: `Stuck`.
-- **`AdminOrders/IAdminOrderQueries.cs`**: `BrowseStuckAsync`.
-- **`AdminOverview/`** (new): `TonightsCounts`, `IAdminOverviewQueries`, `GetOverviewHandler`, laid out like
-  `AdminOrders`.
-- **`DependencyInjection.cs`**: registers the two handlers and the rule.
+- **`AdminOrders/StuckOrderSummary.cs`** (new): one row of the list. It is a read model, so it is here and not in Domain.
+- **`AdminOrders/BrowseStuckOrdersHandler.cs`** (new): the use case; it turns page numbers into a `PageRequest`.
+- **`AdminOrders/AdminOrderFilter.cs`**: `Stuck`, one more way to narrow the list.
+- **`AdminOrders/IAdminOrderQueries.cs`**: `BrowseStuckAsync`. Application says what it wants to read, not how.
+- **`AdminOverview/`** (new): `TonightsCounts`, `IAdminOverviewQueries`, `GetOverviewHandler`: the same three parts as
+  any read, in their own folder because the counts are not only about orders.
+- **`DependencyInjection.cs`**: the handlers, and the domain service beside the other domain services.
 
 ### Infrastructure
 
-- **`Persistence/Queries/AdminOrderQueries.cs`**: `Facts()` turns orders into facts for the rule. The stuck list and the
-  `stuck` filter both use it. The two lists now share one projection of a row (`Columns` and `Summary`). It takes
-  `IClock`, so a test moves time.
-- **`Persistence/Queries/AdminOverviewQueries.cs`** (new): the counts.
-- **`DependencyInjection.cs`**: binds and checks the limits, registers the overview queries.
+- **`Persistence/Queries/AdminOrderQueries.cs`**: fills the facts and asks the service. Loading is a database matter, so
+  it is here. It takes `IClock`, so a test moves time.
+- **`Persistence/Queries/OrderRow.cs`**: `In`, which narrows orders to the stored statuses behind some customer
+  statuses. It is next to `All` because the status filter, the stuck list and the overview all start there.
+- **`Persistence/Queries/AdminOverviewQueries.cs`** (new): the counts. Which period means "free" it asks the domain.
+- **`DependencyInjection.cs`**: binds and checks the limits. The section name `StuckOrders` is here because reading
+  configuration is Infrastructure's work.
 
 ### API
 
-- **`Controllers/OrdersController.cs`**: `GET stuck` and the `stuck` parameter.
-- **`Controllers/OverviewController.cs`** (new).
-- **`Contracts/Orders/StuckOrderPageResponse.cs`** (new): flat rows, the ten fields of the order list plus two.
+- **`Controllers/OrdersController.cs`**: `GET stuck` and the `stuck` parameter, with the other routes about orders.
+- **`Controllers/OverviewController.cs`** (new): a resource of its own.
+- **`Contracts/Orders/StuckOrderPageResponse.cs`** (new): the wire shape belongs to the host. Flat rows: the ten fields
+  of the order list, then `problem`, `waitingSince`, `problemBeganAt`.
 - **`Contracts/Overview/OverviewResponse.cs`** (new): the counts on the wire.
-- **`appsettings.json`**: the `StuckOrders` section.
+- **`appsettings.json`**: the `StuckOrders` section, in the host that reads it.
 - **`openapi/admin-api.json`**: regenerated; only additions.
 
 ### Docs
 
-- **`docs/fulfillment/fulfillment-business-rules.md`**: the "Stuck Orders" section.
+- **`docs/fulfillment/fulfillment-business-rules.md`**: the "Stuck Orders" section, because that file holds the rules of
+  an order's life.
 - **This walkthrough.**
 
 ### Tests
 
-- **`Application.Tests/AdminOrders/StuckOrderRuleTests.cs`** (new): each problem before, at and after its moment; the 17
-  reachable pairs; all 63 pairs; the early agent; the Release; a changed limit; rounding.
+- **`Domain.Tests/StuckOrders/StuckOrderDomainServiceTests.cs`** (new): each problem before, at and after its moment,
+  with both times; the 17 reachable pairs; all 63 pairs; the early agent; the Release; each limit changed; a fraction of
+  a second. Pure rules are cheapest to test here.
+- **`Domain.Tests/AvailabilityPeriodTests.cs`**: `IsFreeAt`, to the tick.
+- **`ArchitectureTests/QueryableArchitectureTests.cs`** (new): no member of Domain or Application takes or returns
+  `IQueryable`.
 - **`Infrastructure.Tests/Configuration/StuckOrderLimitsTests.cs`** (new): defaults, binding, refusal at startup.
-- **`Admin.API.Tests/StuckOrderListTests.cs`** (new): the list and the filter on SQL Server, over `EveryStage`.
-- **`Admin.API.Tests/StuckOrderReleaseTests.cs`** (new): the Release by the agent and by an Admin, and a limit changed in
-  configuration.
+- **`Admin.API.Tests/StuckOrderListTests.cs`** (new): the list and the filter on SQL Server, over `EveryStage`. All 13
+  stuck stages are listed here, so the SQL narrowing is shown to leave none out.
+- **`Admin.API.Tests/StuckOrderReleaseTests.cs`** (new): the Release by the agent and by an Admin, the early claim, and a
+  limit changed in configuration.
 - **`Admin.API.Tests/OverviewTests.cs`** (new): the counts.
 - **`Admin.API.Tests/DeletedOrderTests.cs`**: deleted rows are neither stuck nor counted.
+- **`Admin.API.Tests/OrderListTests.cs`, `Infrastructure/OrderPages.cs`** (new file): the page readers both list tests
+  use.
 - **`Admin.API.Tests/Infrastructure/AdminWebApplicationFactory.cs`**: `Settings`, configuration to start the host with.
 
 ## 4. Tricky concepts and decisions
 
-**One rule, run by the database and by a test.** `Among` takes and returns `IQueryable`. Over an EF query it becomes SQL,
-so the database filters, counts, orders and pages. Over `new[] { facts }.AsQueryable()` it runs in memory, so the unit
-tests need no database. Two copies of the rule would drift.
+**Why the rule is not a query.** The first version was one LINQ expression over `IQueryable` in Application: the database
+ran it over orders, and a unit test ran it over an array. It was one copy of the rule, but in the wrong layer twice.
+Principle 2 puts business rules in Domain, and principle 4 keeps `IQueryable` inside Infrastructure. The two principles
+also explain each other: a rule written for a query provider has to follow what the provider can translate. That is why
+the first version rounded limits up to whole seconds (`DATEADD` takes an `int`). In plain C# the problem is gone.
 
-**Whole seconds.** EF Core translates `AddSeconds(x)` to `DATEADD(second, CAST(x AS int), ...)`. A limit of 1.5 seconds
-would be 1 second in SQL and 1.5 in memory. So the rule rounds the limit up before it adds it, and both give the same
-answer. Rounding up also means a small positive limit never becomes zero.
+**What it costs.** The stuck list is judged, ordered and paged in memory, unlike the other lists. That is acceptable
+because every order it sees has not ended or is waiting for a person, so the number stays small however long the history
+grows. The one thing that grows today is failed deliveries, until an Admin can record a Resolution (T5b) and the rule can
+leave resolved ones out.
 
-**One problem per order.** The rule first picks the problem from the two statuses, in one chain of conditions, then
-computes the moment for that problem. A chain can only give one answer. Seven separate queries joined with `UNION` would
-repeat the order join seven times and could list an order twice.
+**Narrow in SQL, decide in C#.** The database keeps only the orders whose stored statuses match a status that can be
+stuck. It may let through too much, never too little: the service answers "no problem" for what does not fit, and a
+narrowing that dropped a status would hide orders for ever.
 
-**What the SQL looks like.** EF Core does not keep the picked problem in a variable: it writes the `CASE` for it again
-wherever it is read. The SQL is long, but that is cheap work on columns already in the row. The last Release would not be
-cheap, so it is a grouped derived table joined once, not a subquery inside the rule's conditions.
+**Two statements, two moments.** The facts and the page's rows are read separately, so a row can be one step newer than
+its problem until the next poll, as the parts of an order's details can. An order deleted in between has no row and is
+left off the page.
 
-**Why the stuck list is one statement.** The stuck orders are joined to the columns of their rows. Reading the page of
-ids first and the rows second could show a `Delivered` row under `DropOffLate`, if the order moved in between. The total
-is a separate statement, as in every list here.
+**One parameter for many ids.** `stuckIds.Contains(id)` would send one SQL parameter for each id, and SQL Server takes
+2100 at most. `EF.Parameter(stuckIds)` sends one JSON string and reads it with `OPENJSON`, so the database still
+filters, counts and pages the order list.
 
-**Ended orders and the overview.** The statuses that are moving are asked from `StagesOf`, which gives the stored
-statuses behind each one. The query keeps only those, so delivered and cancelled orders never leave the database. It then
-groups by the pair and counts. A pair that no lifecycle allows, such as a handed-over order whose delivery row was
-deleted, matches no status and is left out instead of throwing.
+**The last Release is read only for candidates**, as a `MAX` for each, over the index on `RecordEntries.OrderId`. The
+first version grouped every release there had ever been.
 
-**Never seen is not free.** `LastSeenAt >= seenSince` is false for null in SQL, which is the rule: an Admin freeing an
-agent, or going online itself, is not the agent being seen. Only the *open* period counts, so a sighting before the agent
-went offline and came back does not.
+**Never seen is not free.** An agent with no sighting in the open period is not free. Going online in the app is itself a
+sighting: `AgentLastSeenFilter` records one after every successful request that changes something. Only an **Admin's**
+action, such as a Release, leaves a period that nobody has seen. Only the *open* period counts, so a sighting before the
+agent went offline and came back does not.
 
 **Configuration that stops the host.** A limit of zero would list every order. It is refused when the host starts, with
 the key and the value, not discovered on a screen.
 
 **Trade-offs not taken.** No stored "stuck" flag or timed job: it would have to be kept right on every transition, and
-timed jobs are Phase 11. A stuck read looks at every order, ended ones too, and the release table groups every release.
-With today's data that is fine; an index or a pre-filter can come with real volume. The overview's four counts are four
-statements, so they can be a moment apart; the next poll corrects that.
+timed jobs are Phase 11. The overview's counts are separate statements, so they can be a moment apart; the next poll
+corrects that.
 
 **A known gap.** No use case deletes a delivery. If someone did it by hand for an accepted or handed-over order, the
 order would have an impossible pair, and `StatusOf` would throw when a list shows that row. That was true of the order
-list before this ticket. The overview and the rule's "no delivery" cases do not depend on it.
+list before this ticket.
 
 ## 5. Commit trail
 
 | Commit | What it proves |
 |---|---|
 | `test(admin): specify which orders are Stuck Orders` | Red: the rule is a stub |
-| `feat(admin): work out which orders are Stuck Orders` | The rule |
+| `feat(admin): work out which orders are Stuck Orders` | The first rule |
 | `test(admin): specify the configuration of the Stuck Order limits` | Red: nothing binds the section |
 | `feat(admin): bind the Stuck Order limits from configuration` | Defaults, binding, refusal |
 | `test(admin): specify the list of Stuck Orders` | Red: the route does not exist |
-| `feat(admin): list the Stuck Orders for an Admin` | The list, in SQL |
+| `feat(admin): list the Stuck Orders for an Admin` | The list |
 | `test(admin): specify the stuck filter of the order list` | Red: the parameter is ignored |
 | `feat(admin): filter the order list to the Stuck Orders or the others` | The filter |
 | `test(admin): specify Tonight's counts` | Red: the route does not exist |
 | `feat(admin): show Tonight's counts to an Admin` | The counts |
-| `chore(contract): …` | The contract |
-| `docs(fulfillment): …` | The business rule |
-| `docs(learning): …` | This walkthrough |
+| `chore(contract)`, `docs(fulfillment)`, `docs(learning)` | Contract, rule and walkthrough of the first version |
 
-**Mutations**, for tests that passed at once:
+After the review:
+
+| Commit | What it proves |
+|---|---|
+| `test(admin): specify the Stuck Order rule as a domain service` | Red: the service is a stub, the architecture test names the old rule, the early claim is listed too soon |
+| `feat(admin): judge Stuck Orders in a domain service` | The rule is in Domain and the early claim is in its place |
+| `refactor(test): share the page helpers …` | Same tests, less repetition |
+| `test(admin): specify waitingSince on a Stuck Order's row` | Red: rows have no such field |
+| `feat(admin): give a Stuck Order's row the time its step started` | The field |
+| `chore(contract): add waitingSince to the Admin contract` | Only that field changed |
+| `test(admin): specify when a Delivery Agent is free` | Red: `IsFreeAt` says no |
+| `feat(admin): let the period say whether a Delivery Agent is free` | The rule is on the period |
+| `test(admin): a deleted Delivery Agent is not free` | Coverage only: see below |
+| `docs(fulfillment)`, `docs(learning)` | The rule and this walkthrough, corrected |
+
+**Mutations**, for tests that passed at once and for rules a red stub could not prove:
 
 | Broken on purpose | Tests that fail |
 |---|---|
-| An order is stuck one tick early (`BeganAt <= now.AddTicks(1)`) | The seven "not stuck one tick before" cases and the three "No agent is counted from" cases |
-| `<` instead of `<=` | The seven "stuck at its moment" cases and six others, among them `A_changed_limit_changes_the_result` |
-| Delivered and Cancelled deliveries count as `DropOffLate` | `Every_reachable_pair_has_its_problem_or_none` for (HandedOver, Delivered) and (Cancelled, Cancelled) |
-| The two branches of the `stuck` filter are swapped | All six cases of `The_stuck_filter_combines_with_the_others`, `stuck=true&agentId=` among them |
-
-`No_fulfillment_and_delivery_pair_has_two_problems` also passed against the stub. It guards the shape of the rule: a
-rewrite as several queries joined together could break it, while the chain of conditions cannot.
+| One limit hard-coded in the service (each of the five in turn) | Its case of `A_changed_limit_changes_the_result` |
+| `AgentNotArrived` begins at claim plus limit, ready or not | `An_agent_who_claimed_long_ago_and_is_not_there_is_stuck_from_the_food_being_ready` |
+| An unanswered order waits since its deadline | The two `KitchenNotAnswering` cases that read both times |
+| `beganAt < now` | 19 cases, the seven "stuck at its moment" ones among them |
+| The service ignores the last Release | `No_agent_is_counted_from_ready_or_from_a_later_release` (released 33) |
+| The narrowing leaves out `DeliveryFailed` | The `Failed` stage, the whole list and its paging |
+| No Release is read | Both cases of `No_agent_is_counted_from_the_last_release_after_the_food_was_ready` |
+| The list is ordered by `waitingSince` | The early claim, the whole list and its paging |
+| Ties are broken by the highest id | `Of_orders_stuck_since_the_same_moment_the_lower_id_is_first`, the whole list and its paging |
+| Any state counts as free | `Only_an_available_agent_is_free` (all three) |
+| An ended period counts | `A_period_that_has_ended_says_nothing_about_being_free_now` |
+| `<` instead of `<=` for the longest absence | The "exactly the longest absence" case |
+| Never seen is counted from the start | `An_agent_nobody_has_seen_in_the_period_is_not_free` |
+| One tick too long | `An_available_agent_away_one_tick_longer_is_not_free` |
+| The overview counts deleted users' periods | `A_deleted_agent_is_not_free` |
 
 ## 6. Self-check questions
 
-1. Why does a Release need the Record, and what would `NoAgent` show without it?
-2. A limit is set to 90.5 seconds. What would SQL and memory do without the rounding, and which test notices?
-3. An agent claims at 19:02 and the food is ready at 19:40. What are the problem and `problemBeganAt` at 19:40, and what
-   if the agent arrived at 19:04?
-4. Why does the overview not count a delivered order, and why did that not need a second copy of the status grid?
-5. Which of the free agent's conditions would let in an agent freed by an Admin last night, if it were removed?
+1. Why is the Stuck Order rule in Domain, and what did it cost to move it there?
+2. An agent claims at 19:02 and the food is ready at 19:25. What are `waitingSince` and `problemBeganAt` at 19:26, and
+   why must an order that became stuck at 19:20 be listed first?
+3. Why may the SQL narrowing let through too much but never too little? Which tests would notice "too little"?
+4. There are 3,000 Stuck Orders. What would `?stuck=true` send to SQL Server without `EF.Parameter`?
+5. An Admin releases an agent at night. Are they free? What changes when they open the app?
