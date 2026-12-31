@@ -148,7 +148,7 @@ and Handling"). It is worked out on each read and never stored. An order has at 
 different state.
 
 Each one has two times. `waitingSince` is when the step it is waiting at started, for the minutes a screen shows.
-`problemBeganAt` is the moment it became stuck, and lists are ordered by it.
+`problemBeganAt` is the moment it became stuck.
 
 | Problem | State | `waitingSince` | `problemBeganAt` | Limit (default) | Configuration key |
 |---|---|---|---|---|---|
@@ -160,10 +160,11 @@ Each one has two times. `waitingSince` is when the step it is waiting at started
 | `DropOffLate` | delivery `PickedUp` or `OutForDelivery` | pickup | pickup + limit | 45 min | `StuckOrders:DropOffLate` |
 | `DeliveryFailed` | delivery `Failed` | the failure | the failure | none | — |
 
-- An order is stuck from `problemBeganAt`, that moment included. Lists are ordered by it, oldest first, and then by
-  order id.
+- An order is stuck from `problemBeganAt`, that moment included. `GET /api/orders/stuck` is ordered by it, oldest first,
+  and then by order id. `GET /api/orders` stays newest placed first, also with the `stuck` filter.
 - The last Release comes from the Record, because a Release clears the claim on the delivery.
 - Every limit must be greater than zero, or the host does not start.
-- `StuckOrderDomainService` (Domain) is the only place that states the rule. `GET /api/orders/stuck` and the `stuck`
-  filter of `GET /api/orders` both ask it. Tests: `StuckOrderDomainServiceTests`, `StuckOrderLimitsTests`,
+- `StuckOrderDomainService` (Domain) is the only place that decides. `GET /api/orders/stuck` and the `stuck` filter of
+  `GET /api/orders` both ask it. `AdminOrderQueries` first leaves out the orders whose status can't be stuck, so a
+  problem in a new status needs that list changed too. Tests: `StuckOrderDomainServiceTests`, `StuckOrderLimitsTests`,
   `StuckOrderListTests`, `StuckOrderReleaseTests`.
