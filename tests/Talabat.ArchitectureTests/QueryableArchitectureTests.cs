@@ -5,7 +5,9 @@ namespace Talabat.ArchitectureTests;
 
 /// <summary>
 /// Constitution, principle 4: <c>IQueryable</c> does not leave Infrastructure. A query handed to Domain or Application
-/// would let a business rule depend on how the database translates it.
+/// would let a business rule depend on how the database translates it, and one handed to a host would let a controller
+/// decide what is read. Only signatures are checked: a query passed as <c>IEnumerable</c>, or made and used inside one
+/// method, is not seen.
 /// </summary>
 public sealed class QueryableArchitectureTests
 {
@@ -15,6 +17,12 @@ public sealed class QueryableArchitectureTests
     [Theory]
     [InlineData(typeof(Talabat.Domain.Aggregates.Ordering.Order))]
     [InlineData(typeof(Talabat.Application.Abstractions.ICurrentUser))]
+    [InlineData(typeof(Talabat.Api.Shared.Middleware.DomainExceptionHandler))]
+    [InlineData(typeof(Talabat.Customer.API.Auth.CurrentUser))]
+    [InlineData(typeof(Talabat.Delivery.API.Auth.CurrentUser))]
+    [InlineData(typeof(Talabat.Admin.API.Controllers.OrdersController))]
+    [InlineData(typeof(Talabat.RestaurantOwner.API.Auth.AuthorizationPolicies))]
+    [InlineData(typeof(Talabat.Identity.IdentityServerConfig))]
     public void No_member_takes_or_returns_IQueryable(Type anyTypeOfTheAssembly)
     {
         var violations = anyTypeOfTheAssembly.Assembly.GetTypes()
