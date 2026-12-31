@@ -3,8 +3,6 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Talabat.Admin.API.Tests.Infrastructure;
-using Talabat.Application.Fulfillment;
-using Talabat.Application.Fulfillment.StartPreparing;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Tests.Shared;
 
@@ -164,7 +162,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         var agentId = await _factory.CreateSeenAgentAsync();
         await AssertSentAsync(omar, orderId, agentId);
 
-        var row = await StuckRowAsync(nadia, orderId);
+        var row = await nadia.StuckRowAsync(orderId);
         Assert.NotNull(row);
         Assert.Equal(omarId, row.Value.GetProperty("handledById").GetInt32());
     }
@@ -175,15 +173,15 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         var (_, admin) = await AdminAsync("Nadia Adel");
         var orderId = await AcceptedOrderAsync();
         MoveClockTo(minute: 4);
-        await KitchenStartsPreparingAsync(orderId);
+        await _factory.KitchenStartsPreparingAsync(orderId);
         MoveClockTo(minute: 5);
         await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
         MoveClockTo(minute: 12);
-        Assert.NotNull(await StuckRowAsync(admin, orderId));
+        Assert.NotNull(await admin.StuckRowAsync(orderId));
 
         await AssertSentAsync(admin, orderId, await _factory.CreateSeenAgentAsync());
 
-        Assert.Null(await StuckRowAsync(admin, orderId));
+        Assert.Null(await admin.StuckRowAsync(orderId));
     }
 
     [Theory]
@@ -263,19 +261,19 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         var (_, admin) = await AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         MoveClockTo(minute: 4);
-        await KitchenStartsPreparingAsync(orderId);
+        await _factory.KitchenStartsPreparingAsync(orderId);
         MoveClockTo(minute: 5);
         await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
         MoveClockTo(minute: 20);
-        Assert.Equal("AgentNotArrived", (await StuckRowAsync(admin, orderId))?.GetProperty("problem").GetString());
+        Assert.Equal("AgentNotArrived", (await admin.StuckRowAsync(orderId))?.GetProperty("problem").GetString());
 
         await AssertSentAsync(admin, orderId, await _factory.CreateSeenAgentAsync(), releaseAgentId: holderId);
 
-        Assert.Null(await StuckRowAsync(admin, orderId));
+        Assert.Null(await admin.StuckRowAsync(orderId));
         _factory.Clock.Set(At(35).AddTicks(-1));
-        Assert.Null(await StuckRowAsync(admin, orderId));
+        Assert.Null(await admin.StuckRowAsync(orderId));
         MoveClockTo(minute: 35);
-        var late = await StuckRowAsync(admin, orderId);
+        var late = await admin.StuckRowAsync(orderId);
         Assert.Equal("AgentNotArrived", late?.GetProperty("problem").GetString());
         Assert.Equal(At(20), late?.GetProperty("waitingSince").GetDateTime());
     }
@@ -337,7 +335,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         var (_, admin) = await AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         MoveClockTo(minute: 3);
-        await KitchenStartsPreparingAsync(orderId);
+        await _factory.KitchenStartsPreparingAsync(orderId);
         await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
         await _factory.ArriveAsync(orderId, holderId);
         await _factory.PickUpAsync(orderId, holderId);
@@ -367,7 +365,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         }
         else
         {
-            await KitchenStartsPreparingAsync(orderId);
+            await _factory.KitchenStartsPreparingAsync(orderId);
             await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
             await _factory.ArriveAsync(orderId, holderId);
             await _factory.PickUpAsync(orderId, holderId);
@@ -405,7 +403,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         var agentId = await _factory.CreateSeenAgentAsync();
         await AssertSentAsync(omar, orderId, agentId, releaseAgentId: holderId);
 
-        var row = await StuckRowAsync(nadia, orderId);
+        var row = await nadia.StuckRowAsync(orderId);
         Assert.NotNull(row);
         Assert.Equal(omarId, row.Value.GetProperty("handledById").GetInt32());
     }
@@ -536,27 +534,5 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         MoveClockTo(minute: 2);
         await _factory.ClaimAsync(orderId, agentId);
         return (orderId, agentId);
-    }
-
-    private Task KitchenStartsPreparingAsync(int orderId) =>
-        _factory.RunAsync<StartPreparingHandler, PreparingOrder>(
-            handler => handler.Handle(new StartPreparingCommand(orderId, new FulfillmentActor.Restaurant(1))));
-
-    private static async Task<JsonElement?> StuckRowAsync(HttpClient admin, int orderId)
-    {
-        for (var page = 1; ; page++)
-        {
-            var items = (await admin.GetJsonAsync($"/api/orders/stuck?page={page}&pageSize=50"))
-                .GetProperty("items").EnumerateArray().ToList();
-            if (items.Count == 0)
-            {
-                return null;
-            }
-
-            foreach (var row in items.Where(row => row.GetProperty("id").GetInt32() == orderId))
-            {
-                return row;
-            }
-        }
     }
 }

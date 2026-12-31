@@ -16,4 +16,23 @@ public static class OrderPages
         (page.GetProperty("page").GetInt32(),
             page.GetProperty("pageSize").GetInt32(),
             page.GetProperty("totalCount").GetInt32());
+
+    /// <summary>The order's row in the list of Stuck Orders, or null when it isn't there.</summary>
+    public static async Task<JsonElement?> StuckRowAsync(this HttpClient admin, int orderId)
+    {
+        for (var page = 1; ; page++)
+        {
+            var items = (await admin.GetJsonAsync($"/api/orders/stuck?page={page}&pageSize=50"))
+                .GetProperty("items").EnumerateArray().ToList();
+            if (items.Count == 0)
+            {
+                return null;
+            }
+
+            foreach (var row in items.Where(row => row.GetProperty("id").GetInt32() == orderId))
+            {
+                return row;
+            }
+        }
+    }
 }

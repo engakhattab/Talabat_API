@@ -3,8 +3,6 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Talabat.Admin.API.Tests.Infrastructure;
-using Talabat.Application.Fulfillment;
-using Talabat.Application.Fulfillment.StartPreparing;
 
 namespace Talabat.Admin.API.Tests;
 
@@ -88,7 +86,7 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
         }
         else
         {
-            await KitchenStartsPreparingAsync(orderId);
+            await _factory.KitchenStartsPreparingAsync(orderId);
         }
 
         MoveClockTo(minute: 36);
@@ -105,9 +103,9 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
         var (nadiaId, nadia) = await AdminAsync(Nadia);
         var (_, omar) = await AdminAsync(Omar);
         var (orderId, _) = await ClaimedOrderAsync();
-        await KitchenStartsPreparingAsync(orderId);
+        await _factory.KitchenStartsPreparingAsync(orderId);
         MoveClockTo(minute: 20);
-        Assert.Null(await StuckRowAsync(omar, orderId));
+        Assert.Null(await omar.StuckRowAsync(orderId));
 
         await omar.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
 
@@ -122,7 +120,7 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
     {
         var (_, nadia) = await AdminAsync(Nadia);
         var (orderId, _) = await ClaimedOrderAsync();
-        await KitchenStartsPreparingAsync(orderId);
+        await _factory.KitchenStartsPreparingAsync(orderId);
         MoveClockTo(minute: 35);
 
         using var refused = await nadia.PostAsync($"/api/orders/{orderId}/start-preparing", null);
@@ -156,7 +154,7 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
         await nadia.AssertOkAsync($"/api/orders/{orderId}/release-agent");
 
         MoveClockTo(minute: 36);
-        await KitchenStartsPreparingAsync(orderId);
+        await _factory.KitchenStartsPreparingAsync(orderId);
 
         Assert.Equal((nadiaId, Nadia), await HandlerOfAsync(nadia, orderId));
     }
@@ -342,7 +340,7 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
 
         await omar.AssertOkAsync($"/api/orders/{orderId}/{action}", reasonCode is null ? null : new { reasonCode });
 
-        Assert.Null(await StuckRowAsync(omar, orderId));
+        Assert.Null(await omar.StuckRowAsync(orderId));
     }
 
     [Fact]
@@ -356,7 +354,7 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
 
         await omar.AssertOkAsync($"/api/orders/{orderId}/cancel", new { reasonCode = "CustomerRequested" });
 
-        Assert.Null(await StuckRowAsync(omar, orderId));
+        Assert.Null(await omar.StuckRowAsync(orderId));
     }
 
     [Fact]
@@ -365,13 +363,13 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
         var (_, nadia) = await AdminAsync(Nadia);
         var (_, omar) = await AdminAsync(Omar);
         var orderId = await AcceptedOrderAsync();
-        await KitchenStartsPreparingAsync(orderId);
+        await _factory.KitchenStartsPreparingAsync(orderId);
         MoveClockTo(minute: 35);
         await AssertTakenAsync(nadia, orderId);
 
         MoveClockTo(minute: 36);
         await omar.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
-        Assert.Null(await StuckRowAsync(omar, orderId));
+        Assert.Null(await omar.StuckRowAsync(orderId));
 
         // No agent for 5 minutes, inside the 15 minutes of both steps.
         MoveClockTo(minute: 41);
@@ -390,7 +388,7 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
 
         MoveClockTo(minute: 19);
         await omar.AssertOkAsync($"/api/orders/{orderId}/release-agent");
-        Assert.Null(await StuckRowAsync(omar, orderId));
+        Assert.Null(await omar.StuckRowAsync(orderId));
 
         MoveClockTo(minute: 24);
         Assert.Equal((null, null), await HandlerOfAsync(omar, orderId));
@@ -427,7 +425,7 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
 
         MoveClockTo(minute: 12);
         await _factory.ClaimAsync(orderId, agentId);
-        Assert.Null(await StuckRowAsync(nadia, orderId));
+        Assert.Null(await nadia.StuckRowAsync(orderId));
         MoveClockTo(minute: 13);
         await _factory.ReleaseAsync(orderId, agentId);
 
@@ -519,7 +517,7 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
         MoveClockTo(minute: 4);
-        await KitchenStartsPreparingAsync(orderId);
+        await _factory.KitchenStartsPreparingAsync(orderId);
         MoveClockTo(minute: 5);
         await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
     }
@@ -553,36 +551,14 @@ public sealed class HandlingTests : IClassFixture<AdminWebApplicationFactory>
         return (orderId, agentId);
     }
 
-    private Task KitchenStartsPreparingAsync(int orderId) =>
-        _factory.RunAsync<StartPreparingHandler, PreparingOrder>(
-            handler => handler.Handle(new StartPreparingCommand(orderId, new FulfillmentActor.Restaurant(1))));
-
     /// <summary>The name on the order's row of the list of Stuck Orders, which it must have.</summary>
     private static async Task<(int? Id, string? FullName)> HandlerOfAsync(HttpClient admin, int orderId)
     {
-        var row = await StuckRowAsync(admin, orderId);
+        var row = await admin.StuckRowAsync(orderId);
         Assert.NotNull(row);
         var id = row.Value.GetProperty("handledById");
         return (
             id.ValueKind == JsonValueKind.Null ? null : id.GetInt32(),
             row.Value.GetProperty("handledByName").GetString());
-    }
-
-    private static async Task<JsonElement?> StuckRowAsync(HttpClient admin, int orderId)
-    {
-        for (var page = 1; ; page++)
-        {
-            var items = (await admin.GetJsonAsync($"/api/orders/stuck?page={page}&pageSize=50"))
-                .GetProperty("items").EnumerateArray().ToList();
-            if (items.Count == 0)
-            {
-                return null;
-            }
-
-            foreach (var row in items.Where(row => row.GetProperty("id").GetInt32() == orderId))
-            {
-                return row;
-            }
-        }
     }
 }

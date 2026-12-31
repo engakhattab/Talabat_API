@@ -12,6 +12,8 @@ using Talabat.Application.DeliveryAgents.ProgressFail;
 using Talabat.Application.DeliveryAgents.ProgressOutForDelivery;
 using Talabat.Application.DeliveryAgents.ProgressPickup;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
+using Talabat.Application.Fulfillment;
+using Talabat.Application.Fulfillment.StartPreparing;
 using Talabat.Application.Ordering.CancelOrder;
 using Talabat.Application.Ordering.GetOrderDetails;
 using Talabat.Domain.Aggregates.Ordering;
@@ -37,6 +39,11 @@ public static class OrderArrangements
         Assert.True(result.IsSuccess, $"{typeof(THandler).Name} failed: {result.Error?.Code} {result.Error?.Message}");
         return result.Value;
     }
+
+    /// <summary>Restaurant 1 starts preparing the order.</summary>
+    public static Task KitchenStartsPreparingAsync(this AdminWebApplicationFactory factory, int orderId) =>
+        factory.RunAsync<StartPreparingHandler, PreparingOrder>(
+            handler => handler.Handle(new StartPreparingCommand(orderId, new FulfillmentActor.Restaurant(1))));
 
     public static async Task ClaimAsync(this AdminWebApplicationFactory factory, int orderId, int agentId)
     {
