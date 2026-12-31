@@ -748,6 +748,115 @@
         ]
       }
     },
+    "/api/orders/{orderId}/handling": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "operationId": "TakeHandling",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeHandlingRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeHandlingRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeHandlingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TakeHandlingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "oauth2": [
+              "admin.api"
+            ]
+          }
+        ]
+      }
+    },
     "/api/orders/{orderId}/accept": {
       "post": {
         "tags": [
@@ -2210,7 +2319,9 @@
           "ApplicationRejected",
           "AgentSuspended",
           "AgentReactivated",
-          "AdminGranted"
+          "AdminGranted",
+          "HandlingTaken",
+          "HandlingTakenOver"
         ]
       },
       "RecordActor": {
@@ -2480,7 +2591,9 @@
           "agentName",
           "problem",
           "waitingSince",
-          "problemBeganAt"
+          "problemBeganAt",
+          "handledById",
+          "handledByName"
         ],
         "type": "object",
         "properties": {
@@ -2532,6 +2645,15 @@
           "problemBeganAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "handledById": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32",
+            "nullable": true
+          },
+          "handledByName": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -2543,6 +2665,36 @@
         "properties": {
           "note": {
             "type": "string"
+          }
+        }
+      },
+      "TakeHandlingRequest": {
+        "required": [
+          "takeOverFromId"
+        ],
+        "type": "object",
+        "properties": {
+          "takeOverFromId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32",
+            "nullable": true
+          }
+        }
+      },
+      "TakeHandlingResponse": {
+        "required": [
+          "orderId",
+          "takenAt"
+        ],
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "format": "int32"
+          },
+          "takenAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
