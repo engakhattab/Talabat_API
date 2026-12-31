@@ -7,7 +7,7 @@ using Talabat.Domain.Aggregates.Users;
 
 namespace Talabat.Infrastructure.Persistence.Queries;
 
-/// <summary>EF Core read side of Tonight's counts: each is counted in SQL.</summary>
+/// <summary>EF Core read side of Tonight's counts: counted in SQL, except who is free, which the domain decides.</summary>
 public sealed class AdminOverviewQueries : IAdminOverviewQueries
 {
     private readonly TalabatDbContext _dbContext;
@@ -23,15 +23,15 @@ public sealed class AdminOverviewQueries : IAdminOverviewQueries
     {
         var ordersMoving = await CountOrdersMovingAsync(cancellationToken);
 
-        // Seen is the agent's own app asking, so an Available agent nobody has seen in this period isn't free.
-        var seenSince = _clock.UtcNow - AvailabilityPeriod.LongestAbsence;
-        var free = await (
-            from agent in _dbContext.Users
-            join period in _dbContext.AvailabilityPeriods on agent.Id equals period.AgentId
-            where agent.DeliveryAgentStatus == DeliveryAgentStatus.Available
-                && period.EndedAt == null
-                && period.LastSeenAt >= seenSince
-            select agent.Id).CountAsync(cancellationToken);
+        // The open Available periods are only those of the agents on shift. The domain says which of them are free.
+        var openPeriods = await _dbContext.AvailabilityPeriods
+            .AsNoTracking()
+            .Where(period => period.EndedAt == null
+                && period.State == DeliveryAgentStatus.Available
+                && _dbContext.Users.Any(agent => agent.Id == period.AgentId))
+            .ToListAsync(cancellationToken);
+        var now = _clock.UtcNow;
+        var free = openPeriods.Count(period => period.IsFreeAt(now));
         var onTheRoad = await _dbContext.Users
             .CountAsync(agent => agent.DeliveryAgentStatus == DeliveryAgentStatus.Busy, cancellationToken);
         var applicantsWaiting = await _dbContext.Users

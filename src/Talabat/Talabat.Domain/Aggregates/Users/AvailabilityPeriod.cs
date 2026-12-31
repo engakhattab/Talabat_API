@@ -10,11 +10,8 @@ public sealed class AvailabilityPeriod
     /// <summary>The app asks every few seconds; once a minute is enough to know that the agent is there.</summary>
     private static readonly TimeSpan SightingInterval = TimeSpan.FromMinutes(1);
 
-    /// <summary>
-    /// An Available agent away for longer than this had closed the app and could not work. Reads that ask who is free
-    /// now use the same value.
-    /// </summary>
-    public static readonly TimeSpan LongestAbsence = TimeSpan.FromMinutes(15);
+    /// <summary>An Available agent away for longer than this had closed the app and could not work.</summary>
+    private static readonly TimeSpan LongestAbsence = TimeSpan.FromMinutes(15);
 
     private AvailabilityPeriod()
     {
@@ -66,7 +63,12 @@ public sealed class AvailabilityPeriod
         LastSeenAt is not { } lastSeenAt || seenAt - lastSeenAt >= SightingInterval;
 
     /// <summary>Whether the agent could take an order now.</summary>
-    public bool IsFreeAt(DateTime now) => false;
+    public bool IsFreeAt(DateTime now) =>
+        State == DeliveryAgentStatus.Available
+        && EndedAt is null
+        // Seen is the agent's own app asking, so an agent nobody has seen in this period isn't free.
+        && LastSeenAt is { } lastSeenAt
+        && now - lastSeenAt <= LongestAbsence;
 
     /// <summary>
     /// How much of the time between <paramref name="from"/> and <paramref name="to"/> the agent could work. A Busy
