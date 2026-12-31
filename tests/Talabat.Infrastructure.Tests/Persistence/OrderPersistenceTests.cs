@@ -49,6 +49,22 @@ public sealed class OrderPersistenceTests
         Assert.Contains(history, item => item.Id == order.Id);
     }
 
+    // P8-T4b: outside a transaction the database would drop the lock at once, and nobody would notice.
+    [Fact]
+    public async Task An_order_can_be_locked_only_inside_a_transaction()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var provider = InfrastructureTestServices.CreateServiceProvider(database.ConnectionString);
+        var repository = provider.GetRequiredService<IOrderRepository>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => repository.LockAsync(orderId: 1));
+
+        var found = true;
+        await provider.GetRequiredService<IUnitOfWork>()
+            .ExecuteInTransactionAsync(async token => found = await repository.LockAsync(orderId: 1, token));
+        Assert.False(found, "There is no order 1 in a new database.");
+    }
+
     // Phase 3 design D7 / §4 B1 test 12: the restaurant-name snapshot is stored with the order.
     [Fact]
     public async Task Order_restaurant_name_round_trips()
