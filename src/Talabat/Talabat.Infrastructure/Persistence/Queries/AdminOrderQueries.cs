@@ -68,7 +68,7 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
         var items = onPage
             .Where(order => rows.ContainsKey(order.OrderId))
             .Select(order => new StuckOrderSummary(
-                Summary(rows[order.OrderId]), order.Problem, order.WaitingSince, order.BeganAt))
+                Summary(rows[order.OrderId]), order.Problem, order.WaitingSince, order.BeganAt, HandledBy: null))
             .ToList()
             .AsReadOnly();
 
