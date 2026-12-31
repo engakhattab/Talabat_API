@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IRestaurantLocalTimeProvider, RestaurantLocalTimeProvider>();
         services.AddSingleton(BindOrderFulfillmentOptions(configuration));
+        services.AddSingleton(BindStuckOrderLimits(configuration));
 
         services.Configure<E2EProvisioningOptions>(
             configuration.GetSection(E2EProvisioningOptions.SectionName));
@@ -80,5 +81,29 @@ public static class DependencyInjection
         }
 
         return options;
+    }
+
+    private static StuckOrderLimits BindStuckOrderLimits(IConfiguration configuration)
+    {
+        var limits = configuration.GetSection(StuckOrderLimits.SectionName).Get<StuckOrderLimits>()
+            ?? new StuckOrderLimits();
+
+        foreach (var (name, limit) in new[]
+        {
+            (nameof(StuckOrderLimits.KitchenSlow), limits.KitchenSlow),
+            (nameof(StuckOrderLimits.NoAgent), limits.NoAgent),
+            (nameof(StuckOrderLimits.AgentNotArrived), limits.AgentNotArrived),
+            (nameof(StuckOrderLimits.FoodNotPickedUp), limits.FoodNotPickedUp),
+            (nameof(StuckOrderLimits.DropOffLate), limits.DropOffLate)
+        })
+        {
+            if (limit <= TimeSpan.Zero)
+            {
+                throw new InvalidOperationException(
+                    $"{StuckOrderLimits.SectionName}:{name} must be greater than zero (configured: {limit}).");
+            }
+        }
+
+        return limits;
     }
 }
