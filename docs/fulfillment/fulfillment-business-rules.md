@@ -140,3 +140,27 @@ pair has one status; every other pair is a broken invariant and throws
 7 × 9 grid). The whole journey is verified on SQL Server by
 `Customer_order_accepted_prepared_picked_up_and_delivered_is_visible_to_customer_at_every_step` and
 `Agent_release_returns_order_to_queue_and_second_agent_completes_it`.
+
+## Stuck Orders
+
+A **Stuck Order** has waited too long at one step, or its delivery failed, so it needs a person (spec 014, "Stuck Orders
+and Handling"). It is worked out on each read and never stored. An order has at most one problem, because each needs a
+different state.
+
+| Problem | State | Counted from | Limit (default) | Configuration key |
+|---|---|---|---|---|
+| `KitchenNotAnswering` | Fulfillment `AwaitingRestaurant` | Acceptance Deadline | none | — |
+| `KitchenSlow` | Fulfillment `Accepted` or `Preparing` | Acceptance | 30 min | `StuckOrders:KitchenSlow` |
+| `NoAgent` | `ReadyForPickup`, delivery `PendingAssignment` | ready, or the last Release if later | 5 min | `StuckOrders:NoAgent` |
+| `AgentNotArrived` | `ReadyForPickup`, delivery `Assigned` | the claim | 15 min | `StuckOrders:AgentNotArrived` |
+| `FoodNotPickedUp` | `ReadyForPickup`, delivery `ArrivedAtRestaurant` | ready or arrival, whichever is later | 10 min | `StuckOrders:FoodNotPickedUp` |
+| `DropOffLate` | delivery `PickedUp` or `OutForDelivery` | pickup | 45 min | `StuckOrders:DropOffLate` |
+| `DeliveryFailed` | delivery `Failed` | the failure | none | — |
+
+- An order is stuck from the moment its limit ends, that moment included. That moment is `problemBeganAt`. Lists are
+  ordered by it, oldest first, and then by order id.
+- The last Release comes from the Record, because a Release clears the claim on the delivery.
+- Every limit must be greater than zero, or the host does not start. A part of a second is rounded up.
+- `StuckOrderRule` is the only place that states the rule. `GET /api/orders/stuck` and the `stuck` filter of
+  `GET /api/orders` both apply it in SQL. Tests: `StuckOrderRuleTests`, `StuckOrderLimitsTests`, `StuckOrderListTests`,
+  `StuckOrderReleaseTests`.
