@@ -9,6 +9,8 @@ public sealed class FakeUserRepository : IUserRepository
 
     public int UpdateCount { get; private set; }
 
+    public List<AvailabilityPeriod> Periods { get; } = [];
+
     public Task<User?> GetByIdAsync(int userId, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(Users.SingleOrDefault(user => user.Id == userId));
@@ -22,6 +24,13 @@ public sealed class FakeUserRepository : IUserRepository
     public Task<User?> GetByIdWithAddressesAsync(int userId, CancellationToken cancellationToken = default)
     {
         return GetByIdAsync(userId, cancellationToken);
+    }
+
+    public Task<AvailabilityPeriod?> GetOpenAvailabilityPeriodReadOnlyAsync(
+        int agentId,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(Periods.SingleOrDefault(period => period.AgentId == agentId && period.EndedAt is null));
     }
 
     public Task<IReadOnlyCollection<User>> GetAvailableAgentsAsync(CancellationToken cancellationToken = default)

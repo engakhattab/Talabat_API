@@ -3,6 +3,7 @@ namespace Talabat.Application.Common.Results;
 public static class ApplicationErrorCodes
 {
     public const string AddressNotFound = nameof(AddressNotFound);
+    public const string AgentNotSeenRecently = nameof(AgentNotSeenRecently);
     public const string AgentRequired = nameof(AgentRequired);
     public const string CartExpired = nameof(CartExpired);
     public const string ConcurrencyConflict = nameof(ConcurrencyConflict);

@@ -78,7 +78,8 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         }
         else
         {
-            _factory.Clock.Set(At(15).AddTicks(1));
+            // Seen at 1.
+            _factory.Clock.Set(At(16).AddTicks(1));
         }
 
         await AssertRefusedAsync(admin, orderId, HttpStatusCode.Conflict, errorCode, agentId);
