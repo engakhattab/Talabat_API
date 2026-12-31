@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Application.AdminOrders;
+using Talabat.Application.AdminOverview;
 using Talabat.Application.Basket.AddItem;
 using Talabat.Application.Basket.ClearCart;
 using Talabat.Application.Basket.GetCart;
@@ -155,6 +156,9 @@ public static class DependencyInjection
         services.AddScoped<GetOrderForAdminHandler>();
         services.AddScoped<BrowseStuckOrdersHandler>();
         services.AddSingleton<StuckOrderRule>();
+
+        // Tonight's counts
+        services.AddScoped<GetOverviewHandler>();
 
         // The Record
         services.AddScoped<BrowseRecordHandler>();

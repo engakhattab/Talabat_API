@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
+using Talabat.Application.AdminOverview;
 using Talabat.Application.Fulfillment;
 using Talabat.Application.RecordEntries;
 using Talabat.Domain.Interfaces;
@@ -53,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IRecordEntryRepository, RecordEntryRepository>();
         services.AddScoped<IRecordQueries, RecordQueries>();
         services.AddScoped<IAdminOrderQueries, AdminOrderQueries>();
+        services.AddScoped<IAdminOverviewQueries, AdminOverviewQueries>();
 
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IRestaurantLocalTimeProvider, RestaurantLocalTimeProvider>();
