@@ -13,6 +13,25 @@ public sealed class OrderRepository : IOrderRepository
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
     }
 
+    public async Task<bool> LockAsync(int orderId, CancellationToken cancellationToken = default)
+    {
+        if (_dbContext.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("An order can be locked only inside a transaction.");
+        }
+
+        // An order's row never changes after checkout, and a foreign-key check needs only a shared lock, which this one
+        // lets through. So nobody but another caller of this method waits: not the kitchen, the Delivery Agent or an
+        // Admin's action.
+        var found = await _dbContext.Database
+            .SqlQuery<int>($"""
+                SELECT [Id] AS [Value] FROM [Orders] WITH (UPDLOCK, ROWLOCK)
+                WHERE [Id] = {orderId} AND [IsDeleted] = 0
+                """)
+            .ToListAsync(cancellationToken);
+        return found.Count > 0;
+    }
+
     public Task<Order?> GetByIdAsync(
         int orderId,
         CancellationToken cancellationToken = default)

@@ -59,6 +59,30 @@ public sealed class HandlingRaceTests : IClassFixture<AdminWebApplicationFactory
             (await nadia.ReadRecordAsync($"orderId={orderId}")).Select(entry => entry.Action));
     }
 
+    // Handling is a sign, not a lock: a take that has not finished holds up no Admin's action.
+    [Fact]
+    public async Task An_admins_action_is_not_held_up_by_a_take_in_progress()
+    {
+        var (_, nadia) = await AdminAsync("Nadia Adel");
+        var (_, omar) = await AdminAsync("Omar Samir");
+        var orderId = await UnansweredOrderAsync();
+        await omar.AssertOkAsync($"/api/orders/{orderId}/accept");
+        // A slow kitchen from 30.
+        MoveClockTo(minute: 35);
+
+        var hold = _factory.SaveGate.HoldNextSaveBeforeCommit();
+        var take = TakeAsync(nadia, orderId, takeOverFromId: null);
+        await hold.Reached;
+        using var started = await omar.PostAsync($"/api/orders/{orderId}/start-preparing", null)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(take.IsCompleted);
+        hold.Release();
+
+        Assert.Equal(HttpStatusCode.OK, started.StatusCode);
+        using var taken = await take;
+        Assert.Equal(HttpStatusCode.OK, taken.StatusCode);
+    }
+
     // The first one wins, and the second one is told the winner's name.
     private async Task RaceAsync(int orderId, HttpClient first, HttpClient second, int? takeOverFromId)
     {

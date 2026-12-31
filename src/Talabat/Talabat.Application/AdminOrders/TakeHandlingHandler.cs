@@ -54,7 +54,8 @@ public sealed class TakeHandlingHandler
         TakeHandlingCommand command,
         CancellationToken cancellationToken)
     {
-        if (await _orders.GetByIdAsync(command.OrderId, cancellationToken) is null)
+        // Another take of this order waits here, so it reads what this one has written.
+        if (!await _orders.LockAsync(command.OrderId, cancellationToken))
         {
             return UseCaseResult<TakenHandling>.Failure(
                 DomainExceptionMapper.NotFound(ApplicationErrorCodes.OrderNotFound, "Order was not found."));
