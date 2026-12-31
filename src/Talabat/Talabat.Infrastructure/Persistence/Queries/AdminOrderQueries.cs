@@ -4,8 +4,6 @@ using Talabat.Application.Common.Paging;
 using Talabat.Application.Ordering.Status;
 using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.Ordering;
-using Talabat.Domain.Aggregates.RestaurantOperations;
-using Talabat.Domain.Aggregates.Users;
 
 namespace Talabat.Infrastructure.Persistence.Queries;
 
@@ -71,7 +69,7 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
 
     public async Task<AdminOrderDetails?> GetAsync(int orderId, CancellationToken cancellationToken = default)
     {
-        var row = await Orders()
+        var row = await OrderRow.All(_dbContext)
             .Where(row => row.Order.Id == orderId)
             .Select(row => new
             {
@@ -83,7 +81,7 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
                 CustomerEmail = row.Customer.Email,
                 row.Order.RestaurantId,
                 row.Order.RestaurantName,
-                // The restaurant and its owner are read past the soft-delete filter too (see Orders).
+                // The restaurant and its owner are read past the soft-delete filter too (see OrderRow.All).
                 KitchenPhone = _dbContext.Users
                     .Where(owner => _dbContext.Restaurants.Any(restaurant =>
                         restaurant.Id == row.Order.RestaurantId && restaurant.OwnerId == owner.Id))
@@ -166,7 +164,7 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
 
     private IQueryable<OrderRow> Matching(AdminOrderFilter filter)
     {
-        var orders = Orders();
+        var orders = OrderRow.All(_dbContext);
 
         if (filter.Status is { } status)
         {
@@ -197,37 +195,5 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
         }
 
         return orders;
-    }
-
-    // One row per order: the order, its fulfillment (one per order), its customer and, left joined, its delivery (none
-    // before acceptance) and that delivery's agent (none before a claim). Each read selects only the columns it shows.
-    // People are read past the soft-delete filter: a deleted account does not undo an order. EF's IgnoreQueryFilters
-    // is query-wide, so the filter is restated by hand for the order, its fulfillment and its delivery.
-    private IQueryable<OrderRow> Orders() =>
-        from fulfillment in _dbContext.OrderFulfillments.IgnoreQueryFilters().AsNoTracking()
-        where !fulfillment.IsDeleted
-        join order in _dbContext.Orders.Where(order => !order.IsDeleted) on fulfillment.OrderId equals order.Id
-        join customer in _dbContext.Users on order.CustomerId equals customer.Id
-        join delivery in _dbContext.Deliveries.Where(delivery => !delivery.IsDeleted)
-            on order.Id equals delivery.OrderId into deliveries
-        from delivery in deliveries.DefaultIfEmpty()
-        join agent in _dbContext.Users on delivery!.AssignedAgentId equals (int?)agent.Id into agents
-        from agent in agents.DefaultIfEmpty()
-        select new OrderRow
-        {
-            Fulfillment = fulfillment,
-            Order = order,
-            Customer = customer,
-            Delivery = delivery,
-            Agent = agent
-        };
-
-    private sealed class OrderRow
-    {
-        public required OrderFulfillment Fulfillment { get; init; }
-        public required Order Order { get; init; }
-        public required User Customer { get; init; }
-        public Delivery? Delivery { get; init; }
-        public User? Agent { get; init; }
     }
 }

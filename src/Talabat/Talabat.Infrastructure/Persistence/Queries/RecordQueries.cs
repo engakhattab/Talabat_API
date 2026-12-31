@@ -5,7 +5,9 @@ using Talabat.Domain.Aggregates.RecordEntries;
 
 namespace Talabat.Infrastructure.Persistence.Queries;
 
-/// <summary>EF Core read side of the Record: an <c>AsNoTracking</c> projection, paged in SQL.</summary>
+/// <summary>
+/// EF Core read side of the Record: <c>AsNoTracking</c> projections, a page of all of it or everything about one order.
+/// </summary>
 public sealed class RecordQueries : IRecordQueries
 {
     private readonly TalabatDbContext _dbContext;
