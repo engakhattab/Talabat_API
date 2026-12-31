@@ -83,24 +83,31 @@ public sealed class StuckOrderDomainServiceTests
     }
 
     // The answer is one StuckOrder or none, so two problems can't be said. What is left to prove is that every pair gets
-    // an answer, also one whose times are missing because no lifecycle allows it.
+    // an answer, also one no lifecycle allows.
     [Fact]
-    public void Every_fulfillment_and_delivery_pair_gets_at_most_one_problem_even_without_its_times()
+    public void Every_fulfillment_and_delivery_pair_gets_an_answer()
     {
-        var pairs = (
-            from fulfillment in Enum.GetValues<OrderFulfillmentStatus>()
-            from delivery in Enum.GetValues<DeliveryStatus>().Cast<DeliveryStatus?>().Prepend(null)
-            select (fulfillment, delivery)).ToList();
+        Assert.Equal(63, EveryPair.Count);
+        Assert.All(EveryPair, pair =>
+            Assert.Null(Record.Exception(() => Service.Find(Order(pair.Fulfillment, pair.Delivery), At(0).AddDays(1)))));
+    }
 
-        Assert.Equal(63, pairs.Count);
-        Assert.All(pairs, pair =>
+    // An unanswered order needs only the two times that every order has.
+    [Fact]
+    public void An_order_without_the_time_its_step_started_has_no_problem()
+    {
+        Assert.All(EveryPair.Where(pair => pair.Fulfillment != OrderFulfillmentStatus.AwaitingRestaurant), pair =>
         {
-            var bare = new StuckOrderFacts
+            var order = new StuckOrderFacts
             {
-                OrderId = OrderId, Fulfillment = pair.fulfillment, Delivery = pair.delivery
+                OrderId = OrderId,
+                Fulfillment = pair.Fulfillment,
+                Delivery = pair.Delivery,
+                PlacedAt = At(0),
+                AcceptanceDeadline = At(10)
             };
-            Assert.Null(Record.Exception(() => Service.Find(bare, At(0))));
-            Assert.Null(Record.Exception(() => Service.Find(Order(pair.fulfillment, pair.delivery), At(0).AddDays(1))));
+
+            Assert.Null(Service.Find(order, At(0).AddDays(1)));
         });
     }
 
@@ -185,6 +192,11 @@ public sealed class StuckOrderDomainServiceTests
         Assert.Null(service.Find(order, moment.AddTicks(-1)));
         Assert.Equal(moment, service.Find(order, moment)?.BeganAt);
     }
+
+    private static readonly IReadOnlyList<(OrderFulfillmentStatus Fulfillment, DeliveryStatus? Delivery)> EveryPair = (
+        from fulfillment in Enum.GetValues<OrderFulfillmentStatus>()
+        from delivery in Enum.GetValues<DeliveryStatus>().Cast<DeliveryStatus?>().Prepend(null)
+        select (fulfillment, delivery)).ToList();
 
     private static StuckOrderFacts OrderWith(StuckOrderProblem problem) => problem switch
     {
