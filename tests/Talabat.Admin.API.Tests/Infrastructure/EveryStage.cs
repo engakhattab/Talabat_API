@@ -62,7 +62,7 @@ public sealed class EveryStage : IAsyncLifetime
         await StepAsync(() => Factory.DeliverAsync(order, agent));
 
         (order, agent) = await ArrangeAsync(
-            admin, "Failed", minute: 13, ready: true, claim: true, arrive: true, pickUp: true);
+            admin, "Failed", minute: 13, ready: true, claim: true, arrive: true, pickUp: true, sameAgentAs: "Delivered");
         await StepAsync(() => Factory.FailAsync(order, agent));
 
         id = await PlaceAsync(minute: 14, restaurantId: 2);
@@ -92,7 +92,8 @@ public sealed class EveryStage : IAsyncLifetime
         bool ready = false,
         bool claim = false,
         bool arrive = false,
-        bool pickUp = false)
+        bool pickUp = false,
+        string? sameAgentAs = null)
     {
         var id = await PlaceAsync(minute, restaurantId);
         await AcceptAsync(admin, id);
@@ -112,8 +113,10 @@ public sealed class EveryStage : IAsyncLifetime
             return (id, 0);
         }
 
-        var agentName = $"Agent {name}";
-        var agentId = await Factory.CreateAvailableAgentAsync(agentName);
+        var agentName = $"Agent {sameAgentAs ?? name}";
+        var agentId = sameAgentAs is null
+            ? await Factory.CreateAvailableAgentAsync(agentName)
+            : Orders[sameAgentAs].AgentId!.Value;
         await StepAsync(() => Factory.ClaimAsync(id, agentId));
         if (arrive)
         {

@@ -5,6 +5,8 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
+using Talabat.Application.Fulfillment;
+using Talabat.Application.Fulfillment.CancelOrder;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Infrastructure.Persistence;
 
@@ -171,6 +173,25 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
     }
 
     [Fact]
+    public async Task An_order_the_restaurant_cancelled_shows_that_and_its_reason()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+        MoveClockTo(minute: 1);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        MoveClockTo(minute: 9);
+        await _factory.RunAsync<CancelFulfillmentHandler, CancelledFulfillment>(
+            handler => handler.Handle(new CancelFulfillmentCommand(
+                orderId, new FulfillmentActor.Restaurant(1), FulfillmentReasonCode.KitchenIssue, "The oven broke")));
+
+        var order = await GetOrderAsync(orderId);
+
+        Assert.Equal("Cancelled", order.GetProperty("status").GetString());
+        AssertEnded(order, "Restaurant", "KitchenIssue", "The oven broke");
+        AssertJson(Kitchen("Cancelled", placedAt: 0, acceptedAt: 1, cancelledAt: 9), order.GetProperty("kitchen"));
+    }
+
+    [Fact]
     public async Task A_failed_delivery_shows_the_agents_reason_and_note()
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
@@ -255,15 +276,7 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
     public async Task Reading_an_order_needs_admin_access()
     {
         var url = $"/api/orders/{await _factory.PlaceOrderAsync()}";
-        using var anonymous = _factory.CreateClient();
-        using var wrongScope = _factory.CreateClientFor(_factory.AdminUserId, "Admin", "delivery.api");
-        using var wrongRole = _factory.CreateClientFor(_factory.AdminUserId, "Customer");
-        using var revoked = _factory.CreateClientFor(_factory.NonAdminUserId, "Admin");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await wrongScope.GetAsync(url)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await wrongRole.GetAsync(url)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await revoked.GetAsync(url)).StatusCode);
+        await _factory.AssertOnlyAdminsCanGetAsync(url);
     }
 
     private static object Kitchen(

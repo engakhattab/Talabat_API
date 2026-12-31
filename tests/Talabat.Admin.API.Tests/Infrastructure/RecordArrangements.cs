@@ -5,11 +5,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Talabat.Domain.Aggregates.Ordering;
-using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.DomainServices.DeliveryManagement;
-using Talabat.Domain.ValueObjects;
 using Talabat.Infrastructure.Persistence;
 
 namespace Talabat.Admin.API.Tests.Infrastructure;
@@ -109,26 +106,9 @@ public static class RecordArrangements
         return applicant.Id;
     }
 
-    /// <summary>An order awaiting the restaurant, placed at the clock's time.</summary>
-    public static async Task<int> PlaceOrderAsync(this AdminWebApplicationFactory factory, int restaurantId = 1)
-    {
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-        var placedAt = factory.Clock.UtcNow;
-        var order = Order.CreateFromCheckout(
-            factory.NonAdminUserId,
-            restaurantId,
-            restaurantName: restaurantId == 1 ? "Cairo Grill" : "Nile Pizza",
-            [new CheckoutItemSnapshot(101, "Seeded item", new Money(50m), 1)],
-            new DeliveryAddressSnapshot("Street", "Cairo", "10"),
-            placedAt);
-        db.Orders.Add(order);
-        await db.SaveChangesAsync();
-        db.OrderFulfillments.Add(
-            new OrderFulfillment(order.Id, order.RestaurantId, placedAt, TimeSpan.FromMinutes(10)));
-        await db.SaveChangesAsync();
-        return order.Id;
-    }
+    /// <summary>An order of one dish awaiting the restaurant, placed at the clock's time.</summary>
+    public static Task<int> PlaceOrderAsync(this AdminWebApplicationFactory factory, int restaurantId = 1) =>
+        factory.PlaceOrderAsync(factory.NonAdminUserId, restaurantId, [(101, "Seeded item", 50m, 1)]);
 
     /// <summary>Gives the order's delivery to the agent without a use case, so no claim is recorded.</summary>
     public static async Task ClaimWithoutRecordingAsync(

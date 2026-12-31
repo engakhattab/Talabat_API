@@ -103,18 +103,26 @@ public static class OrderArrangements
             handler => handler.Handle(new CancelOrderCommand(customerId, orderId, reasonCode, note)));
 
     /// <summary>An order of restaurant 1 awaiting it, with these dishes, placed at the clock's time.</summary>
-    public static async Task<int> PlaceOrderForAsync(
+    public static Task<int> PlaceOrderForAsync(
         this AdminWebApplicationFactory factory,
         int customerId,
-        params (int ProductId, string Name, decimal UnitPrice, int Quantity)[] dishes)
+        params (int ProductId, string Name, decimal UnitPrice, int Quantity)[] dishes) =>
+        factory.PlaceOrderAsync(customerId, restaurantId: 1, dishes);
+
+    /// <summary>An order awaiting its restaurant, placed at the clock's time.</summary>
+    public static async Task<int> PlaceOrderAsync(
+        this AdminWebApplicationFactory factory,
+        int customerId,
+        int restaurantId,
+        IEnumerable<(int ProductId, string Name, decimal UnitPrice, int Quantity)> dishes)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
         var placedAt = factory.Clock.UtcNow;
         var order = Order.CreateFromCheckout(
             customerId,
-            restaurantId: 1,
-            restaurantName: "Cairo Grill",
+            restaurantId,
+            restaurantName: restaurantId == 1 ? "Cairo Grill" : "Nile Pizza",
             dishes.Select(dish =>
                 new CheckoutItemSnapshot(dish.ProductId, dish.Name, new Money(dish.UnitPrice), dish.Quantity)),
             new DeliveryAddressSnapshot("9 Nile Street", "Giza", "12B", "3"),

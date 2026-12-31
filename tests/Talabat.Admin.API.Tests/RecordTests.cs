@@ -344,15 +344,7 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task Reading_the_record_needs_admin_access()
     {
-        using var anonymous = _factory.CreateClient();
-        using var wrongScope = _factory.CreateClientFor(_factory.AdminUserId, "Admin", "delivery.api");
-        using var wrongRole = _factory.CreateClientFor(_factory.AdminUserId, "Customer");
-        using var revoked = _factory.CreateClientFor(_factory.NonAdminUserId, "Admin");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/record")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await wrongScope.GetAsync("/api/record")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await wrongRole.GetAsync("/api/record")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await revoked.GetAsync("/api/record")).StatusCode);
+        await _factory.AssertOnlyAdminsCanGetAsync("/api/record");
     }
 
     private static string ApplicationUrl(int userId, string action) =>

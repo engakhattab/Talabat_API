@@ -9,7 +9,10 @@ using Talabat.Infrastructure.Persistence;
 
 namespace Talabat.Admin.API.Tests;
 
-/// <summary>P8-T3: a deleted account does not undo an order; a deleted order is gone from the Admin's reads.</summary>
+/// <summary>
+/// P8-T3: a deleted account does not undo an order, and a deleted order is gone from the Admin's reads. The reads switch
+/// the soft-delete filter off for people and state it by hand for the rest, so each part is deleted here on its own.
+/// </summary>
 public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory>
 {
     private readonly AdminWebApplicationFactory _factory;
@@ -21,39 +24,78 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
     }
 
     [Fact]
-    public async Task A_deleted_customer_is_still_named_and_a_deleted_order_is_neither_listed_nor_found()
+    public async Task A_deleted_customer_and_a_deleted_agent_are_still_named()
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
         var customerId = await _factory.CreateCustomerAsync("Gone Customer");
-        var keptId = await _factory.PlaceOrderAsync();
-        var deletedId = await _factory.PlaceOrderAsync();
+        var agentId = await _factory.CreateAvailableAgentAsync("Gone Agent");
+        var orderId = await _factory.PlaceOrderForAsync(customerId, (101, "Mixed Grill Plate", 185m, 1));
+        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        await _factory.ClaimAsync(orderId, agentId);
         using (var scope = _factory.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
-            var kept = await db.Orders.SingleAsync(order => order.Id == keptId);
-            db.Entry(kept).Property(order => order.CustomerId).CurrentValue = customerId;
-            var deleted = await db.Orders.SingleAsync(order => order.Id == deletedId);
-            db.Entry(deleted).Property(order => order.IsDeleted).CurrentValue = true;
-            await db.SaveChangesAsync();
-
             var capabilities = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
             Assert.True((await capabilities.SoftDeleteUserAsync(customerId, "test")).IsSuccess);
+            Assert.True((await capabilities.SoftDeleteUserAsync(agentId, "test")).IsSuccess);
         }
 
-        var page = await admin.GetJsonAsync("/api/orders?pageSize=50");
+        var row = Assert.Single(await RowsAsync(admin, orderId));
+        var details = await admin.GetJsonAsync($"/api/orders/{orderId}");
 
-        var row = Assert.Single(page.GetProperty("items").EnumerateArray());
-        Assert.Equal(
-            (keptId, "Gone Customer"),
-            (row.GetProperty("id").GetInt32(), row.GetProperty("customerName").GetString()));
-        Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
-
-        var details = await admin.GetJsonAsync($"/api/orders/{keptId}");
+        Assert.Equal("Gone Customer", row.GetProperty("customerName").GetString());
+        Assert.Equal("Gone Agent", row.GetProperty("agentName").GetString());
         Assert.Equal("Gone Customer", details.GetProperty("customer").GetProperty("fullName").GetString());
+        Assert.Equal("Gone Agent", details.GetProperty("agent").GetProperty("fullName").GetString());
+    }
 
-        using var gone = await admin.GetAsync($"/api/orders/{deletedId}");
+    [Theory]
+    [InlineData("Orders", "Id")]
+    [InlineData("OrderFulfillments", "OrderId")]
+    public async Task A_deleted_order_is_neither_listed_nor_found(string table, string orderIdColumn)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+        Assert.Single(await RowsAsync(admin, orderId));
+
+        await MarkDeletedAsync(table, orderIdColumn, orderId);
+
+        Assert.Empty(await RowsAsync(admin, orderId));
+        using var gone = await admin.GetAsync($"/api/orders/{orderId}");
         Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
         var problem = await gone.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("OrderNotFound", problem.GetProperty("errorCode").GetString());
+    }
+
+    [Fact]
+    public async Task A_deleted_delivery_is_not_shown()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        var orderId = await _factory.PlaceOrderAsync();
+        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        await _factory.ClaimAsync(orderId, agentId);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/cancel", new { reasonCode = "CustomerRequested" });
+
+        await MarkDeletedAsync("Deliveries", "OrderId", orderId);
+
+        var details = await admin.GetJsonAsync($"/api/orders/{orderId}");
+        Assert.Equal(JsonValueKind.Null, details.GetProperty("delivery").ValueKind);
+        Assert.Equal(JsonValueKind.Null, details.GetProperty("agent").ValueKind);
+        var row = Assert.Single(await RowsAsync(admin, orderId));
+        Assert.Equal(JsonValueKind.Null, row.GetProperty("agentId").ValueKind);
+    }
+
+    private static async Task<IReadOnlyList<JsonElement>> RowsAsync(HttpClient admin, int orderId) =>
+        (await admin.GetJsonAsync("/api/orders?pageSize=50")).GetProperty("items").EnumerateArray()
+            .Where(row => row.GetProperty("id").GetInt32() == orderId)
+            .ToList();
+
+    // No use case deletes these rows, so the test writes the flag itself.
+    private async Task MarkDeletedAsync(string table, string orderIdColumn, int orderId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TalabatDbContext>();
+        var sql = $"UPDATE [{table}] SET [IsDeleted] = 1 WHERE [{orderIdColumn}] = {{0}}";
+        Assert.Equal(1, await db.Database.ExecuteSqlRawAsync(sql, orderId));
     }
 }

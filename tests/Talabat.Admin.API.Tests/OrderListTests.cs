@@ -110,7 +110,7 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
 
         // Released AcceptedWaiting, then claimed AcceptedClaimed.
         Assert.Equal(["AcceptedClaimed"], Names(await ListAsync($"agentId={_stages.ReleasingAgentId}")));
-        Assert.Equal(["Delivered"], Names(await ListAsync($"agentId={delivered.AgentId}")));
+        Assert.Equal(["Failed", "Delivered"], Names(await ListAsync($"agentId={delivered.AgentId}")));
         // The delivery keeps the agent of a cancelled order (Delivery.CancelAssigned).
         Assert.Equal(["CancelledAfterAccept"], Names(await ListAsync($"agentId={cancelled.AgentId}")));
     }
@@ -127,18 +127,31 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
         Assert.Equal(expected, Names(await ListAsync($"{filter}&pageSize=50")));
     }
 
-    [Fact]
-    public async Task Filters_narrow_each_other_and_the_total_counts_every_page()
+    /// <summary>In each row, leaving out any one of the filters would list more orders.</summary>
+    [Theory]
+    [InlineData("status=ReadyForPickup&restaurantId=1&from=2026-12-30T10:08:00Z", new[] { "ReadyArrived" })]
+    [InlineData("status=ReadyForPickup&restaurantId=1&to=2026-12-30T10:09:00Z", new[] { "ReadyWaiting" })]
+    [InlineData("agentId={agent}&restaurantId=1", new[] { "Failed" })]
+    [InlineData("agentId={agent}&to=2026-12-30T10:13:00Z", new[] { "Delivered" })]
+    [InlineData("agentId={agent}&status=Accepted", new string[0])]
+    public async Task Filters_narrow_each_other(string filter, string[] expected)
     {
-        var narrowed = await ListAsync(
-            "status=ReadyForPickup&restaurantId=1&from=2026-12-30T10:08:00Z&to=2026-12-30T10:10:00Z");
-        var firstOfTwo = await ListAsync("status=Cancelled&restaurantId=1&pageSize=1");
-        var otherAgent = await ListAsync($"agentId={_stages.ReleasingAgentId}&status=Delivered");
+        // The agent of two orders: Delivered at restaurant 2, then Failed at restaurant 1.
+        var agentId = _stages.Orders["Delivered"].AgentId;
 
-        Assert.Equal(["ReadyArrived"], Names(narrowed));
+        var page = await ListAsync(filter.Replace("{agent}", agentId.ToString()));
+
+        Assert.Equal(expected, Names(page));
+        Assert.Equal(expected.Length, page.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_total_of_a_filtered_list_counts_every_page()
+    {
+        var firstOfTwo = await ListAsync("status=Cancelled&restaurantId=1&pageSize=1");
+
         Assert.Equal(["CancelledAfterAccept"], Names(firstOfTwo));
         Assert.Equal((1, 1, 2), Paging(firstOfTwo));
-        Assert.Empty(Names(otherAgent));
     }
 
     [Theory]
@@ -200,15 +213,7 @@ public sealed class OrderListTests : IClassFixture<EveryStage>
     [Fact]
     public async Task Listing_orders_needs_admin_access()
     {
-        using var anonymous = _stages.Factory.CreateClient();
-        using var wrongScope = _stages.Factory.CreateClientFor(_stages.AdminId, "Admin", "delivery.api");
-        using var wrongRole = _stages.Factory.CreateClientFor(_stages.AdminId, "Customer");
-        using var revoked = _stages.Factory.CreateClientFor(_stages.Factory.NonAdminUserId, "Admin");
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/orders")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await wrongScope.GetAsync("/api/orders")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await wrongRole.GetAsync("/api/orders")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await revoked.GetAsync("/api/orders")).StatusCode);
+        await _stages.Factory.AssertOnlyAdminsCanGetAsync("/api/orders");
     }
 
     private async Task<JsonElement> ListAsync(string query)
