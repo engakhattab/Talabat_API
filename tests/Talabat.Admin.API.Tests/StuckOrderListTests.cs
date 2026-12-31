@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using Talabat.Admin.API.Tests.Infrastructure;
 
@@ -145,6 +147,77 @@ public sealed class StuckOrderListTests : IClassFixture<EveryStage>
     public async Task Listing_stuck_orders_needs_admin_access()
     {
         await _stages.Factory.AssertOnlyAdminsCanGetAsync("/api/orders/stuck");
+    }
+
+    [Fact]
+    public async Task The_orders_list_filtered_to_stuck_has_exactly_the_stuck_orders_and_the_others_the_rest()
+    {
+        // 11:40: eight orders are stuck, and the rest are ended or still within their limit.
+        _stages.Factory.Clock.Set(new DateTime(2026, 12, 30, 11, 40, 0, DateTimeKind.Utc));
+
+        var stuck = await OrdersAsync("stuck=true&pageSize=50");
+        var others = await OrdersAsync("stuck=false&pageSize=50");
+
+        // Newest placed first, as the list always is.
+        Assert.Equal(
+            ["ReadyArrived", "ReadyClaimed", "ReadyWaiting", "PreparingWaiting", "AcceptedArrived", "AcceptedClaimed",
+                "AcceptedWaiting", "Placed"],
+            Names(stuck));
+        Assert.Equal(
+            ["CancelledAfterAccept", "CancelledEarly", "Rejected", "Failed", "Delivered", "OutForDelivery", "PickedUp",
+                "PreparingArrived", "PreparingClaimed"],
+            Names(others));
+        Assert.Equal((1, 50, 8), Paging(stuck));
+        Assert.Equal((1, 50, 9), Paging(others));
+        Assert.Equal(
+            Names(await ListAsync("pageSize=50")).Order(StringComparer.Ordinal),
+            Names(stuck).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("stuck=true&status=Preparing", new[] { "PreparingWaiting" })]
+    [InlineData("stuck=false&status=Preparing", new[] { "PreparingArrived", "PreparingClaimed" })]
+    [InlineData("stuck=true&restaurantId=2", new[] { "ReadyClaimed", "Placed" })]
+    [InlineData("stuck=false&restaurantId=2", new[] { "Rejected", "Delivered" })]
+    [InlineData("stuck=true&agentId={releaser}", new[] { "AcceptedClaimed" })]
+    [InlineData("stuck=false&agentId={releaser}", new string[0])]
+    public async Task The_stuck_filter_combines_with_the_others(string filter, string[] expected)
+    {
+        _stages.Factory.Clock.Set(new DateTime(2026, 12, 30, 11, 40, 0, DateTimeKind.Utc));
+
+        var page = await OrdersAsync(filter.Replace("{releaser}", _stages.ReleasingAgentId.ToString()));
+
+        Assert.Equal(expected, Names(page));
+        Assert.Equal(expected.Length, page.GetProperty("totalCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_filtered_list_of_stuck_orders_is_paged_with_the_total_of_every_page()
+    {
+        _stages.Factory.Clock.Set(new DateTime(2026, 12, 30, 11, 40, 0, DateTimeKind.Utc));
+
+        var second = await OrdersAsync("stuck=true&page=2&pageSize=3");
+
+        Assert.Equal(["PreparingWaiting", "AcceptedArrived", "AcceptedClaimed"], Names(second));
+        Assert.Equal((2, 3, 8), Paging(second));
+    }
+
+    [Fact]
+    public async Task An_unreadable_stuck_filter_is_refused()
+    {
+        using var admin = _stages.Factory.CreateClientFor(_stages.AdminId);
+
+        using var response = await admin.GetAsync("/api/orders?stuck=maybe");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("ValidationFailed", problem.GetProperty("errorCode").GetString());
+    }
+
+    private async Task<JsonElement> OrdersAsync(string query)
+    {
+        using var admin = _stages.Factory.CreateClientFor(_stages.AdminId);
+        return await admin.GetJsonAsync($"/api/orders?{query}");
     }
 
     private async Task<JsonElement> ListAsync(string query)
