@@ -130,6 +130,48 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
         }
     }
 
+    [Theory]
+    [InlineData("Orders", "Id")]
+    [InlineData("OrderFulfillments", "OrderId")]
+    public async Task A_deleted_order_is_not_counted_as_moving(string table, string orderIdColumn)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var orderId = await _factory.PlaceOrderAsync();
+        var placed = await MovingAsync(admin, "placed");
+
+        await MarkDeletedAsync(table, orderIdColumn, orderId);
+
+        Assert.Equal(placed - 1, await MovingAsync(admin, "placed"));
+    }
+
+    [Fact]
+    public async Task An_order_whose_delivery_is_deleted_is_not_counted_on_the_way()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var agentId = await _factory.CreateAvailableAgentAsync();
+        var orderId = await _factory.PlaceOrderAsync();
+        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        await _factory.ClaimAsync(orderId, agentId);
+        await admin.AssertOkAsync($"/api/orders/{orderId}/start-preparing");
+        await admin.AssertOkAsync($"/api/orders/{orderId}/mark-ready");
+        await _factory.ArriveAsync(orderId, agentId);
+        await _factory.PickUpAsync(orderId, agentId);
+        var onTheWay = await MovingAsync(admin, "onTheWay");
+
+        await MarkDeletedAsync("Deliveries", "OrderId", orderId);
+        try
+        {
+            Assert.Equal(onTheWay - 1, await MovingAsync(admin, "onTheWay"));
+        }
+        finally
+        {
+            await MarkDeletedAsync("Deliveries", "OrderId", orderId, deleted: false);
+        }
+    }
+
+    private static async Task<int> MovingAsync(HttpClient admin, string status) =>
+        (await admin.GetJsonAsync("/api/overview")).GetProperty("ordersMoving").GetProperty(status).GetInt32();
+
     private static async Task<(bool Listed, int Total)> StuckAsync(HttpClient admin, int orderId)
     {
         var page = await admin.GetJsonAsync("/api/orders/stuck?pageSize=50");
