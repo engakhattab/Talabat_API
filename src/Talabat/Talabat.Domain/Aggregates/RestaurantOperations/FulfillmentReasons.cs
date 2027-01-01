@@ -1,3 +1,4 @@
+using Talabat.Domain.Common;
 using Talabat.Domain.Exceptions;
 
 namespace Talabat.Domain.Aggregates.RestaurantOperations;
@@ -61,18 +62,10 @@ internal static class FulfillmentReasons
             throw new ReasonCodeNotAllowedException(code);
         }
 
-        var trimmedNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        var validNote = Guard.OptionalNote(note, MaxNoteLength);
 
-        if (reasonCode == FulfillmentReasonCode.Other && trimmedNote is null)
-        {
-            throw new ReasonNoteRequiredException();
-        }
-
-        if (trimmedNote is { Length: > MaxNoteLength })
-        {
-            throw new ReasonNoteTooLongException(MaxNoteLength);
-        }
-
-        return trimmedNote;
+        return reasonCode == FulfillmentReasonCode.Other && validNote is null
+            ? throw new ReasonNoteRequiredException()
+            : validNote;
     }
 }
