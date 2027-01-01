@@ -1,4 +1,5 @@
 using Talabat.Domain.Aggregates.DeliveryManagement;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
 using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.Exceptions;
@@ -84,6 +85,33 @@ public sealed class DeliveryDeliverForAgentTests
             () => _service.CompleteDelivery(delivery, agent, Now));
 
         AssertUnchanged(delivery, agent, DeliveryStatus.PickedUp);
+    }
+
+    // The agent of a delivery that is over is free again. The answer is about the delivery, not about them.
+    [Theory]
+    [InlineData("complete")]
+    [InlineData("complete for the agent")]
+    [InlineData("fail")]
+    [InlineData("release")]
+    public void Acting_on_a_delivery_that_is_over_says_it_is_over(string action)
+    {
+        var (delivery, agent) = DeliveryAt(DeliveryStatus.OutForDelivery);
+        _service.CompleteDelivery(delivery, agent, CreatedAt.AddMinutes(5));
+
+        Action act = action switch
+        {
+            "complete" => () => _service.CompleteDelivery(delivery, agent, Now),
+            "complete for the agent" => () => _service.CompleteDeliveryForAgent(delivery, agent, Now),
+            "fail" => () => _service.FailDelivery(
+                delivery, agent, FulfillmentReasonCode.CustomerUnreachable, note: null, Now),
+            _ => () => _service.ReleaseDelivery(delivery, agent, Now)
+        };
+
+        Assert.Throws<DeliveryTerminalStateException>(act);
+
+        Assert.Equal(
+            (DeliveryStatus.Delivered, (DateTime?)CreatedAt.AddMinutes(5)), (delivery.Status, delivery.DeliveredAt));
+        Assert.Equal(DeliveryAgentStatus.Available, agent.DeliveryAgentStatus);
     }
 
     private static void AssertUnchanged(Delivery delivery, User agent, DeliveryStatus status)

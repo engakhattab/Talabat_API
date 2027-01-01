@@ -177,6 +177,68 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
         Assert.Empty(await admin.ReadRecordAsync($"orderId={orderId}"));
     }
 
+    // The Admin's screen still shows the delivery as on the way. Cancelled before a claim, it never had an agent.
+    [Theory]
+    [InlineData("fail-delivery", "delivered")]
+    [InlineData("deliver", "delivered")]
+    [InlineData("fail-delivery", "failed")]
+    [InlineData("deliver", "failed")]
+    [InlineData("fail-delivery", "cancelled")]
+    [InlineData("deliver", "cancelled")]
+    [InlineData("fail-delivery", "cancelled unclaimed")]
+    [InlineData("deliver", "cancelled unclaimed")]
+    public async Task A_delivery_that_is_over_is_refused_as_over(string action, string how)
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        int orderId;
+        if (how == "cancelled unclaimed")
+        {
+            orderId = await _factory.PlaceOrderAsync();
+            await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        }
+        else
+        {
+            (orderId, var agentId) = await _factory.OrderOnTheWayAsync(
+                how == "cancelled" ? DeliveryStatus.Assigned : DeliveryStatus.OutForDelivery);
+            if (how == "delivered")
+            {
+                await _factory.DeliverAsync(orderId, agentId);
+            }
+            else if (how == "failed")
+            {
+                await _factory.FailAsync(orderId, agentId);
+            }
+        }
+
+        if (how.StartsWith("cancelled", StringComparison.Ordinal))
+        {
+            await admin.AssertOkAsync($"/api/orders/{orderId}/cancel", new { reasonCode = "CustomerRequested" });
+        }
+
+        await AssertRefusedAsync(
+            admin, orderId, action, Body(action), HttpStatusCode.Conflict, "DeliveryTerminalStateException");
+    }
+
+    [Theory]
+    [InlineData("fail-delivery")]
+    [InlineData("deliver")]
+    public async Task An_agent_who_carries_another_order_by_now_keeps_it(string action)
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(DeliveryStatus.OutForDelivery);
+        await _factory.DeliverAsync(orderId, agentId);
+        var otherOrderId = await _factory.PlaceOrderAsync();
+        await admin.AssertOkAsync($"/api/orders/{otherOrderId}/accept");
+        await _factory.ClaimAsync(otherOrderId, agentId);
+        var other = await DeliveryTextAsync(admin, otherOrderId);
+
+        await AssertRefusedAsync(
+            admin, orderId, action, Body(action), HttpStatusCode.Conflict, "DeliveryTerminalStateException");
+
+        Assert.Equal(other, await DeliveryTextAsync(admin, otherOrderId));
+        Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(agentId));
+    }
+
     // Refused before anything is looked up, so the unknown order is told the same.
     [Theory]
     [InlineData("fail-delivery", """{"reasonCode":"WrongAddress"}""")]
