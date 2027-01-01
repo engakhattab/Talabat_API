@@ -34,4 +34,7 @@ public sealed class StuckOrderFacts
     public DateTime? PickedUpAt { get; init; }
 
     public DateTime? FailedAt { get; init; }
+
+    /// <summary>When the failure was settled by a Resolution; null while it has none.</summary>
+    public DateTime? ResolvedAt { get; init; }
 }

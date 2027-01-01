@@ -125,7 +125,7 @@ is `Other`. Reject, restaurant cancel and Admin cancel require a code; the custo
 | Customer cancels | `ChangedMind`, `OrderedByMistake`, `Other` |
 | Admin cancels | `CustomerRequested`, `RestaurantRequested`, `RestaurantUnresponsive`, `NoDeliveryAgentAvailable`, `SuspectedFraud`, `Other` |
 | System cancels (Phase 11) | `AcceptanceTimeout` |
-| Delivery agent fails the delivery | `CustomerUnreachable`, `WrongAddress`, `CustomerRefused`, `Other` |
+| Delivery agent, or an Admin for them, fails the delivery | `CustomerUnreachable`, `WrongAddress`, `CustomerRefused`, `Other` |
 
 Customers see the code (and `cancelledBy`) on order details, never the note. Tests:
 `Reason_code_must_belong_to_its_action`, `Other_reason_requires_note`, `Note_longer_than_500_throws`.
@@ -158,16 +158,17 @@ Each one has two times. `waitingSince` is when the step it is waiting at started
 | `AgentNotArrived` | `ReadyForPickup`, delivery `Assigned` | the claim | claim + limit, or ready if later | 15 min | `StuckOrders:AgentNotArrived` |
 | `FoodNotPickedUp` | `ReadyForPickup`, delivery `ArrivedAtRestaurant` | ready or arrival, whichever is later | `waitingSince` + limit | 10 min | `StuckOrders:FoodNotPickedUp` |
 | `DropOffLate` | delivery `PickedUp` or `OutForDelivery` | pickup | pickup + limit | 45 min | `StuckOrders:DropOffLate` |
-| `DeliveryFailed` | delivery `Failed` | the failure | the failure | none | — |
+| `DeliveryFailed` | delivery `Failed`, with no Resolution (BR-DEL-024) | the failure | the failure | none | — |
 
 - An order is stuck from `problemBeganAt`, that moment included. `GET /api/orders/stuck` is ordered by it, oldest first,
   and then by order id. `GET /api/orders` stays newest placed first, also with the `stuck` filter.
 - The last Release comes from the Record, because a Release clears the claim on the delivery.
 - Every limit must be greater than zero, or the host does not start.
 - `StuckOrderDomainService` (Domain) is the only place that decides. `GET /api/orders/stuck` and the `stuck` filter of
-  `GET /api/orders` both ask it. `AdminOrderQueries` first leaves out the orders whose status can't be stuck, so a
-  problem in a new status needs that list changed too. Tests: `StuckOrderDomainServiceTests`, `StuckOrderLimitsTests`,
-  `StuckOrderListTests`, `StuckOrderReleaseTests`.
+  `GET /api/orders` both ask it. `AdminOrderQueries` first leaves out the orders whose status can't be stuck and the
+  failures that have a Resolution, so a problem in a new status needs that list changed too. Tests:
+  `StuckOrderDomainServiceTests`, `StuckOrderLimitsTests`, `StuckOrderListTests`, `StuckOrderReleaseTests`,
+  `ResolutionTests`.
 
 ## Handling
 
@@ -177,7 +178,7 @@ Each one has two times. `waitingSince` is when the step it is waiting at started
 - **Who:** the Admin who last did something to the order while it was stuck. Taking it
   (`POST /api/orders/{id}/handling`) counts, and so does every other Admin action on it.
   An action that itself makes the order stuck doesn't count: the food is marked ready, and the agent should have been
-  there by then.
+  there by then; or a drop-off that wasn't late yet is marked failed.
 - **Until:** the order is no longer stuck, or 15 minutes have passed since that Admin's last step. Exactly 15 minutes
   after it, the name is gone.
 - **Taking someone else's order** is refused with `409 OrderAlreadyHandled` and their name. To take over, the request

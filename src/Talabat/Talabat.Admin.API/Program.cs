@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Talabat.Admin.API.Auth;
 using Talabat.Admin.API.Contracts.DeliveryAgentApplications;
+using Talabat.Admin.API.Contracts.Orders;
 using Talabat.Api.Shared.Auth;
 using Talabat.Api.Shared.Extensions;
 using Talabat.Api.Shared.Middleware;
@@ -22,6 +23,9 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     .ConfigureApiBehaviorOptions(options =>
         options.InvalidModelStateResponseFactory = ValidationProblems.ToBadRequest);
 builder.Services.AddProblemDetails();
+// The requests whose note may be null in the code, so that the domain can refuse it with its own error.
+Type[] requestsThatNeedANote =
+    [typeof(SuspendDeliveryAgentRequest), typeof(FailDeliveryRequest), typeof(DeliverOrderRequest)];
 builder.Services.AddOpenApi(options =>
 {
     options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_0;
@@ -78,8 +82,8 @@ builder.Services.AddOpenApi(options =>
     });
     options.AddSchemaTransformer((schema, context, _) =>
     {
-        // The note may be null in the code, so that the domain can refuse it. A client must always send one.
-        if (context.JsonTypeInfo.Type == typeof(SuspendDeliveryAgentRequest)
+        // A client must always send one.
+        if (requestsThatNeedANote.Contains(context.JsonTypeInfo.Type)
             && schema.Properties?["note"] is OpenApiSchema note)
         {
             note.Type = JsonSchemaType.String;

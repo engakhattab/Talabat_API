@@ -58,6 +58,7 @@ public sealed class OrderDetailsTests : IClassFixture<AdminWebApplicationFactory
                 cancelledBy = (string?)null,
                 reasonCode = (string?)null,
                 reasonNote = (string?)null,
+                resolution = (object?)null,
                 recordEntries = Array.Empty<object>()
             },
             order);

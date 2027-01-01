@@ -26,8 +26,8 @@ public sealed class HandlingRaceTests : IClassFixture<AdminWebApplicationFactory
     [Fact]
     public async Task Of_two_admins_who_take_a_free_order_at_once_only_one_gets_it()
     {
-        var (nadiaId, nadia) = await AdminAsync("Nadia Adel");
-        var (_, omar) = await AdminAsync("Omar Samir");
+        var (nadiaId, nadia) = await _factory.AdminAsync("Nadia Adel");
+        var (_, omar) = await _factory.AdminAsync("Omar Samir");
         var orderId = await UnansweredOrderAsync();
         MoveClockTo(minute: 20);
 
@@ -40,9 +40,9 @@ public sealed class HandlingRaceTests : IClassFixture<AdminWebApplicationFactory
     [Fact]
     public async Task Of_two_admins_who_take_over_from_the_same_admin_at_once_only_one_gets_it()
     {
-        var (nadiaId, nadia) = await AdminAsync("Nadia Adel");
-        var (_, omar) = await AdminAsync("Omar Samir");
-        var (salmaId, salma) = await AdminAsync("Salma Fathy");
+        var (nadiaId, nadia) = await _factory.AdminAsync("Nadia Adel");
+        var (_, omar) = await _factory.AdminAsync("Omar Samir");
+        var (salmaId, salma) = await _factory.AdminAsync("Salma Fathy");
         var orderId = await UnansweredOrderAsync();
         MoveClockTo(minute: 20);
         using (var taken = await TakeAsync(salma, orderId, takeOverFromId: null))
@@ -63,8 +63,8 @@ public sealed class HandlingRaceTests : IClassFixture<AdminWebApplicationFactory
     [Fact]
     public async Task An_admins_action_is_not_held_up_by_a_take_in_progress()
     {
-        var (_, nadia) = await AdminAsync("Nadia Adel");
-        var (_, omar) = await AdminAsync("Omar Samir");
+        var (_, nadia) = await _factory.AdminAsync("Nadia Adel");
+        var (_, omar) = await _factory.AdminAsync("Omar Samir");
         var orderId = await UnansweredOrderAsync();
         await omar.AssertOkAsync($"/api/orders/{orderId}/accept");
         // A slow kitchen from 30.
@@ -102,12 +102,6 @@ public sealed class HandlingRaceTests : IClassFixture<AdminWebApplicationFactory
     }
 
     private void MoveClockTo(int minute) => _factory.Clock.Set(Evening.AddMinutes(minute));
-
-    private async Task<(int Id, HttpClient Client)> AdminAsync(string fullName)
-    {
-        var id = await _factory.CreateAdminAsync(fullName);
-        return (id, _factory.CreateClientFor(id));
-    }
 
     // Placed at 0 by restaurant 1: unanswered at its Acceptance Deadline, 10.
     private Task<int> UnansweredOrderAsync()

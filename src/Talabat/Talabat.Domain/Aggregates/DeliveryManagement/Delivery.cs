@@ -8,6 +8,8 @@ namespace Talabat.Domain.Aggregates.DeliveryManagement;
 
 public sealed class Delivery : AuditableEntity
 {
+    public const int MaxResolutionNoteLength = 500;
+
     public int Id { get; private set; }
 
     public int OrderId { get; private set; }
@@ -40,10 +42,21 @@ public sealed class Delivery : AuditableEntity
 
     public DateTime? FailedAt { get; private set; }
 
-    /// <summary>The Delivery Agent's optional note on a failure (design D13); never shown to customers.</summary>
+    /// <summary>
+    /// The note on a failure (design D13): the Delivery Agent's, which is optional, or that of the Admin who
+    /// reported it for them, which is not. Never shown to customers.
+    /// </summary>
     public string? FailureReason { get; private set; }
 
     public FulfillmentReasonCode? FailureReasonCode { get; private set; }
+
+    /// <summary>How the failure was settled; null until an Admin records it (spec 014).</summary>
+    public ResolutionOutcome? ResolutionOutcome { get; private set; }
+
+    /// <summary>The Admin's note on the Resolution; never shown to customers.</summary>
+    public string? ResolutionNote { get; private set; }
+
+    public DateTime? ResolvedAt { get; private set; }
 
     public byte[] RowVersion { get; private set; } = [];
 
@@ -137,7 +150,30 @@ public sealed class Delivery : AuditableEntity
         EnsureNotTerminal();
         EnsureAssignedToAgent(agentId);
         EnsureStatus(DeliveryStatus.OutForDelivery);
-        EnsureTimeNotBefore(currentTime, OutForDeliveryAt!.Value);
+
+        DeliveredCore(currentTime);
+    }
+
+    /// <summary>
+    /// An Admin says the order arrived, for an agent who can't (spec 014 "Acting for others"). Allowed from pickup on:
+    /// the agent may never have reported setting out, and then no time is made up for it. The caller frees the agent.
+    /// </summary>
+    internal void MarkDeliveredForAgent(int agentId, DateTime currentTime)
+    {
+        EnsureNotTerminal();
+        EnsureAssignedToAgent(agentId);
+
+        if (Status is not (DeliveryStatus.PickedUp or DeliveryStatus.OutForDelivery))
+        {
+            throw new InvalidDeliveryStatusTransitionException();
+        }
+
+        DeliveredCore(currentTime);
+    }
+
+    private void DeliveredCore(DateTime currentTime)
+    {
+        EnsureTimeNotBefore(currentTime, GetLastTransitionTime());
 
         Status = DeliveryStatus.Delivered;
         DeliveredAt = currentTime;
@@ -201,8 +237,9 @@ public sealed class Delivery : AuditableEntity
     }
 
     /// <summary>
-    /// The assigned agent could not complete the drop-off (design D8, BR-DEL-018). Allowed only once the food is
-    /// with the agent; before pickup the agent releases instead. The caller frees the agent.
+    /// The drop-off could not be made (design D8, BR-DEL-018), as reported by the assigned agent or by an Admin for
+    /// them. Allowed only once the food is with the agent; before pickup the delivery is released instead. The caller
+    /// frees the agent.
     /// </summary>
     internal void FailAssigned(int agentId, FulfillmentReasonCode? reasonCode, string? note, DateTime currentTime)
     {
@@ -226,6 +263,42 @@ public sealed class Delivery : AuditableEntity
         FailureReason = validNote;
         Status = DeliveryStatus.Failed;
         FailedAt = currentTime;
+    }
+
+    /// <summary>
+    /// Records how a failed delivery was settled (spec 014 "Acting for others"). There is one Resolution per failure,
+    /// nothing changes or removes it, and the delivery stays Failed.
+    /// </summary>
+    public void Resolve(ResolutionOutcome outcome, string? note, DateTime currentTime)
+    {
+        if (Status != DeliveryStatus.Failed)
+        {
+            throw new DeliveryNotFailedException();
+        }
+
+        if (ResolutionOutcome is not null)
+        {
+            throw new DeliveryAlreadyResolvedException();
+        }
+
+        // JSON lets any number through as an enum value.
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown resolution outcome.");
+        }
+
+        var validNote = Guard.OptionalNote(note, MaxResolutionNoteLength);
+
+        if (outcome == DeliveryManagement.ResolutionOutcome.Other && validNote is null)
+        {
+            throw new NoteRequiredException();
+        }
+
+        EnsureTimeNotBefore(currentTime, FailedAt!.Value);
+
+        ResolutionOutcome = outcome;
+        ResolutionNote = validNote;
+        ResolvedAt = currentTime;
     }
 
     public bool IsTerminal()

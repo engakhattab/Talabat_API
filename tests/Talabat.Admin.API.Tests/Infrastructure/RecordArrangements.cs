@@ -122,6 +122,14 @@ public static class RecordArrangements
         await db.SaveChangesAsync();
     }
 
+    /// <summary>A new Admin and a client signed in as them.</summary>
+    public static async Task<(int Id, HttpClient Client)> AdminAsync(
+        this AdminWebApplicationFactory factory, string fullName)
+    {
+        var id = await factory.CreateAdminAsync(fullName);
+        return (id, factory.CreateClientFor(id));
+    }
+
     public static async Task<int> DeliveryIdOfAsync(this AdminWebApplicationFactory factory, int orderId)
     {
         using var scope = factory.Services.CreateScope();

@@ -78,7 +78,7 @@ public sealed class GetDeliveryHistoryHandlerTests
         Assert.Null(result.Value!.Single(d => d.OrderId == 2).ReasonCode);
     }
 
-    // Design D19 (frontend), BR-DEL-018: a failed delivery shows the reason the agent reported, which lives on the
+    // Design D19 (frontend), BR-DEL-018: a failed delivery shows the reason reported for it, which lives on the
     // delivery itself, not on the order's fulfillment.
     [Fact]
     public async Task History_shows_the_reason_the_agent_reported_for_a_failed_delivery()

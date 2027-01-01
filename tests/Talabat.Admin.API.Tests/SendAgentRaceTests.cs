@@ -33,7 +33,7 @@ public sealed class SendAgentRaceTests : IClassFixture<AdminWebApplicationFactor
         MoveClockTo(minute: 3);
         var before = await admin.ReadRecordAsync($"orderId={orderId}");
 
-        await AssertConflictAsync(
+        await _factory.AssertConflictAsync(
             () => SendAsync(admin, orderId, chosenId, holderId),
             () => _factory.ClaimAsync(otherOrderId, chosenId));
 
@@ -53,7 +53,7 @@ public sealed class SendAgentRaceTests : IClassFixture<AdminWebApplicationFactor
         MoveClockTo(minute: 3);
         var before = await admin.ReadRecordAsync($"orderId={orderId}");
 
-        await AssertConflictAsync(
+        await _factory.AssertConflictAsync(
             () => SendAsync(admin, orderId, chosenId, holderId),
             () => _factory.GoOfflineAsync(chosenId));
 
@@ -72,7 +72,7 @@ public sealed class SendAgentRaceTests : IClassFixture<AdminWebApplicationFactor
         var claimerId = await _factory.CreateSeenAgentAsync();
         MoveClockTo(minute: 3);
 
-        await AssertConflictAsync(
+        await _factory.AssertConflictAsync(
             () => SendAsync(admin, orderId, chosenId),
             () => _factory.ClaimAsync(orderId, claimerId));
 
@@ -92,7 +92,7 @@ public sealed class SendAgentRaceTests : IClassFixture<AdminWebApplicationFactor
         var chosenId = await _factory.CreateSeenAgentAsync();
         MoveClockTo(minute: 3);
 
-        await AssertConflictAsync(
+        await _factory.AssertConflictAsync(
             () => SendAsync(admin, orderId, chosenId, holderId),
             () => releases ? _factory.ReleaseAsync(orderId, holderId) : _factory.ArriveAsync(orderId, holderId));
 
@@ -104,22 +104,6 @@ public sealed class SendAgentRaceTests : IClassFixture<AdminWebApplicationFactor
         var entries = await admin.ReadRecordAsync($"orderId={orderId}");
         Assert.DoesNotContain(entries, entry => entry.Action == "AgentSent");
         Assert.DoesNotContain(entries, entry => entry.Action == "DeliveryReleased" && entry.Actor == "Admin");
-    }
-
-    // The send has read everything and written nothing when the other thing happens.
-    private async Task AssertConflictAsync(Func<Task<HttpResponseMessage>> send, Func<Task> inBetween)
-    {
-        var hold = _factory.SaveGate.HoldNextSaveBeforeWriting();
-        var held = send();
-        await hold.Reached;
-        await inBetween();
-        hold.Release();
-
-        using var response = await held;
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.Conflict, $"Answered {response.StatusCode}: {body}");
-        using var problem = JsonDocument.Parse(body);
-        Assert.Equal("ConcurrencyConflict", problem.RootElement.GetProperty("errorCode").GetString());
     }
 
     private void MoveClockTo(int minute) => _factory.Clock.Set(Evening.AddMinutes(minute));

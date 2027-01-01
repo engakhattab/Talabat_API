@@ -500,6 +500,16 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("PickedUpAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ResolutionOutcome")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("RestaurantId")
                         .HasColumnType("int");
 
@@ -535,6 +545,10 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                     b.ToTable("Deliveries", null, t =>
                         {
                             t.HasCheckConstraint("CK_Deliveries_FailureReasonCode", "[FailureReasonCode] IS NULL OR [FailureReasonCode] IN (13, 14, 15, 16)");
+
+                            t.HasCheckConstraint("CK_Deliveries_Resolution", "([ResolutionOutcome] IS NULL AND [ResolutionNote] IS NULL AND [ResolvedAt] IS NULL) OR ([Status] = 8 AND [ResolutionOutcome] IS NOT NULL AND [ResolvedAt] IS NOT NULL AND ([ResolutionOutcome] <> 4 OR [ResolutionNote] IS NOT NULL))");
+
+                            t.HasCheckConstraint("CK_Deliveries_ResolutionOutcome", "[ResolutionOutcome] IS NULL OR [ResolutionOutcome] IN (1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Deliveries_Status", "[Status] IN (1, 2, 3, 4, 5, 6, 7, 8)");
                         });

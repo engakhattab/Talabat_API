@@ -28,7 +28,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task Sending_an_agent_gives_them_the_delivery_makes_them_busy_and_is_recorded()
     {
-        var (adminId, admin) = await AdminAsync("Nadia Adel");
+        var (adminId, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await AcceptedOrderAsync();
         var agentId = await _factory.CreateSeenAgentAsync("Dalia Magdy");
         var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
@@ -36,7 +36,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
         MoveClockTo(minute: 3);
         using var response = await SendAsync(admin, orderId, agentId);
 
-        var sent = await AssertOkAsync(response);
+        var sent = await response.AssertOkAsync();
         Assert.Equal(
             ["agentId", "deliveryId", "deliveryStatus", "orderId", "releasedAgentId"],
             sent.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
@@ -63,7 +63,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     public async Task An_agent_who_stopped_qualifying_after_the_list_was_read_is_refused(
         bool wentOffline, string errorCode)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await AcceptedOrderAsync();
         var agentId = await _factory.CreateSeenAgentAsync();
         var offered = await admin.GetJsonAsync("/api/agents?free=true&pageSize=50");
@@ -86,7 +86,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task An_agent_an_admin_freed_and_nobody_has_seen_since_is_refused()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var (firstOrderId, agentId) = await ClaimedOrderAsync();
         await admin.AssertOkAsync($"/api/orders/{firstOrderId}/release-agent");
         var orderId = await AcceptedOrderAsync();
@@ -99,7 +99,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData(true)]
     public async Task A_busy_or_suspended_agent_is_refused(bool suspended)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         int agentId;
         if (suspended)
         {
@@ -122,20 +122,20 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData("order not accepted")]
     public async Task An_order_without_a_delivery_is_not_found(string what)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var agentId = await _factory.CreateSeenAgentAsync();
         var orderId = what == "unknown order" ? 999_999 : await _factory.PlaceOrderAsync();
 
         using var response = await SendAsync(admin, orderId, agentId);
 
-        await AssertProblemAsync(response, HttpStatusCode.NotFound, "DeliveryNotFound");
+        await response.AssertProblemAsync(HttpStatusCode.NotFound, "DeliveryNotFound");
         Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(agentId));
     }
 
     [Fact]
     public async Task An_unknown_agent_is_not_found_and_someone_who_is_no_agent_is_refused()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await AcceptedOrderAsync();
 
         await AssertRefusedAsync(admin, orderId, HttpStatusCode.NotFound, "UserNotFound", agentId: 999_999);
@@ -149,8 +149,8 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData(true)]
     public async Task Sending_an_agent_to_a_slow_order_puts_the_admins_name_on_it(bool someoneElseHasIt)
     {
-        var (_, nadia) = await AdminAsync("Nadia Adel");
-        var (omarId, omar) = await AdminAsync("Omar Samir");
+        var (_, nadia) = await _factory.AdminAsync("Nadia Adel");
+        var (omarId, omar) = await _factory.AdminAsync("Omar Samir");
         var orderId = await AcceptedOrderAsync();
         MoveClockTo(minute: 35);
         if (someoneElseHasIt)
@@ -170,7 +170,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task Ready_food_without_an_agent_leaves_the_stuck_orders_after_a_send()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await AcceptedOrderAsync();
         MoveClockTo(minute: 4);
         await _factory.KitchenStartsPreparingAsync(orderId);
@@ -189,7 +189,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData(true)]
     public async Task A_delivery_someone_holds_is_not_taken_without_naming_them(bool nameSomeoneElse)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         var agentId = await _factory.CreateSeenAgentAsync();
         var someoneElse = await _factory.CreateSeenAgentAsync();
@@ -205,7 +205,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task A_delivery_the_named_holder_already_gave_back_is_simply_sent()
     {
-        var (adminId, admin) = await AdminAsync("Nadia Adel");
+        var (adminId, admin) = await _factory.AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         MoveClockTo(minute: 3);
         await _factory.ReleaseAsync(orderId, holderId);
@@ -223,7 +223,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task Replacing_an_agent_frees_them_and_assigns_the_other_in_one_step()
     {
-        var (adminId, admin) = await AdminAsync("Nadia Adel");
+        var (adminId, admin) = await _factory.AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         var agentId = await _factory.CreateSeenAgentAsync("Dalia Magdy");
         var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
@@ -258,7 +258,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task Replacing_an_agent_who_has_not_arrived_takes_the_order_off_the_list_until_the_other_is_late_too()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         MoveClockTo(minute: 4);
         await _factory.KitchenStartsPreparingAsync(orderId);
@@ -287,7 +287,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     public async Task A_replacement_who_cannot_take_it_leaves_the_first_agent_with_the_delivery(
         string why, string errorCode)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         var agentId = why switch
         {
@@ -320,7 +320,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task An_agent_cannot_replace_themselves()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
 
         await AssertRefusedAsync(
@@ -332,7 +332,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task An_agent_who_has_picked_the_order_up_is_not_replaced()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         MoveClockTo(minute: 3);
         await _factory.KitchenStartsPreparingAsync(orderId);
@@ -356,7 +356,7 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData("failed")]
     public async Task A_delivery_that_is_over_is_refused_as_over(string how)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var (orderId, holderId) = await ClaimedOrderAsync();
         MoveClockTo(minute: 3);
         if (how == "cancelled")
@@ -390,8 +390,8 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData(true)]
     public async Task Replacing_the_agent_of_a_slow_order_puts_the_admins_name_on_it(bool someoneElseHasIt)
     {
-        var (_, nadia) = await AdminAsync("Nadia Adel");
-        var (omarId, omar) = await AdminAsync("Omar Samir");
+        var (_, nadia) = await _factory.AdminAsync("Nadia Adel");
+        var (omarId, omar) = await _factory.AdminAsync("Omar Samir");
         var (orderId, holderId) = await ClaimedOrderAsync();
         MoveClockTo(minute: 35);
         if (someoneElseHasIt)
@@ -427,13 +427,13 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData("""{"agentId":""")]
     public async Task A_send_without_a_readable_agent_is_refused(string json)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await AcceptedOrderAsync();
         using var body = new StringContent(json, Encoding.UTF8, "application/json");
 
         using var response = await admin.PostAsync($"/api/orders/{orderId}/send-agent", body);
 
-        await AssertProblemAsync(response, HttpStatusCode.BadRequest, "ValidationFailed");
+        await response.AssertProblemAsync(HttpStatusCode.BadRequest, "ValidationFailed");
     }
 
     /// <summary>A send without an agent is always refused, so no client may read the contract as "optional".</summary>
@@ -465,28 +465,11 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
             $"/api/orders/{orderId}/send-agent",
             releaseAgentId is null ? (object)new { agentId } : new { agentId, releaseAgentId });
 
-    private static async Task<JsonElement> AssertOkAsync(HttpResponseMessage response)
-    {
-        Assert.True(
-            response.StatusCode == HttpStatusCode.OK,
-            $"Answered {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
-    }
-
     private static async Task<JsonElement> AssertSentAsync(
         HttpClient admin, int orderId, int agentId, int? releaseAgentId = null)
     {
         using var response = await SendAsync(admin, orderId, agentId, releaseAgentId);
-        return await AssertOkAsync(response);
-    }
-
-    private static async Task AssertProblemAsync(
-        HttpResponseMessage response, HttpStatusCode status, string errorCode)
-    {
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == status, $"Answered {response.StatusCode}: {body}");
-        using var problem = JsonDocument.Parse(body);
-        Assert.Equal(errorCode, problem.RootElement.GetProperty("errorCode").GetString());
+        return await response.AssertOkAsync();
     }
 
     // A refused send changes neither the order's delivery nor its Record.
@@ -503,16 +486,10 @@ public sealed class SendAgentTests : IClassFixture<AdminWebApplicationFactory>
 
         using var response = await SendAsync(admin, orderId, agentId, releaseAgentId);
 
-        await AssertProblemAsync(response, status, errorCode);
+        await response.AssertProblemAsync(status, errorCode);
         Assert.Equal(
             delivery, (await admin.GetJsonAsync($"/api/orders/{orderId}")).GetProperty("delivery").GetRawText());
         Assert.Equal(entries, await admin.ReadRecordAsync($"orderId={orderId}"));
-    }
-
-    private async Task<(int Id, HttpClient Client)> AdminAsync(string fullName)
-    {
-        var id = await _factory.CreateAdminAsync(fullName);
-        return (id, _factory.CreateClientFor(id));
     }
 
     // Placed at 0 by restaurant 1 and accepted at 1: a slow kitchen from 31.

@@ -76,6 +76,20 @@ public sealed class DeliveryAssignmentDomainService
         agent.MarkAvailable();
     }
 
+    /// <summary>An Admin marks the delivery delivered for its agent, who becomes Available.</summary>
+    public void CompleteDeliveryForAgent(
+        Delivery delivery,
+        User agent,
+        DateTime currentTime)
+    {
+        ArgumentNullException.ThrowIfNull(delivery);
+        ArgumentNullException.ThrowIfNull(agent);
+
+        EnsureAssignedBusyAgent(delivery, agent);
+        delivery.MarkDeliveredForAgent(agent.Id, currentTime);
+        agent.MarkAvailable();
+    }
+
     /// <summary>Release (D6): the delivery returns to the queue and its agent becomes Available.</summary>
     public void ReleaseDelivery(
         Delivery delivery,
@@ -129,6 +143,13 @@ public sealed class DeliveryAssignmentDomainService
 
     private static void EnsureAssignedBusyAgent(Delivery delivery, User agent)
     {
+        // Asked first: a delivery that is over keeps its agent's id, and that agent is free again. A refusal about the
+        // agent would blame them for it.
+        if (delivery.IsTerminal())
+        {
+            throw new DeliveryTerminalStateException();
+        }
+
         if (!delivery.AssignedAgentId.HasValue)
         {
             throw new DeliveryNotAssignedException();

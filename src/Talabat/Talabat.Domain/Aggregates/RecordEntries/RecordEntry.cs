@@ -13,7 +13,8 @@ public sealed class RecordEntry
     public const int MaxNoteLength = 500;
 
     // Spec 014 "Notes" (Q29): these actions must say why. Later tickets add to the set.
-    private static readonly HashSet<RecordAction> ActionsThatNeedANote = [RecordAction.AgentSuspended];
+    private static readonly HashSet<RecordAction> ActionsThatNeedANote =
+        [RecordAction.AgentSuspended, RecordAction.DeliveryFailed, RecordAction.OrderDelivered];
 
     private RecordEntry()
     {
@@ -102,15 +103,10 @@ public sealed class RecordEntry
     /// </summary>
     public static string? NormalizeNote(RecordAction action, string? note)
     {
-        var trimmed = Guard.OptionalText(note);
+        var trimmed = Guard.OptionalNote(note, MaxNoteLength);
 
-        if (trimmed is null && ActionsThatNeedANote.Contains(action))
-        {
-            throw new NoteRequiredException();
-        }
-
-        return trimmed?.Length > MaxNoteLength
-            ? throw new ReasonNoteTooLongException(MaxNoteLength)
+        return trimmed is null && ActionsThatNeedANote.Contains(action)
+            ? throw new NoteRequiredException()
             : trimmed;
     }
 }

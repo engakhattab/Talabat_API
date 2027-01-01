@@ -105,6 +105,8 @@ a different state.
   name. (Added by T4b.)
 - Handling isn't stored. An Admin's last step on an order is their newest entry about it in the Record, which every
   action already writes, so an action can't forget to put the name on. (Added by T4b.)
+- An action that itself makes the order stuck puts no name on it, such as reporting a failure for an agent before the
+  drop-off is late. (T4b's rule, noted here by T5b.)
 - Tonight's counts: orders moving by stage, agents free and on the road, applicants waiting, and restaurants not yet
   opened (added by T7, which first stores that fact). "Free" uses the 15-minute rule.
 
@@ -120,9 +122,15 @@ a different state.
   is released; if nobody does, the chosen agent is sent. (Added by T5a.)
 - **After pickup,** an Admin may mark a delivery failed or delivered on the agent's behalf. The agent becomes
   `Available`. This revises BR-DEL-018, where only the assigned agent could fail a delivery.
+- An Admin may mark a delivery delivered from `PickedUp` too, since an agent whose phone died may never have reported
+  setting out. That step then has no time. The agent's own completion still needs it first. (Added by T5b.)
+- Delivering or failing a delivery that is over is refused with `409 DeliveryTerminalStateException`, also for the agent,
+  whose app may not know yet that an Admin ended it. (Added by T5b.)
 - **Resolution:** one per failed delivery, never edited: `CustomerReordered`, `CustomerNoLongerWantsIt`,
   `CustomerNotReached` or `Other` (note required). The delivery stays `Failed`. No refund, second trip or replacement
   order: there are no payments, an order is immutable and it has one delivery.
+- The order's details show the Resolution; its entry in the Record says who recorded it and has the note, not the
+  outcome. (Added by T5b.)
 
 ### People and search (T6, Q12, Q18, Q24)
 

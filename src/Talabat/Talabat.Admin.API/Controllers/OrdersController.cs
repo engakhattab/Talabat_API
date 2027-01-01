@@ -6,6 +6,7 @@ using Talabat.Api.Shared.Extensions;
 using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
 using Talabat.Application.Common.Paging;
+using Talabat.Application.DeliveryAgents.EndDeliveryForAgent;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.DeliveryAgents.SendAgent;
 using Talabat.Application.Fulfillment;
@@ -20,7 +21,10 @@ using Talabat.Domain.Aggregates.RestaurantOperations;
 
 namespace Talabat.Admin.API.Controllers;
 
-/// <summary>The orders as an Admin sees them, and the steps an Admin takes on behalf of a restaurant (design D11).</summary>
+/// <summary>
+/// The orders as an Admin sees them, and the steps an Admin takes on behalf of a restaurant (design D11) or a Delivery
+/// Agent (spec 014 "Acting for others").
+/// </summary>
 [ApiController]
 [Route("api/orders")]
 [Tags("Orders")]
@@ -40,6 +44,8 @@ public sealed class OrdersController : ControllerBase
     private readonly GetOrderForAdminHandler _getHandler;
     private readonly TakeHandlingHandler _takeHandlingHandler;
     private readonly SendAgentHandler _sendAgentHandler;
+    private readonly EndDeliveryForAgentHandler _endDeliveryHandler;
+    private readonly ResolveDeliveryHandler _resolveHandler;
 
     public OrdersController(
         ICurrentUser currentUser,
@@ -53,7 +59,9 @@ public sealed class OrdersController : ControllerBase
         BrowseStuckOrdersHandler browseStuckHandler,
         GetOrderForAdminHandler getHandler,
         TakeHandlingHandler takeHandlingHandler,
-        SendAgentHandler sendAgentHandler)
+        SendAgentHandler sendAgentHandler,
+        EndDeliveryForAgentHandler endDeliveryHandler,
+        ResolveDeliveryHandler resolveHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
@@ -67,6 +75,8 @@ public sealed class OrdersController : ControllerBase
         _getHandler = getHandler ?? throw new ArgumentNullException(nameof(getHandler));
         _takeHandlingHandler = takeHandlingHandler ?? throw new ArgumentNullException(nameof(takeHandlingHandler));
         _sendAgentHandler = sendAgentHandler ?? throw new ArgumentNullException(nameof(sendAgentHandler));
+        _endDeliveryHandler = endDeliveryHandler ?? throw new ArgumentNullException(nameof(endDeliveryHandler));
+        _resolveHandler = resolveHandler ?? throw new ArgumentNullException(nameof(resolveHandler));
     }
 
     [HttpGet(Name = "BrowseOrders")]
@@ -360,5 +370,111 @@ public sealed class OrdersController : ControllerBase
             sent.AgentId,
             sent.ReleasedAgentId,
             DeliveryStatus.Assigned.ToString())));
+    }
+
+    /// <summary>
+    /// Reports the order's delivery as failed on behalf of an agent who can't: it ends and the agent becomes
+    /// Available. Allowed only after pickup. The reason code and a note are required.
+    /// </summary>
+    [HttpPost("{orderId:int}/fail-delivery", Name = "FailDelivery")]
+    [ProducesResponseType<FailDeliveryResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> FailDelivery(
+        int orderId,
+        FailDeliveryRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _endDeliveryHandler.Handle(
+            new EndDeliveryForAgentCommand.Failed(orderId, adminId, request.ReasonCode, request.Note),
+            cancellationToken);
+
+        return result.ToActionResult(failed => Ok(new FailDeliveryResponse(
+            failed.OrderId,
+            failed.DeliveryId,
+            failed.AgentId,
+            DeliveryStatus.Failed.ToString(),
+            request.ReasonCode,
+            failed.EndedAt)));
+    }
+
+    /// <summary>
+    /// Marks the order delivered on behalf of an agent who can't: the delivery ends and the agent becomes Available.
+    /// Allowed only after pickup. A note is required.
+    /// </summary>
+    [HttpPost("{orderId:int}/deliver", Name = "DeliverOrder")]
+    [ProducesResponseType<DeliverOrderResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Deliver(
+        int orderId,
+        DeliverOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _endDeliveryHandler.Handle(
+            new EndDeliveryForAgentCommand.Delivered(orderId, adminId, request.Note),
+            cancellationToken);
+
+        return result.ToActionResult(delivered => Ok(new DeliverOrderResponse(
+            delivered.OrderId,
+            delivered.DeliveryId,
+            delivered.AgentId,
+            DeliveryStatus.Delivered.ToString(),
+            delivered.EndedAt)));
+    }
+
+    /// <summary>
+    /// Records how a failed delivery was settled. There is one Resolution per failure and nothing changes it; the
+    /// delivery stays Failed and the order leaves the Stuck Orders. A note is required for <c>Other</c>.
+    /// </summary>
+    [HttpPost("{orderId:int}/resolution", Name = "RecordResolution")]
+    [ProducesResponseType<RecordResolutionResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RecordResolution(
+        int orderId,
+        RecordResolutionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _resolveHandler.Handle(
+            new ResolveDeliveryCommand(orderId, adminId, request.Outcome, request.Note),
+            cancellationToken);
+
+        return result.ToActionResult(resolved => Ok(new RecordResolutionResponse(
+            resolved.OrderId,
+            resolved.DeliveryId,
+            resolved.Outcome,
+            resolved.Note,
+            resolved.ResolvedAt)));
     }
 }
