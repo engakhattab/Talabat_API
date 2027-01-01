@@ -90,6 +90,30 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
         Assert.Equal(holderId, order.GetProperty("agent").GetProperty("id").GetInt32());
     }
 
+    // Ending a delivery frees its agent, and a deleted one can't be.
+    [Theory]
+    [InlineData("fail-delivery")]
+    [InlineData("deliver")]
+    public async Task A_deleted_agents_delivery_cannot_be_ended(string action)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(agentName: "Gone Agent");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var capabilities = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
+            Assert.True((await capabilities.SoftDeleteUserAsync(agentId, "test")).IsSuccess);
+        }
+
+        using var refused = await admin.PostAsJsonAsync(
+            $"/api/orders/{orderId}/{action}", new { reasonCode = "CustomerUnreachable", note = "Phone died" });
+
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("UserNotFound", problem.GetProperty("errorCode").GetString());
+        var order = await admin.GetJsonAsync($"/api/orders/{orderId}");
+        Assert.Equal("PickedUp", order.GetProperty("delivery").GetProperty("status").GetString());
+    }
+
     [Fact]
     public async Task A_deleted_admin_is_still_named_as_handling_the_order()
     {

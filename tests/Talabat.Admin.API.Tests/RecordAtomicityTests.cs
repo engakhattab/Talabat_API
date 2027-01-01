@@ -32,6 +32,9 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
     [InlineData("release-agent")]
     [InlineData("send-agent")]
     [InlineData("replace-agent")]
+    [InlineData("fail-delivery")]
+    [InlineData("deliver")]
+    [InlineData("resolution")]
     [InlineData("approve")]
     [InlineData("reject-application")]
     [InlineData("suspend")]
@@ -60,6 +63,11 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
         if (action is "approve" or "reject-application" or "suspend" or "reactivate")
         {
             return await ArrangePersonAsync(admin, action);
+        }
+
+        if (action is "fail-delivery" or "deliver" or "resolution")
+        {
+            return await ArrangeEndAsync(action);
         }
 
         var orderId = await _factory.PlaceOrderAsync();
@@ -109,6 +117,23 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
             SentAgentId: replacing ? agentId : null);
     }
 
+    private async Task<Target> ArrangeEndAsync(string action)
+    {
+        var (orderId, agentId) = await _factory.OrderOnTheWayAsync();
+        if (action == "resolution")
+        {
+            await _factory.FailAsync(orderId, agentId);
+        }
+
+        object body = action switch
+        {
+            "fail-delivery" => new { reasonCode = "CustomerUnreachable", note = "Phone died" },
+            "deliver" => new { note = "The customer has the food" },
+            _ => new { outcome = "CustomerReordered" }
+        };
+        return new Target($"/api/orders/{orderId}/{action}", body, orderId);
+    }
+
     private async Task<Target> ArrangePersonAsync(HttpClient admin, string action)
     {
         var personId = action is "approve" or "reject-application"
@@ -149,6 +174,7 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
 
         return $"{fulfillment}|{delivery?.Status}|{delivery?.AssignedAgentId}|"
             + $"{person?.AgentApprovalStatus}|{person?.DeliveryAgentStatus}|{isAgent}|{person?.SecurityStamp}|"
-            + $"{sent?.DeliveryAgentStatus}";
+            + $"{sent?.DeliveryAgentStatus}|"
+            + $"{delivery?.ResolutionOutcome}|{delivery?.ResolutionNote}|{delivery?.ResolvedAt:O}";
     }
 }
