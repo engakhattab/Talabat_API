@@ -35,7 +35,7 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
     public async Task A_resolution_settles_a_failure_and_the_delivery_stays_failed(
         string outcome, string? note, bool failedByAnAdmin)
     {
-        var (adminId, admin) = await AdminAsync("Nadia Adel");
+        var (adminId, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await FailedOrderAsync(failedByAnAdmin);
         var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
         var before = await admin.GetJsonAsync($"/api/orders/{orderId}");
@@ -46,7 +46,7 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
         using var response = await admin.PostAsJsonAsync(
             $"/api/orders/{orderId}/resolution", new { outcome, note = note is null ? null : $"  {note}  " });
 
-        var recorded = await AssertOkAsync(response);
+        var recorded = await response.AssertOkAsync();
         Assert.Equal(
             ["deliveryId", "note", "orderId", "outcome", "resolvedAt"],
             recorded.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
@@ -77,7 +77,7 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
             Assert.Single(
                 await admin.ReadRecordAsync($"orderId={orderId}"), entry => entry.Action == "ResolutionRecorded"));
         using var handling = await admin.PostAsJsonAsync($"/api/orders/{orderId}/handling", new { });
-        await AssertProblemAsync(handling, HttpStatusCode.Conflict, "OrderNotStuck");
+        await handling.AssertProblemAsync(HttpStatusCode.Conflict, "OrderNotStuck");
     }
 
     [Theory]
@@ -89,9 +89,9 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData("""{"outcome":"Refunded"}""", "ValidationFailed")]
     [InlineData("""{"outcome":""", "ValidationFailed")]
     [InlineData("""{"outcome":99}""", "ArgumentOutOfRangeException")]
-    public async Task A_resolution_that_cannot_be_read_is_refused(string json, string errorCode)
+    public async Task A_resolution_needs_a_known_outcome_and_Other_a_note(string json, string errorCode)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await FailedOrderAsync();
 
         await AssertRefusedAsync(admin, orderId, json, HttpStatusCode.BadRequest, errorCode);
@@ -102,7 +102,7 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task A_note_of_501_characters_is_refused()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await FailedOrderAsync();
 
         await AssertRefusedAsync(
@@ -117,7 +117,7 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData("cancelled")]
     public async Task A_delivery_that_did_not_fail_is_not_resolved(string what)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         int orderId;
         if (what is "waiting" or "cancelled")
         {
@@ -130,7 +130,7 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
         }
         else
         {
-            (orderId, var agentId) = await _factory.OrderOnTheWayAsync(DeliveryStatus.OutForDelivery);
+            (orderId, var agentId) = await _factory.OrderWithAgentAsync(DeliveryStatus.OutForDelivery);
             if (what == "delivered")
             {
                 await _factory.DeliverAsync(orderId, agentId);
@@ -146,13 +146,13 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData("order not accepted")]
     public async Task An_order_without_a_delivery_is_not_found(string what)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = what == "unknown order" ? 999_999 : await _factory.PlaceOrderAsync();
 
         using var response = await admin.PostAsJsonAsync(
             $"/api/orders/{orderId}/resolution", new { outcome = "CustomerReordered" });
 
-        await AssertProblemAsync(response, HttpStatusCode.NotFound, "DeliveryNotFound");
+        await response.AssertProblemAsync(HttpStatusCode.NotFound, "DeliveryNotFound");
         Assert.Empty(await admin.ReadRecordAsync($"orderId={orderId}"));
     }
 
@@ -161,8 +161,8 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
     [InlineData(true)]
     public async Task A_second_resolution_is_refused_and_the_first_is_unchanged(bool anotherAdmin)
     {
-        var (_, nadia) = await AdminAsync("Nadia Adel");
-        var (_, omar) = await AdminAsync("Omar Samir");
+        var (_, nadia) = await _factory.AdminAsync("Nadia Adel");
+        var (_, omar) = await _factory.AdminAsync("Omar Samir");
         var orderId = await FailedOrderAsync();
         await nadia.AssertOkAsync(
             $"/api/orders/{orderId}/resolution", new { outcome = "CustomerReordered", note = "Order 12" });
@@ -181,7 +181,7 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
     [Fact]
     public async Task Recording_a_resolution_needs_admin_access()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await FailedOrderAsync();
 
         await _factory.AssertOnlyAdminsCanPostAsync(
@@ -218,7 +218,7 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
     private async Task<int> FailedOrderAsync(bool byAnAdmin = false)
     {
         MoveClockTo(minute: 0);
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync();
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync();
         MoveClockTo(minute: 10);
         if (byAnAdmin)
         {
@@ -253,23 +253,6 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
         }
     }
 
-    private static async Task<JsonElement> AssertOkAsync(HttpResponseMessage response)
-    {
-        Assert.True(
-            response.StatusCode == HttpStatusCode.OK,
-            $"Answered {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
-    }
-
-    private static async Task AssertProblemAsync(
-        HttpResponseMessage response, HttpStatusCode status, string errorCode)
-    {
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == status, $"Answered {response.StatusCode}: {body}");
-        using var problem = JsonDocument.Parse(body);
-        Assert.Equal(errorCode, problem.RootElement.GetProperty("errorCode").GetString());
-    }
-
     // A refused Resolution changes neither the order nor its Record.
     private static async Task AssertRefusedAsync(
         HttpClient admin, int orderId, string json, HttpStatusCode status, string errorCode)
@@ -280,14 +263,8 @@ public sealed class ResolutionTests : IClassFixture<AdminWebApplicationFactory>
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
         using var response = await admin.PostAsync($"/api/orders/{orderId}/resolution", content);
 
-        await AssertProblemAsync(response, status, errorCode);
+        await response.AssertProblemAsync(status, errorCode);
         Assert.Equal(order, (await admin.GetJsonAsync($"/api/orders/{orderId}")).GetRawText());
         Assert.Equal(entries, await admin.ReadRecordAsync($"orderId={orderId}"));
-    }
-
-    private async Task<(int Id, HttpClient Client)> AdminAsync(string fullName)
-    {
-        var id = await _factory.CreateAdminAsync(fullName);
-        return (id, _factory.CreateClientFor(id));
     }
 }

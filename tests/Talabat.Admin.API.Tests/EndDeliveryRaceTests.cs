@@ -25,9 +25,9 @@ public sealed class EndDeliveryRaceTests : IClassFixture<AdminWebApplicationFact
     public async Task When_the_agent_delivers_first_the_admins_failure_is_refused()
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(DeliveryStatus.OutForDelivery);
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync(DeliveryStatus.OutForDelivery);
 
-        await AssertConflictAsync(
+        await _factory.AssertConflictAsync(
             () => admin.PostAsJsonAsync(
                 $"/api/orders/{orderId}/fail-delivery",
                 new { reasonCode = "CustomerUnreachable", note = "Phone died" }),
@@ -40,9 +40,9 @@ public sealed class EndDeliveryRaceTests : IClassFixture<AdminWebApplicationFact
     public async Task When_the_agent_fails_it_first_the_admins_delivered_is_refused()
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(DeliveryStatus.OutForDelivery);
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync(DeliveryStatus.OutForDelivery);
 
-        await AssertConflictAsync(
+        await _factory.AssertConflictAsync(
             () => admin.PostAsJsonAsync($"/api/orders/{orderId}/deliver", new { note = "They have the food" }),
             () => _factory.FailAsync(orderId, agentId));
 
@@ -54,11 +54,11 @@ public sealed class EndDeliveryRaceTests : IClassFixture<AdminWebApplicationFact
     {
         using var first = _factory.CreateClientFor(await _factory.CreateAdminAsync("Nadia Adel"));
         using var second = _factory.CreateClientFor(await _factory.CreateAdminAsync("Omar Samir"));
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync();
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync();
         await _factory.FailAsync(orderId, agentId);
         var url = $"/api/orders/{orderId}/resolution";
 
-        await AssertConflictAsync(
+        await _factory.AssertConflictAsync(
             () => first.PostAsJsonAsync(url, new { outcome = "CustomerReordered" }),
             () => second.AssertOkAsync(url, new { outcome = "CustomerNotReached" }));
 
@@ -76,21 +76,5 @@ public sealed class EndDeliveryRaceTests : IClassFixture<AdminWebApplicationFact
         Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(agentId));
         Assert.DoesNotContain(
             await admin.ReadRecordAsync($"orderId={orderId}"), entry => entry.Actor == "Admin");
-    }
-
-    // The Admin's step has read everything and written nothing when the other thing happens.
-    private async Task AssertConflictAsync(Func<Task<HttpResponseMessage>> held, Func<Task> inBetween)
-    {
-        var hold = _factory.SaveGate.HoldNextSaveBeforeWriting();
-        var request = held();
-        await hold.Reached;
-        await inBetween();
-        hold.Release();
-
-        using var response = await request;
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.Conflict, $"Answered {response.StatusCode}: {body}");
-        using var problem = JsonDocument.Parse(body);
-        Assert.Equal("ConcurrencyConflict", problem.RootElement.GetProperty("errorCode").GetString());
     }
 }

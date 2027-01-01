@@ -119,7 +119,7 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
 
     private async Task<Target> ArrangeEndAsync(string action)
     {
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync();
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync();
         if (action == "resolution")
         {
             await _factory.FailAsync(orderId, agentId);

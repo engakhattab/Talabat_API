@@ -44,14 +44,16 @@ public static class OrderArrangements
     }
 
     /// <summary>
-    /// A new order of restaurant 1 whose delivery has reached <paramref name="stage"/>, moved there at the clock's time
-    /// by a new agent whose app is open. The restaurant takes its own steps, so no Admin touches the order.
+    /// A new order of restaurant 1 whose delivery a new agent holds and has brought to <paramref name="stage"/>, all at
+    /// the clock's time. Their app is open. The restaurant takes its own steps, so no Admin touches the order.
     /// </summary>
-    public static async Task<(int OrderId, int AgentId)> OrderOnTheWayAsync(
+    public static async Task<(int OrderId, int AgentId)> OrderWithAgentAsync(
         this AdminWebApplicationFactory factory,
         DeliveryStatus stage = DeliveryStatus.PickedUp,
         string agentName = "Road Agent")
     {
+        Assert.InRange(stage, DeliveryStatus.Assigned, DeliveryStatus.OutForDelivery);
+
         var orderId = await factory.PlaceOrderAsync();
         await factory.RunAsync<AcceptOrderHandler, AcceptedOrder>(
             handler => handler.Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Restaurant(1))));

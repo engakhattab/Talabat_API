@@ -98,7 +98,7 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
     public async Task A_deleted_agents_delivery_cannot_be_ended(string action)
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(agentName: "Gone Agent");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync(agentName: "Gone Agent");
         using (var scope = _factory.Services.CreateScope())
         {
             var capabilities = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
@@ -122,7 +122,7 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
     public async Task A_deleted_agents_delivery_that_is_over_is_refused_as_over(string action)
     {
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(DeliveryStatus.OutForDelivery, "Gone Agent");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync(DeliveryStatus.OutForDelivery, "Gone Agent");
         await _factory.DeliverAsync(orderId, agentId);
         using (var scope = _factory.Services.CreateScope())
         {

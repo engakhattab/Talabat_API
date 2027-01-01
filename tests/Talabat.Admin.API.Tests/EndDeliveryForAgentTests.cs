@@ -32,8 +32,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData(DeliveryStatus.OutForDelivery)]
     public async Task Failing_a_delivery_for_an_agent_ends_it_frees_them_and_is_recorded(DeliveryStatus from)
     {
-        var (adminId, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(from, "Hassan Ali");
+        var (adminId, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync(from, "Hassan Ali");
         var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
 
         MoveClockTo(minute: 8);
@@ -41,7 +41,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
             $"/api/orders/{orderId}/fail-delivery",
             new { reasonCode = "CustomerUnreachable", note = "  Phone died; nobody answered the door  " });
 
-        var failed = await AssertOkAsync(response);
+        var failed = await response.AssertOkAsync();
         Assert.Equal(
             ["agentId", "deliveryId", "deliveryStatus", "failedAt", "orderId", "reasonCode"],
             failed.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
@@ -78,15 +78,15 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData(DeliveryStatus.OutForDelivery)]
     public async Task Delivering_for_an_agent_ends_the_delivery_frees_them_and_is_recorded(DeliveryStatus from)
     {
-        var (adminId, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(from, "Hassan Ali");
+        var (adminId, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync(from, "Hassan Ali");
         var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
 
         MoveClockTo(minute: 8);
         using var response = await admin.PostAsJsonAsync(
             $"/api/orders/{orderId}/deliver", new { note = "  The customer has the food  " });
 
-        var delivered = await AssertOkAsync(response);
+        var delivered = await response.AssertOkAsync();
         Assert.Equal(
             ["agentId", "deliveredAt", "deliveryId", "deliveryStatus", "orderId"],
             delivered.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
@@ -122,8 +122,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [Fact]
     public async Task A_late_drop_off_marked_delivered_leaves_the_stuck_orders()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, _) = await _factory.OrderOnTheWayAsync();
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, _) = await _factory.OrderWithAgentAsync();
         MoveClockTo(minute: 50);
         Assert.NotNull(await admin.StuckRowAsync(orderId));
 
@@ -139,8 +139,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("deliver", DeliveryStatus.ArrivedAtRestaurant)]
     public async Task An_admin_ends_only_a_delivery_that_was_picked_up(string action, DeliveryStatus stage)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(stage);
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync(stage);
 
         await AssertRefusedAsync(
             admin, orderId, action, Body(action), HttpStatusCode.Conflict, "InvalidDeliveryStatusTransitionException");
@@ -153,7 +153,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("deliver")]
     public async Task A_delivery_nobody_has_claimed_is_not_ended(string action)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = await _factory.PlaceOrderAsync();
         await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
 
@@ -168,12 +168,12 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("deliver", "order not accepted")]
     public async Task An_order_without_a_delivery_is_not_found(string action, string what)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         var orderId = what == "unknown order" ? 999_999 : await _factory.PlaceOrderAsync();
 
         using var response = await admin.PostAsJsonAsync($"/api/orders/{orderId}/{action}", Accepted(action));
 
-        await AssertProblemAsync(response, HttpStatusCode.NotFound, "DeliveryNotFound");
+        await response.AssertProblemAsync(HttpStatusCode.NotFound, "DeliveryNotFound");
         Assert.Empty(await admin.ReadRecordAsync($"orderId={orderId}"));
     }
 
@@ -189,7 +189,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("deliver", "cancelled unclaimed")]
     public async Task A_delivery_that_is_over_is_refused_as_over(string action, string how)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
         int orderId;
         if (how == "cancelled unclaimed")
         {
@@ -198,7 +198,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
         }
         else
         {
-            (orderId, var agentId) = await _factory.OrderOnTheWayAsync(
+            (orderId, var agentId) = await _factory.OrderWithAgentAsync(
                 how == "cancelled" ? DeliveryStatus.Assigned : DeliveryStatus.OutForDelivery);
             if (how == "delivered")
             {
@@ -224,8 +224,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("deliver")]
     public async Task An_agent_who_carries_another_order_by_now_keeps_it(string action)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(DeliveryStatus.OutForDelivery);
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync(DeliveryStatus.OutForDelivery);
         await _factory.DeliverAsync(orderId, agentId);
         var otherOrderId = await _factory.PlaceOrderAsync();
         await admin.AssertOkAsync($"/api/orders/{otherOrderId}/accept");
@@ -249,14 +249,14 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("deliver", """{"note":"   "}""")]
     public async Task Ending_a_delivery_needs_a_note(string action, string json)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync();
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync();
 
         await AssertRefusedAsync(admin, orderId, action, json, HttpStatusCode.BadRequest, "NoteRequired");
         using var content = Json(json);
         using var unknown = await admin.PostAsync($"/api/orders/999999/{action}", content);
 
-        await AssertProblemAsync(unknown, HttpStatusCode.BadRequest, "NoteRequired");
+        await unknown.AssertProblemAsync(HttpStatusCode.BadRequest, "NoteRequired");
         Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(agentId));
     }
 
@@ -265,8 +265,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("deliver")]
     public async Task A_note_of_500_characters_fits_and_501_does_not(string action)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, _) = await _factory.OrderOnTheWayAsync();
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, _) = await _factory.OrderWithAgentAsync();
 
         await AssertRefusedAsync(
             admin, orderId, action, Body(action, new string('a', 501)),
@@ -274,7 +274,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
         using var content = Json(Body(action, new string('a', 500)));
         using var fits = await admin.PostAsync($"/api/orders/{orderId}/{action}", content);
 
-        await AssertOkAsync(fits);
+        await fits.AssertOkAsync();
     }
 
     [Theory]
@@ -285,8 +285,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("""{"note":"Phone died","reasonCode":"KitchenIssue"}""", "ReasonCodeNotAllowedException")]
     public async Task A_failure_needs_a_readable_code_of_a_failure(string json, string errorCode)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync();
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync();
 
         await AssertRefusedAsync(admin, orderId, "fail-delivery", json, HttpStatusCode.BadRequest, errorCode);
 
@@ -297,8 +297,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [Fact]
     public async Task A_late_drop_off_an_admin_fails_stays_listed_with_their_name()
     {
-        var (omarId, omar) = await AdminAsync("Omar Samir");
-        var (orderId, _) = await _factory.OrderOnTheWayAsync();
+        var (omarId, omar) = await _factory.AdminAsync("Omar Samir");
+        var (orderId, _) = await _factory.OrderWithAgentAsync();
         MoveClockTo(minute: 50);
 
         await omar.AssertOkAsync($"/api/orders/{orderId}/fail-delivery", new { reasonCode = "Other", note = "Crash" });
@@ -314,8 +314,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [Fact]
     public async Task A_drop_off_an_admin_fails_in_time_is_listed_without_a_name()
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, _) = await _factory.OrderOnTheWayAsync();
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, _) = await _factory.OrderWithAgentAsync();
         MoveClockTo(minute: 20);
 
         await admin.AssertOkAsync($"/api/orders/{orderId}/fail-delivery", Accepted("fail-delivery"));
@@ -330,8 +330,8 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("deliver")]
     public async Task Ending_a_delivery_needs_admin_access(string action)
     {
-        var (_, admin) = await AdminAsync("Nadia Adel");
-        var (orderId, agentId) = await _factory.OrderOnTheWayAsync();
+        var (_, admin) = await _factory.AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderWithAgentAsync();
         var delivery = await DeliveryTextAsync(admin, orderId);
 
         await _factory.AssertOnlyAdminsCanPostAsync($"/api/orders/{orderId}/{action}", Accepted(action));
@@ -368,24 +368,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     private static int? Number(JsonElement row, string name) =>
         row.GetProperty(name) is { ValueKind: JsonValueKind.Number } value ? value.GetInt32() : null;
 
-    private static async Task<JsonElement> AssertOkAsync(HttpResponseMessage response)
-    {
-        Assert.True(
-            response.StatusCode == HttpStatusCode.OK,
-            $"Answered {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
-        return await response.Content.ReadFromJsonAsync<JsonElement>();
-    }
-
-    private static async Task AssertProblemAsync(
-        HttpResponseMessage response, HttpStatusCode status, string errorCode)
-    {
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == status, $"Answered {response.StatusCode}: {body}");
-        using var problem = JsonDocument.Parse(body);
-        Assert.Equal(errorCode, problem.RootElement.GetProperty("errorCode").GetString());
-    }
-
-    // The order has no delivery of its own to compare when it has none.
+    // The order's delivery as its details show it, to compare before and after.
     private static async Task<string> DeliveryTextAsync(HttpClient admin, int orderId) =>
         (await admin.GetJsonAsync($"/api/orders/{orderId}")).GetProperty("delivery").GetRawText();
 
@@ -404,7 +387,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
         using var content = Json(json);
         using var response = await admin.PostAsync($"/api/orders/{orderId}/{action}", content);
 
-        await AssertProblemAsync(response, status, errorCode);
+        await response.AssertProblemAsync(status, errorCode);
         Assert.Equal(delivery, await DeliveryTextAsync(admin, orderId));
         Assert.Equal(entries, await admin.ReadRecordAsync($"orderId={orderId}"));
     }
@@ -440,11 +423,5 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
                 value.TryGetProperty("nullable", out var nullable) && nullable.GetBoolean(),
                 $"{property} may be null in the contract.");
         }
-    }
-
-    private async Task<(int Id, HttpClient Client)> AdminAsync(string fullName)
-    {
-        var id = await _factory.CreateAdminAsync(fullName);
-        return (id, _factory.CreateClientFor(id));
     }
 }
