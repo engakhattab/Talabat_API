@@ -546,6 +546,8 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Deliveries_FailureReasonCode", "[FailureReasonCode] IS NULL OR [FailureReasonCode] IN (13, 14, 15, 16)");
 
+                            t.HasCheckConstraint("CK_Deliveries_Resolution", "([ResolutionOutcome] IS NULL AND [ResolutionNote] IS NULL AND [ResolvedAt] IS NULL) OR ([Status] = 8 AND [ResolutionOutcome] IS NOT NULL AND [ResolvedAt] IS NOT NULL AND ([ResolutionOutcome] <> 4 OR [ResolutionNote] IS NOT NULL))");
+
                             t.HasCheckConstraint("CK_Deliveries_ResolutionOutcome", "[ResolutionOutcome] IS NULL OR [ResolutionOutcome] IN (1, 2, 3, 4)");
 
                             t.HasCheckConstraint("CK_Deliveries_Status", "[Status] IN (1, 2, 3, 4, 5, 6, 7, 8)");

@@ -31,6 +31,11 @@ namespace Talabat.Infrastructure.Persistence.Migrations
                 nullable: true);
 
             migrationBuilder.AddCheckConstraint(
+                name: "CK_Deliveries_Resolution",
+                table: "Deliveries",
+                sql: "([ResolutionOutcome] IS NULL AND [ResolutionNote] IS NULL AND [ResolvedAt] IS NULL) OR ([Status] = 8 AND [ResolutionOutcome] IS NOT NULL AND [ResolvedAt] IS NOT NULL AND ([ResolutionOutcome] <> 4 OR [ResolutionNote] IS NOT NULL))");
+
+            migrationBuilder.AddCheckConstraint(
                 name: "CK_Deliveries_ResolutionOutcome",
                 table: "Deliveries",
                 sql: "[ResolutionOutcome] IS NULL OR [ResolutionOutcome] IN (1, 2, 3, 4)");
@@ -39,6 +44,10 @@ namespace Talabat.Infrastructure.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropCheckConstraint(
+                name: "CK_Deliveries_Resolution",
+                table: "Deliveries");
+
             migrationBuilder.DropCheckConstraint(
                 name: "CK_Deliveries_ResolutionOutcome",
                 table: "Deliveries");
