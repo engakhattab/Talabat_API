@@ -43,8 +43,8 @@ public sealed class Delivery : AuditableEntity
     public DateTime? FailedAt { get; private set; }
 
     /// <summary>
-    /// The note on a failure (design D13): the Delivery Agent's, which is optional, or that of the Admin who reported it
-    /// for them, which is not. Never shown to customers.
+    /// The note on a failure (design D13): the Delivery Agent's, which is optional, or that of the Admin who
+    /// reported it for them, which is not. Never shown to customers.
     /// </summary>
     public string? FailureReason { get; private set; }
 

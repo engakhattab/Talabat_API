@@ -11,8 +11,8 @@ namespace Talabat.Admin.API.Tests;
 
 /// <summary>
 /// P8-T5b, spec 014 "Acting for others": after pickup an Admin ends the delivery for an agent who can't, over
-/// <c>POST /api/orders/{id}/fail-delivery</c> and <c>/deliver</c>. This revises BR-DEL-018, where only the assigned agent
-/// could fail one.
+/// <c>POST /api/orders/{id}/fail-delivery</c> and <c>/deliver</c>. This revises BR-DEL-018, where only the
+/// assigned agent could fail one.
 /// </summary>
 public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplicationFactory>
 {

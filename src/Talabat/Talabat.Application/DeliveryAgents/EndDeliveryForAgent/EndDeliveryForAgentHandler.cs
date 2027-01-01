@@ -90,6 +90,7 @@ public sealed class EndDeliveryForAgentHandler
         }
 
         var now = _clock.UtcNow;
+
         try
         {
             if (action == RecordAction.DeliveryFailed)

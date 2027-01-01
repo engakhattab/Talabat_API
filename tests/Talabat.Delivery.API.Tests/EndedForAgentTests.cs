@@ -13,7 +13,8 @@ using Talabat.Tests.Shared;
 namespace Talabat.Delivery.API.Tests;
 
 /// <summary>
-/// P8-T5b, spec 014 "Acting for others": what the agent finds in their app after an Admin ended their delivery for them.
+/// P8-T5b, spec 014 "Acting for others": what the agent finds in their app after an Admin ended their delivery for
+/// them.
 /// </summary>
 public sealed class EndedForAgentTests : IClassFixture<CustomWebApplicationFactory>
 {
@@ -77,7 +78,8 @@ public sealed class EndedForAgentTests : IClassFixture<CustomWebApplicationFacto
             await db.SaveChangesAsync();
         }
 
-        await AssertStatusAsync(HttpStatusCode.OK, agent.PostAsync($"/api/agent/deliveries/{deliveryId}/picked-up", null));
+        await AssertStatusAsync(
+            HttpStatusCode.OK, agent.PostAsync($"/api/agent/deliveries/{deliveryId}/picked-up", null));
         return deliveryId;
     }
 

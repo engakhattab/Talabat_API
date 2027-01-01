@@ -8,8 +8,8 @@ namespace Talabat.Admin.API.Contracts.Orders;
 
 /// <summary>
 /// One order: what was ordered, who it is between, the timelines of its fulfillment and its delivery, why it ended
-/// early and its entries of the Record, newest first. <c>agent</c> and <c>delivery</c> are null while there is none, and
-/// <c>resolution</c> until a delivery failure is settled.
+/// early and its entries of the Record, newest first. <c>agent</c> and <c>delivery</c> are null while there is none,
+/// and <c>resolution</c> until a delivery failure is settled.
 /// </summary>
 public sealed record OrderDetailsResponse(
     int Id,
