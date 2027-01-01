@@ -73,8 +73,12 @@ public sealed class EndDeliveryForAgentHandler
 
         if (delivery.AssignedAgentId is not { } agentId)
         {
-            return UseCaseResult<EndedDelivery>.Failure(
-                DomainExceptionMapper.Map(new DeliveryNotAssignedException()));
+            // Cancelled before anyone claimed it: there is no agent, and there never will be.
+            DomainException refusal = delivery.IsTerminal()
+                ? new DeliveryTerminalStateException()
+                : new DeliveryNotAssignedException();
+
+            return UseCaseResult<EndedDelivery>.Failure(DomainExceptionMapper.Map(refusal));
         }
 
         var agent = await _userRepository.GetByIdAsync(agentId, cancellationToken);

@@ -143,6 +143,13 @@ public sealed class DeliveryAssignmentDomainService
 
     private static void EnsureAssignedBusyAgent(Delivery delivery, User agent)
     {
+        // Asked first: a delivery that is over keeps its agent's id, and that agent is free again. A refusal about the
+        // agent would blame them for it.
+        if (delivery.IsTerminal())
+        {
+            throw new DeliveryTerminalStateException();
+        }
+
         if (!delivery.AssignedAgentId.HasValue)
         {
             throw new DeliveryNotAssignedException();
