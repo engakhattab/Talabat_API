@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
 using Talabat.Application.Abstractions;
+using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Infrastructure.Persistence;
 
 namespace Talabat.Admin.API.Tests;
@@ -112,6 +113,30 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
         Assert.Equal("UserNotFound", problem.GetProperty("errorCode").GetString());
         var order = await admin.GetJsonAsync($"/api/orders/{orderId}");
         Assert.Equal("PickedUp", order.GetProperty("delivery").GetProperty("status").GetString());
+    }
+
+    // The agent delivered it before they were deleted. What the Admin must learn is that it is over.
+    [Theory]
+    [InlineData("fail-delivery")]
+    [InlineData("deliver")]
+    public async Task A_deleted_agents_delivery_that_is_over_is_refused_as_over(string action)
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(DeliveryStatus.OutForDelivery, "Gone Agent");
+        await _factory.DeliverAsync(orderId, agentId);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var capabilities = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
+            Assert.True((await capabilities.SoftDeleteUserAsync(agentId, "test")).IsSuccess);
+        }
+
+        using var refused = await admin.PostAsJsonAsync(
+            $"/api/orders/{orderId}/{action}", new { reasonCode = "CustomerUnreachable", note = "Phone died" });
+
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(
+            (HttpStatusCode.Conflict, "DeliveryTerminalStateException"),
+            (refused.StatusCode, problem.GetProperty("errorCode").GetString()));
     }
 
     [Fact]
