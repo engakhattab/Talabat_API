@@ -48,17 +48,29 @@ public sealed class DeliveryOperationalMigrationTests
             """);
 
         await dbContext.GetService<IMigrator>().MigrateAsync(LastMigrationBeforeRestaurantNameSnapshot);
-        dbContext.ChangeTracker.Clear();
 
-        var delivery = await dbContext.Deliveries.SingleAsync(item => item.OrderId == orderId);
+        // Read with SQL, as it was written: the current Delivery model has columns this schema does not have yet.
+        var delivery = await dbContext.Database.SqlQuery<BackfilledDelivery>($"""
+            SELECT [RestaurantName], [RestaurantPickupStreet] AS [PickupStreet], [RestaurantPickupCity] AS [PickupCity],
+                   [RestaurantPickupBuildingNumber] AS [PickupBuildingNumber], [RestaurantPickupFloor] AS [PickupFloor],
+                   [DeliveryStreet]
+            FROM [Deliveries]
+            WHERE [OrderId] = {orderId}
+            """).SingleAsync();
 
-        Assert.Equal("Cairo Grill", delivery.RestaurantName);
-        Assert.Equal("1 Demo Grill Street", delivery.RestaurantPickupAddress.Street);
-        Assert.Equal("Cairo", delivery.RestaurantPickupAddress.City);
-        Assert.Equal("1", delivery.RestaurantPickupAddress.BuildingNumber);
-        Assert.Equal("Ground Floor", delivery.RestaurantPickupAddress.Floor);
-        Assert.Equal("Old Dropoff Street", delivery.DeliveryAddress.Street);
+        Assert.Equal(
+            new BackfilledDelivery(
+                "Cairo Grill", "1 Demo Grill Street", "Cairo", "1", "Ground Floor", "Old Dropoff Street"),
+            delivery);
     }
+
+    private sealed record BackfilledDelivery(
+        string RestaurantName,
+        string PickupStreet,
+        string PickupCity,
+        string PickupBuildingNumber,
+        string PickupFloor,
+        string DeliveryStreet);
 
     [Fact]
     public async Task Migration_BlocksUnknownRestaurantWithoutTruthfulPickupAddress()
