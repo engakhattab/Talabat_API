@@ -36,10 +36,10 @@ POST /api/orders/36/deliver         { "note": "The customer has the food" }
   OrdersController → EndDeliveryForAgentHandler      (Failed or Delivered, one command each)
       the note                                       missing      → 400 NoteRequired
       delivery of the order                          none         → 404 DeliveryNotFound
+                                                     over         → 409 DeliveryTerminalStateException
       its agent                                      never claimed → 409 DeliveryNotAssignedException
                                                      deleted      → 404 UserNotFound
       DeliveryAssignmentDomainService.FailDelivery or CompleteDeliveryForAgent
-          the delivery is not over                   over         → 409 DeliveryTerminalStateException
           the food was picked up                     no           → 409 InvalidDeliveryStatusTransitionException
           the delivery ends, the agent is Available
       Record: DeliveryFailed or OrderDelivered
@@ -80,8 +80,9 @@ delivery row, whoever changed it.
 - **`DomainServices/StuckOrders/`**: `StuckOrderFacts.ResolvedAt`, and one condition in `StuckOrderDomainService`.
 - **`Aggregates/RecordEntries/RecordAction.cs`**: three actions at the end, 16 to 18, because the numbers are stored.
   **`RecordEntry.cs`**: the first two join the actions that need a note.
-- **`Common/Guard.cs`**: `OptionalNote` (trim, blank is none, not too long). `RecordEntry` had this rule, and `Resolve`
-  is the second place that needs it.
+- **`Common/Guard.cs`**: `OptionalNote` (trim, blank is none, not too long). `RecordEntry` and
+  **`RestaurantOperations/FulfillmentReasons.cs`** each had this rule written out. `Resolve` would have been the third
+  copy, so now all three ask Guard.
 - **`Exceptions/DeliveryNotFailedException.cs`, `DeliveryAlreadyResolvedException.cs`** (new): two refusals that did not
   exist yet.
 
@@ -98,23 +99,25 @@ delivery row, whoever changed it.
 ### Infrastructure
 
 - **`Persistence/Configurations/DeliveryConfiguration.cs`** and the migration **`AddDeliveryResolution`**: three
-  nullable columns on `Deliveries`, and a check constraint for the outcome. Old rows need no change.
+  nullable columns on `Deliveries`, and two check constraints: the outcome is a known one, and a Resolution is whole and
+  belongs to a failure, or there is none. Old rows need no change.
 - **`Persistence/Queries/AdminOrderQueries.cs`**: reads the Resolution for an order's details, and leaves settled
   failures out of the search for Stuck Orders.
 
 ### API
 
 - **`Controllers/OrdersController.cs`** and six small records in **`Contracts/Orders/`**: the three routes. The Admin's
-  id comes from the token.
+  id comes from the token. The controller's comment now says that an Admin also acts for an agent.
 - **`Contracts/Orders/OrderDetailsResponse.cs`**: `resolution`, null until there is one.
 - **`Program.cs`**: the two new notes are "required and not null" in the contract, as the suspension's note was already.
 - **`openapi/admin-api.json`**: regenerated; only additions. The other three contracts did not change.
 
 ### Docs
 
-- **`docs/delivery/delivery-business-rules.md`**: BR-DEL-008, 009 and 018 revised; BR-DEL-023 and 024 are new.
+- **`docs/delivery/delivery-business-rules.md`**: BR-DEL-008 and 018 revised, BR-DEL-009 made exact; BR-DEL-023 and 024
+  are new.
 - **`docs/fulfillment/fulfillment-business-rules.md`**: when a failure leaves the Stuck Orders, and who may report one.
-- **`specs/014-admin-operations/design.md`**: three points marked "Added by T5b".
+- **`specs/014-admin-operations/design.md`**: three points marked "Added by T5b", and a note on Handling.
 - **This walkthrough.**
 
 ### Tests
@@ -124,14 +127,21 @@ delivery row, whoever changed it.
 - **`Domain.Tests/DeliveryManagement/DeliveryResolutionTests.cs`** (new): every status, every outcome, and that nothing
   replaces the first Resolution.
 - **`Domain.Tests/StuckOrders/StuckOrderDomainServiceTests.cs`**: a settled failure has no problem.
-- **`Admin.API.Tests/EndDeliveryForAgentTests.cs`** and **`ResolutionTests.cs`** (new): every answer of the three
-  routes, with the customer's status, the agent, the Record and the Stuck Orders after each.
+- **`Admin.API.Tests/EndDeliveryForAgentTests.cs`** and **`ResolutionTests.cs`** (new): what the three routes accept and
+  refuse, with the customer's status, the agent, the Record and the Stuck Orders after each. The races and the deleted
+  agent have their own classes.
 - **`Admin.API.Tests/EndDeliveryRaceTests.cs`** (new): something changes between the read and the write.
 - **`Admin.API.Tests/RecordAtomicityTests.cs`**: an action whose entry can't be saved doesn't happen.
-- **`Admin.API.Tests/DeletedOrderTests.cs`**: a deleted agent's delivery can't be ended, as it can't be released.
+- **`Admin.API.Tests/DeletedOrderTests.cs`**: a deleted agent's delivery can't be ended, as it can't be released. One
+  that is already over says that instead.
 - **`Admin.API.Tests/OrderDetailsTests.cs`**: compares a whole order, so it now expects `resolution: null`.
-- **`Admin.API.Tests/Infrastructure/OrderArrangements.cs`**: `OrderOnTheWayAsync`, an order whose delivery has got as
-  far as the test needs. The restaurant takes its own steps, so no Admin is in the Record before the test starts.
+- **`Admin.API.Tests/Infrastructure/OrderArrangements.cs`**: `OrderWithAgentAsync`, an order whose agent has got as far
+  as the test needs. The restaurant takes its own steps, so no Admin is in the Record before the test starts.
+- **`Admin.API.Tests/Infrastructure/Answers.cs`** (new): how a test checks an answer, a refusal or a lost race. T5a's
+  tests had these checks and this ticket had copied them. `AdminAsync` moved to `RecordArrangements` for the same
+  reason, so `HandlingTests`, `HandlingRaceTests`, `SendAgentTests` and `SendAgentRaceTests` changed too; no assertion
+  did.
+- **`Infrastructure.Tests/Persistence/ConstraintPersistenceTests.cs`**: the database refuses half a Resolution.
 - **`Delivery.API.Tests/EndedForAgentTests.cs`** (new): what the agent's app finds after an Admin ended the delivery.
 - **`Infrastructure.Tests/Persistence/DeliveryOperationalMigrationTests.cs`**: see "An old test and a new column" below.
 - **`DeliveryFailTests`, `FailEndpointTests`, `GetDeliveryHistoryHandlerTests`**: only comments that stated the old
@@ -166,6 +176,11 @@ answered `AgentNotAvailableException`. Before this ticket only a cancelled order
 Now an Admin can end one on the road, while the agent's app still shows the buttons. The app knows
 `DeliveryTerminalStateException` and loads the truth; on the other code it kept the form open to try again. The status
 stays `409`. T5a's review found the same mistake in `SendAgent`.
+
+The review of this ticket found it once more, one layer up. The Admin's handler loaded the agent before the domain could
+ask about the delivery, so for an agent deleted since, an Admin with an old screen got `404 UserNotFound`. The handler
+now asks `IsTerminal()` as soon as it has the delivery. The domain service still asks too, because the agent's own
+routes don't go through this handler.
 
 There is a worse version of it. The agent may already carry another order, and so be `Busy` again. Then the first
 question says yes, and only the check on the delivery stops the Admin from freeing an agent who is on the road.
@@ -205,20 +220,24 @@ Resolution" takes the order off the list, and nothing else moves.
 **Decide in C#, narrow in SQL.** `StuckOrderDomainService` decides that a settled failure is not stuck. The query also
 leaves settled failures out, and that is only for speed: every failure is settled one day, so without it each look at
 the list would load all the failures there have ever been. Because both give the same answer, no test fails when the
-line in the query is removed. The comment there says why it must stay.
+line in the query is removed (tried). The comment there says why it must stay.
 
 **Handling, without new code.** Every Admin entry about an order is a step on it (T4b). So failing a delivery that was
 already late keeps the order in the list with that Admin's name. Failing one that was on time *makes* it a Stuck Order,
-and a step counts only if it came after the order became stuck, so the order appears with no name. Anyone may take it. A
-Resolution ends the problem, so there is nothing left to handle: `409 OrderNotStuck`.
+and a step counts only if it came after the order became stuck, so the order appears with no name, although that Admin
+knows all about it. This is T4b's rule, applied and not changed here. Anyone may take it. A Resolution ends the problem,
+so there is nothing left to handle: `409 OrderNotStuck`.
 
 **The entry doesn't hold the outcome.** The Record has a column for reason codes, and a `ResolutionOutcome` is not one.
 `FulfillmentReasonCode` is also in the Customer, Delivery and Owner contracts, so adding the outcomes there would have
 changed three apps that never see one. The outcome is on the order's details, next to the entry that says who recorded
 it.
 
-**An outcome of 99.** The JSON reader accepts a number for an enum, also one that doesn't exist. `Resolve` checks it,
-and the check constraint is the last guard.
+**An outcome of 99, and half a Resolution.** The JSON reader accepts a number for an enum, also one that doesn't exist,
+so `Resolve` checks it. The database holds the same rules, for whatever doesn't go through `Resolve`, such as a script:
+a known outcome, and a whole Resolution of a failed delivery or none. The second one matters to the code as well. An
+order's details read `ResolvedAt` of every Resolution that has an outcome, and a row with only one of the two would
+break that page.
 
 **An old test and a new column.** `Migration_BackfillsExistingDelivery...` goes back to an old migration, and then read
 the row with the current `Delivery` class. That class now has columns which the old schema lacks, so the read failed.
@@ -246,12 +265,22 @@ refund or second trip: there are no payments, and an order has one delivery.
 | `test(admin): prove the races, atomicity and deleted agent of ending a delivery` | Coverage only: see below |
 | `chore(contract): add ending a delivery and the Resolution to the Admin contract` | Only additions |
 | `test(admin): an order's details have no resolution until there is one` | The whole response is compared again |
-| `style(admin)` (two commits) | No behaviour |
+| `style(admin): keep the lines of ending a delivery within 120 columns` | No behaviour |
 | `test(infrastructure): read the backfilled delivery with SQL in the old schema` | The same six values |
+| `style(admin): remove a trailing space` | No behaviour |
 | `docs(delivery)` | The rules and the three points of the design |
 | `docs(learning)` | This walkthrough |
+| `test(admin): a delivery that is over says so, also when its agent was deleted` | Red: `404 UserNotFound` |
+| `fix(admin): ask whether the delivery is over before looking for its agent` | The delivery is asked first here too |
+| `refactor(domain): keep the rule for a note in one place` | The same tests, one copy |
+| `docs(admin): say that an Admin also acts for a Delivery Agent` | No behaviour |
+| `refactor(tests): share how the Admin tests check an answer` | The same tests, fewer copies |
+| `test(infrastructure): the database refuses half a Resolution` | Red: a delivered delivery with one is stored |
+| `fix(infrastructure): store a whole Resolution of a failure or none` | The constraint, in the same migration |
+| `test(delivery): setting out with a delivery that is over says so too` | Coverage only: see below |
+| `docs(learning): add the review findings` | This walkthrough and the rules again |
 
-Two commits don't follow the rule "red first" to the letter:
+Three commits don't follow the rule "red first" to the letter:
 
 - `feat(admin): fail a delivery on behalf of its agent` also corrects three tests of the red commit before it. They sent
   their body as JSON inside a JSON string, which the new route refused as unreadable.
@@ -268,6 +297,7 @@ Two commits don't follow the rule "red first" to the letter:
 | The shared check asks about the agent before the delivery | Both cases of `EndedForAgentTests` |
 | Nothing asks whether the delivery is over | Both cases of `An_agent_who_carries_another_order_by_now_keeps_it` |
 | The agent's own completion is allowed from `PickedUp` | `The_agents_own_completion_still_needs_them_out_for_delivery` |
+| Setting out doesn't ask whether the delivery is over | Both cases of `EndedForAgentTests` |
 
 ## 6. Self-check questions
 

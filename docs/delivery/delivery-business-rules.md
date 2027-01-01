@@ -73,10 +73,11 @@ Given delivery is `Delivered`, `Cancelled`, or `Failed`,
 When a lifecycle update is attempted,  
 Then the system rejects it.
 
-Delivering and failing it are refused with `409 DeliveryTerminalStateException`, for the agent and for an Admin,
-whatever state the agent is in by then. So is releasing it, if it had an agent. A Resolution (BR-DEL-024) changes no
-status, so it is not such an update. Tests: `Acting_on_a_delivery_that_is_over_says_it_is_over`, `EndedForAgentTests`,
-`EndDeliveryForAgentTests`.
+The steps after pickup (out for delivery, delivered, failed) are refused with `409 DeliveryTerminalStateException`, for
+its agent and for an Admin, also when the agent is free again or carries another order by then. So is releasing it, if it
+had an agent. A Resolution (BR-DEL-024) changes no status, so it is not such an update. Tests:
+`Acting_on_a_delivery_that_is_over_says_it_is_over`, `EndedForAgentTests`, `EndDeliveryForAgentTests`,
+`A_deleted_agents_delivery_that_is_over_is_refused_as_over`.
 
 ### BR-DEL-010 - Agent becomes busy after assignment
 
@@ -292,5 +293,7 @@ Then the order is no longer a Stuck Order, and the delivery stays `Failed`.
   other gets `409 ConcurrencyConflict`.
 - The order's details show the outcome, the note and the time. The Record says who recorded it
   (`ResolutionRecorded`, with the note). Customers and agents see nothing of it.
+- The database stores a whole Resolution of a failed delivery or none (`CK_Deliveries_Resolution`).
 
-Tests: `DeliveryResolutionTests`, `ResolutionTests`, `EndDeliveryRaceTests`, `RecordAtomicityTests`.
+Tests: `DeliveryResolutionTests`, `ResolutionTests`, `EndDeliveryRaceTests`, `RecordAtomicityTests`,
+`A_delivery_has_a_whole_resolution_of_a_failure_or_none`.

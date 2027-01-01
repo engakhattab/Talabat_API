@@ -105,6 +105,8 @@ a different state.
   name. (Added by T4b.)
 - Handling isn't stored. An Admin's last step on an order is their newest entry about it in the Record, which every
   action already writes, so an action can't forget to put the name on. (Added by T4b.)
+- An action that itself makes the order stuck puts no name on it, such as reporting a failure for an agent before the
+  drop-off is late. (T4b's rule, noted here by T5b.)
 - Tonight's counts: orders moving by stage, agents free and on the road, applicants waiting, and restaurants not yet
   opened (added by T7, which first stores that fact). "Free" uses the 15-minute rule.
 
