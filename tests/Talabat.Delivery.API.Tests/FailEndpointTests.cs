@@ -10,8 +10,8 @@ using Talabat.Infrastructure.Persistence;
 namespace Talabat.Delivery.API.Tests;
 
 /// <summary>
-/// Design §4 test 33 (part): delivery failure over HTTP (D8, BR-DEL-018). Before pickup the agent must release
-/// (409); after pickup the failure records its reason code and frees the agent.
+/// Design §4 test 33 (part): the assigned agent's own failure over HTTP (D8, BR-DEL-018; an Admin's is on the Admin
+/// host). Before pickup the agent must release (409); after pickup the failure records its reason code and frees them.
 /// </summary>
 public sealed class FailEndpointTests : IClassFixture<CustomWebApplicationFactory>
 {

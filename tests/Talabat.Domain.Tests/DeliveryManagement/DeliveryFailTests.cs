@@ -10,7 +10,8 @@ namespace Talabat.Domain.Tests.DeliveryManagement;
 
 /// <summary>
 /// Design §4 test 14 (D8, BR-DEL-018): a delivery fails only once the food is with the agent; before pickup the agent
-/// releases instead. A failure records a delivery-failure reason code (D13) and frees the agent.
+/// releases instead. A failure records a delivery-failure reason code (D13) and frees the agent. The assigned agent
+/// reports it, or an Admin for them (P8-T5b): the rule here is the same for both.
 /// </summary>
 public sealed class DeliveryFailTests
 {

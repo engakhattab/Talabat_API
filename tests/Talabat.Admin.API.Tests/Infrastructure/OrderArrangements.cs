@@ -13,9 +13,12 @@ using Talabat.Application.DeliveryAgents.ProgressOutForDelivery;
 using Talabat.Application.DeliveryAgents.ProgressPickup;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.Fulfillment;
+using Talabat.Application.Fulfillment.AcceptOrder;
+using Talabat.Application.Fulfillment.MarkReady;
 using Talabat.Application.Fulfillment.StartPreparing;
 using Talabat.Application.Ordering.CancelOrder;
 using Talabat.Application.Ordering.GetOrderDetails;
+using Talabat.Domain.Aggregates.DeliveryManagement;
 using Talabat.Domain.Aggregates.Ordering;
 using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.Aggregates.Users;
@@ -38,6 +41,42 @@ public static class OrderArrangements
         var result = await step(scope.ServiceProvider.GetRequiredService<THandler>());
         Assert.True(result.IsSuccess, $"{typeof(THandler).Name} failed: {result.Error?.Code} {result.Error?.Message}");
         return result.Value;
+    }
+
+    /// <summary>
+    /// A new order of restaurant 1 whose delivery has reached <paramref name="stage"/>, moved there at the clock's time
+    /// by a new agent whose app is open. The restaurant takes its own steps, so no Admin touches the order.
+    /// </summary>
+    public static async Task<(int OrderId, int AgentId)> OrderOnTheWayAsync(
+        this AdminWebApplicationFactory factory,
+        DeliveryStatus stage = DeliveryStatus.PickedUp,
+        string agentName = "Road Agent")
+    {
+        var orderId = await factory.PlaceOrderAsync();
+        await factory.RunAsync<AcceptOrderHandler, AcceptedOrder>(
+            handler => handler.Handle(new AcceptOrderCommand(orderId, new FulfillmentActor.Restaurant(1))));
+        var agentId = await factory.CreateSeenAgentAsync(agentName);
+        await factory.ClaimAsync(orderId, agentId);
+
+        if (stage >= DeliveryStatus.ArrivedAtRestaurant)
+        {
+            await factory.ArriveAsync(orderId, agentId);
+        }
+
+        if (stage >= DeliveryStatus.PickedUp)
+        {
+            await factory.KitchenStartsPreparingAsync(orderId);
+            await factory.RunAsync<MarkReadyHandler, ReadyOrder>(
+                handler => handler.Handle(new MarkReadyCommand(orderId, new FulfillmentActor.Restaurant(1))));
+            await factory.PickUpAsync(orderId, agentId);
+        }
+
+        if (stage == DeliveryStatus.OutForDelivery)
+        {
+            await factory.GoOutForDeliveryAsync(orderId, agentId);
+        }
+
+        return (orderId, agentId);
     }
 
     /// <summary>Restaurant 1 starts preparing the order.</summary>
