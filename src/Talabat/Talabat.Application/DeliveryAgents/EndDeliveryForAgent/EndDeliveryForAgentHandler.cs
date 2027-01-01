@@ -71,14 +71,17 @@ public sealed class EndDeliveryForAgentHandler
                     "Delivery was not found."));
         }
 
+        // Asked before the agent is looked up: a delivery that is over may have none, or one who was deleted since.
+        if (delivery.IsTerminal())
+        {
+            return UseCaseResult<EndedDelivery>.Failure(
+                DomainExceptionMapper.Map(new DeliveryTerminalStateException()));
+        }
+
         if (delivery.AssignedAgentId is not { } agentId)
         {
-            // Cancelled before anyone claimed it: there is no agent, and there never will be.
-            DomainException refusal = delivery.IsTerminal()
-                ? new DeliveryTerminalStateException()
-                : new DeliveryNotAssignedException();
-
-            return UseCaseResult<EndedDelivery>.Failure(DomainExceptionMapper.Map(refusal));
+            return UseCaseResult<EndedDelivery>.Failure(
+                DomainExceptionMapper.Map(new DeliveryNotAssignedException()));
         }
 
         var agent = await _userRepository.GetByIdAsync(agentId, cancellationToken);
