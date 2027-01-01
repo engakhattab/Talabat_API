@@ -120,9 +120,15 @@ a different state.
   is released; if nobody does, the chosen agent is sent. (Added by T5a.)
 - **After pickup,** an Admin may mark a delivery failed or delivered on the agent's behalf. The agent becomes
   `Available`. This revises BR-DEL-018, where only the assigned agent could fail a delivery.
+- An Admin may mark a delivery delivered from `PickedUp` too, since an agent whose phone died may never have reported
+  setting out. That step then has no time. The agent's own completion still needs it first. (Added by T5b.)
+- Delivering or failing a delivery that is over is refused with `409 DeliveryTerminalStateException`, also for the agent,
+  whose app may not know yet that an Admin ended it. (Added by T5b.)
 - **Resolution:** one per failed delivery, never edited: `CustomerReordered`, `CustomerNoLongerWantsIt`,
   `CustomerNotReached` or `Other` (note required). The delivery stays `Failed`. No refund, second trip or replacement
   order: there are no payments, an order is immutable and it has one delivery.
+- The order's details show the Resolution; its entry in the Record says who recorded it and has the note, not the
+  outcome. (Added by T5b.)
 
 ### People and search (T6, Q12, Q18, Q24)
 

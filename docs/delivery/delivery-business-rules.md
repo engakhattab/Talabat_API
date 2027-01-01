@@ -60,14 +60,23 @@ Then the system rejects it.
 ### BR-DEL-008 - Delivery cannot be delivered before pickup and out-for-delivery
 
 Given delivery is not `OutForDelivery`,  
-When delivered is attempted,  
+When its agent attempts delivered,  
 Then the system rejects it.
+
+An Admin who marks it delivered for the agent may do so from `PickedUp` too (BR-DEL-023).
+
+**Revised 2027-01-01** (spec 014, P8-T5b): the rule used to hold for everyone.
 
 ### BR-DEL-009 - Terminal delivery cannot be changed
 
 Given delivery is `Delivered`, `Cancelled`, or `Failed`,  
 When a lifecycle update is attempted,  
 Then the system rejects it.
+
+Delivering and failing it are refused with `409 DeliveryTerminalStateException`, for the agent and for an Admin,
+whatever state the agent is in by then. So is releasing it, if it had an agent. A Resolution (BR-DEL-024) changes no
+status, so it is not such an update. Tests: `Acting_on_a_delivery_that_is_over_says_it_is_over`, `EndedForAgentTests`,
+`EndDeliveryForAgentTests`.
 
 ### BR-DEL-010 - Agent becomes busy after assignment
 
@@ -167,12 +176,18 @@ no longer exists. Every release is kept in the Record, with who did it. Tests:
 ### BR-DEL-018 - A delivery fails only after pickup
 
 Given a delivery is `PickedUp` or `OutForDelivery`,
-When the assigned agent fails it with a delivery-failure reason code (BR-FUL-009),
+When the assigned agent, or an Admin on their behalf (BR-DEL-023), fails it with a delivery-failure reason code
+(BR-FUL-009),
 Then it becomes `Failed`, the agent becomes `Available`, the fulfillment stays `HandedOver`, and the customer sees
 `DeliveryFailed` with the reason code.
 
-Before pickup, failing is refused (`409`); the agent releases instead (BR-DEL-017). Resolution (refund, re-delivery) is
-Admin work in Milestone M4. Tests: `Fail_before_pickup_throws`, `Fail_after_pickup_records_reason_code`.
+Before pickup, failing is refused (`409`); the delivery is released instead (BR-DEL-017). Another agent can't fail it:
+for them it is not found. An Admin then records how the failure was settled (BR-DEL-024). Tests:
+`Fail_before_pickup_throws`, `Fail_after_pickup_records_reason_code`, `AgentB_Fail_OnAgentADelivery_Returns404`,
+`EndDeliveryForAgentTests`.
+
+**Revised 2027-01-01** (spec 014 "Acting for others", P8-T5b): until then only the assigned agent could fail a delivery,
+so an agent whose phone died after pickup stayed `Busy` for ever.
 
 ### BR-DEL-019 - Pickup requires the food to be ready
 
@@ -238,3 +253,44 @@ holder keeps the delivery. If either agent or the delivery changed in the meanti
   A plain send leaves only `AgentSent`. Both name the order, so the Admin is Handling it if it is still a Stuck Order.
 
 Tests: `SendAgentTests`, `SendAgentRaceTests`, `RecordAtomicityTests`.
+
+### BR-DEL-023 - An Admin ends a delivery for an agent who can't
+
+Given a delivery is `PickedUp` or `OutForDelivery`,
+When an Admin marks it failed (`POST /api/orders/{orderId}/fail-delivery` with `reasonCode` and `note`) or delivered
+(`POST /api/orders/{orderId}/deliver` with `note`),
+Then it becomes `Failed` or `Delivered`, its agent becomes `Available`, and the customer sees the new status.
+
+| Request | Answer |
+|---|---|
+| has no note, for any order | `400 NoteRequired` |
+| fails the delivery with a code that isn't a delivery failure's (BR-FUL-009) | `400 ReasonCodeNotAllowedException` |
+| comes before pickup | `409 InvalidDeliveryStatusTransitionException`; release instead (BR-DEL-017) |
+| comes before anyone has claimed the delivery | `409 DeliveryNotAssignedException` |
+| is about a delivery that is over | `409 DeliveryTerminalStateException` |
+| loses a race with the agent's own step | `409 ConcurrencyConflict` |
+
+- `deliver` works from `PickedUp`, because an agent whose phone died may never have reported setting out.
+  `outForDeliveryAt` then stays empty: no time is made up.
+- The agent is `Available` but not Free (BR-DEL-021) until their app asks something again.
+- The Record gets `DeliveryFailed` or `OrderDelivered` by the Admin, with the note. An agent's own failure or completion
+  has no entry, as before.
+
+Tests: `DeliveryDeliverForAgentTests`, `EndDeliveryForAgentTests`, `EndDeliveryRaceTests`, `EndedForAgentTests`,
+`RecordAtomicityTests`.
+
+### BR-DEL-024 - One Resolution settles a failed delivery
+
+Given a delivery is `Failed` and has no Resolution,
+When an Admin records one (`POST /api/orders/{orderId}/resolution` with `outcome` and an optional `note`),
+Then the order is no longer a Stuck Order, and the delivery stays `Failed`.
+
+- The outcome is `CustomerReordered`, `CustomerNoLongerWantsIt`, `CustomerNotReached` or `Other`. Only `Other` needs a
+  note (`400 NoteRequired`).
+- A delivery that didn't fail is refused with `409 DeliveryNotFailed`.
+- It is never changed: a second one is refused with `409 DeliveryAlreadyResolved`. Of two at once, one is kept and the
+  other gets `409 ConcurrencyConflict`.
+- The order's details show the outcome, the note and the time. The Record says who recorded it
+  (`ResolutionRecorded`, with the note). Customers and agents see nothing of it.
+
+Tests: `DeliveryResolutionTests`, `ResolutionTests`, `EndDeliveryRaceTests`, `RecordAtomicityTests`.
