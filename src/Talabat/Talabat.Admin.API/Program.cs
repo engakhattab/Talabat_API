@@ -24,7 +24,7 @@ builder.Services.AddControllers().AddJsonOptions(options =>
         options.InvalidModelStateResponseFactory = ValidationProblems.ToBadRequest);
 builder.Services.AddProblemDetails();
 // The requests whose note may be null in the code, so that the domain can refuse it with its own error.
-Type[] requestsThatNeedANote = 
+Type[] requestsThatNeedANote =
     [typeof(SuspendDeliveryAgentRequest), typeof(FailDeliveryRequest), typeof(DeliverOrderRequest)];
 builder.Services.AddOpenApi(options =>
 {
