@@ -132,7 +132,10 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
                 row.Fulfillment.ReasonCode,
                 row.Fulfillment.ReasonNote,
                 FailureReasonCode = row.Delivery == null ? null : row.Delivery.FailureReasonCode,
-                FailureNote = row.Delivery == null ? null : row.Delivery.FailureReason
+                FailureNote = row.Delivery == null ? null : row.Delivery.FailureReason,
+                ResolutionOutcome = row.Delivery == null ? null : row.Delivery.ResolutionOutcome,
+                ResolutionNote = row.Delivery == null ? null : row.Delivery.ResolutionNote,
+                ResolvedAt = row.Delivery == null ? null : row.Delivery.ResolvedAt
             })
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -170,7 +173,10 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             row.Delivery,
             row.CancelledBy,
             failed ? row.FailureReasonCode : row.ReasonCode,
-            failed ? row.FailureNote : row.ReasonNote);
+            failed ? row.FailureNote : row.ReasonNote,
+            row.ResolutionOutcome is { } outcome
+                ? new AdminOrderResolution(outcome, row.ResolutionNote, row.ResolvedAt!.Value)
+                : null);
     }
 
     // The rows of these Stuck Orders as the list shows them, in the order given.
@@ -222,7 +228,8 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
     }
 
     // The Stuck Orders among these, the oldest problem first. Only an order that has not ended, or whose delivery
-    // failed, can be one, so the database leaves out the rest and the domain rule judges what is left.
+    // failed and has no Resolution, can be one, so the database leaves out the rest and the domain rule judges what is
+    // left. Resolved failures must be left out here too: they grow for ever.
     private async Task<IReadOnlyList<StuckOrder>> JudgeAsync(
         IQueryable<OrderRow> orders, DateTime now, CancellationToken cancellationToken)
     {
@@ -233,7 +240,8 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
             CustomerOrderStatus.Preparing,
             CustomerOrderStatus.ReadyForPickup,
             CustomerOrderStatus.OnTheWay,
-            CustomerOrderStatus.DeliveryFailed);
+            CustomerOrderStatus.DeliveryFailed)
+            .Where(row => row.Delivery == null || row.Delivery.ResolvedAt == null);
 
         var facts = await candidates
             .Select(row => new StuckOrderFacts
@@ -252,7 +260,8 @@ public sealed class AdminOrderQueries : IAdminOrderQueries
                 AssignedAt = row.Delivery == null ? null : row.Delivery.AssignedAt,
                 ArrivedAtRestaurantAt = row.Delivery == null ? null : row.Delivery.ArrivedAtRestaurantAt,
                 PickedUpAt = row.Delivery == null ? null : row.Delivery.PickedUpAt,
-                FailedAt = row.Delivery == null ? null : row.Delivery.FailedAt
+                FailedAt = row.Delivery == null ? null : row.Delivery.FailedAt,
+                ResolvedAt = row.Delivery == null ? null : row.Delivery.ResolvedAt
             })
             .ToListAsync(cancellationToken);
 

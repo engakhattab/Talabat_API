@@ -42,6 +42,7 @@ public sealed class OrdersController : ControllerBase
     private readonly TakeHandlingHandler _takeHandlingHandler;
     private readonly SendAgentHandler _sendAgentHandler;
     private readonly EndDeliveryForAgentHandler _endDeliveryHandler;
+    private readonly ResolveDeliveryHandler _resolveHandler;
 
     public OrdersController(
         ICurrentUser currentUser,
@@ -56,7 +57,8 @@ public sealed class OrdersController : ControllerBase
         GetOrderForAdminHandler getHandler,
         TakeHandlingHandler takeHandlingHandler,
         SendAgentHandler sendAgentHandler,
-        EndDeliveryForAgentHandler endDeliveryHandler)
+        EndDeliveryForAgentHandler endDeliveryHandler,
+        ResolveDeliveryHandler resolveHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
@@ -71,6 +73,7 @@ public sealed class OrdersController : ControllerBase
         _takeHandlingHandler = takeHandlingHandler ?? throw new ArgumentNullException(nameof(takeHandlingHandler));
         _sendAgentHandler = sendAgentHandler ?? throw new ArgumentNullException(nameof(sendAgentHandler));
         _endDeliveryHandler = endDeliveryHandler ?? throw new ArgumentNullException(nameof(endDeliveryHandler));
+        _resolveHandler = resolveHandler ?? throw new ArgumentNullException(nameof(resolveHandler));
     }
 
     [HttpGet(Name = "BrowseOrders")]
@@ -435,5 +438,40 @@ public sealed class OrdersController : ControllerBase
             delivered.AgentId,
             DeliveryStatus.Delivered.ToString(),
             delivered.EndedAt)));
+    }
+
+    /// <summary>
+    /// Records how a failed delivery was settled. There is one Resolution per failure and nothing changes it; the
+    /// delivery stays Failed and the order leaves the Stuck Orders. A note is required for <c>Other</c>.
+    /// </summary>
+    [HttpPost("{orderId:int}/resolution", Name = "RecordResolution")]
+    [ProducesResponseType<RecordResolutionResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RecordResolution(
+        int orderId,
+        RecordResolutionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _resolveHandler.Handle(
+            new ResolveDeliveryCommand(orderId, adminId, request.Outcome, request.Note),
+            cancellationToken);
+
+        return result.ToActionResult(resolved => Ok(new RecordResolutionResponse(
+            resolved.OrderId,
+            resolved.DeliveryId,
+            resolved.Outcome,
+            resolved.Note,
+            resolved.ResolvedAt)));
     }
 }

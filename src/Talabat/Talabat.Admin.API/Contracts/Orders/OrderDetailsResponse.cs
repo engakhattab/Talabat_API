@@ -8,7 +8,8 @@ namespace Talabat.Admin.API.Contracts.Orders;
 
 /// <summary>
 /// One order: what was ordered, who it is between, the timelines of its fulfillment and its delivery, why it ended
-/// early and its entries of the Record, newest first. <c>agent</c> and <c>delivery</c> are null while there is none.
+/// early and its entries of the Record, newest first. <c>agent</c> and <c>delivery</c> are null while there is none, and
+/// <c>resolution</c> until a delivery failure is settled.
 /// </summary>
 public sealed record OrderDetailsResponse(
     int Id,
@@ -25,6 +26,7 @@ public sealed record OrderDetailsResponse(
     CancellationActor? CancelledBy,
     FulfillmentReasonCode? ReasonCode,
     string? ReasonNote,
+    OrderResolutionResponse? Resolution,
     IReadOnlyList<RecordEntryResponse> RecordEntries)
 {
     public static OrderDetailsResponse From(AdminOrderWithRecord found)
@@ -46,8 +48,15 @@ public sealed record OrderDetailsResponse(
             order.CancelledBy,
             order.ReasonCode,
             order.ReasonNote,
+            order.Resolution is null ? null : OrderResolutionResponse.From(order.Resolution),
             found.RecordEntries.Select(RecordEntryResponse.From).ToList());
     }
+}
+
+public sealed record OrderResolutionResponse(ResolutionOutcome Outcome, string? Note, DateTime ResolvedAt)
+{
+    public static OrderResolutionResponse From(AdminOrderResolution resolution) =>
+        new(resolution.Outcome, resolution.Note, resolution.ResolvedAt);
 }
 
 public sealed record OrderLineResponse(int ProductId, string Name, int Quantity, decimal UnitPrice, decimal LineTotal)

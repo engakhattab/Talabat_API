@@ -10,6 +10,7 @@ namespace Talabat.Application.AdminOrders;
 /// </param>
 /// <param name="ReasonCode">Why the order was rejected or cancelled, or why its delivery failed.</param>
 /// <param name="ReasonNote">The free text with that code. Admins see it; customers never do.</param>
+/// <param name="Resolution">How a delivery failure was settled; null until an Admin records it.</param>
 public sealed record AdminOrderDetails(
     int Id,
     DateTime PlacedAt,
@@ -24,7 +25,8 @@ public sealed record AdminOrderDetails(
     AdminOrderDelivery? Delivery,
     CancellationActor? CancelledBy,
     FulfillmentReasonCode? ReasonCode,
-    string? ReasonNote);
+    string? ReasonNote,
+    AdminOrderResolution? Resolution);
 
 public sealed record AdminOrderLine(int ProductId, string Name, int Quantity, decimal UnitPrice, decimal LineTotal);
 
@@ -35,6 +37,8 @@ public sealed record AdminOrderPerson(int Id, string FullName, string? PhoneNumb
 public sealed record AdminOrderRestaurant(int Id, string Name, string? KitchenPhoneNumber);
 
 public sealed record AdminOrderAddress(string Street, string City, string BuildingNumber, string? Floor);
+
+public sealed record AdminOrderResolution(ResolutionOutcome Outcome, string? Note, DateTime ResolvedAt);
 
 /// <summary>The fulfillment's timeline, in the restaurant's kitchen.</summary>
 public sealed record AdminOrderFulfillment(

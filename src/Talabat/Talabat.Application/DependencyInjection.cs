@@ -162,6 +162,7 @@ public static class DependencyInjection
         services.AddScoped<GetOrderForAdminHandler>();
         services.AddScoped<BrowseStuckOrdersHandler>();
         services.AddScoped<TakeHandlingHandler>();
+        services.AddScoped<ResolveDeliveryHandler>();
 
         // The Admin's Delivery Agents
         services.AddScoped<BrowseAgentsHandler>();

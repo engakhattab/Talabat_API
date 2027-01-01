@@ -22,5 +22,6 @@ public enum RecordAction
     HandlingTakenOver = 14,
     AgentSent = 15,
     DeliveryFailed = 16,
-    OrderDelivered = 17
+    OrderDelivered = 17,
+    ResolutionRecorded = 18
 }
