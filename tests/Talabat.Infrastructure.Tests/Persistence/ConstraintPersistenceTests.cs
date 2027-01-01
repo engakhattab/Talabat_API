@@ -1,4 +1,6 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Talabat.Domain.Aggregates.DeliveryManagement;
 
 namespace Talabat.Infrastructure.Tests.Persistence;
 
@@ -35,6 +37,49 @@ public sealed class ConstraintPersistenceTests
                 VALUES
                     ({order.Id}, 102, N'Chicken Shawarma', 0, 95.00, 0.00);
                 """));
+    }
+
+    // BR-DEL-024: a Resolution settles a failure, has an outcome and a time, and says why when the outcome is Other.
+    [Fact]
+    public async Task A_delivery_has_a_whole_resolution_of_a_failure_or_none()
+    {
+        await using var database = await _fixture.CreateDatabaseAsync();
+        await using var dbContext = database.CreateContext();
+        var customer = await PersistenceTestData.AddCustomerAsync(dbContext);
+        var order = await PersistenceTestData.AddOrderAsync(dbContext, customer.Id);
+        await dbContext.Deliveries.AddAsync(new Delivery(
+            order.Id, customer.Id, restaurantId: 1, "Cairo Grill",
+            PersistenceTestData.DeliveryAddress, PersistenceTestData.DeliveryAddress, PersistenceTestData.Now));
+        await dbContext.SaveChangesAsync();
+        DateTime? at = PersistenceTestData.Now;
+
+        Assert.True(await FitsAsync(DeliveryStatus.Delivered, outcome: null, note: null, at: null));
+        Assert.True(await FitsAsync(DeliveryStatus.Failed, outcome: null, note: null, at: null));
+        Assert.True(await FitsAsync(DeliveryStatus.Failed, ResolutionOutcome.CustomerReordered, note: null, at));
+        Assert.True(await FitsAsync(DeliveryStatus.Failed, ResolutionOutcome.Other, "Why", at));
+
+        Assert.False(await FitsAsync(DeliveryStatus.Delivered, ResolutionOutcome.CustomerReordered, note: null, at));
+        Assert.False(await FitsAsync(DeliveryStatus.Failed, ResolutionOutcome.CustomerReordered, note: null, at: null));
+        Assert.False(await FitsAsync(DeliveryStatus.Failed, outcome: null, note: null, at));
+        Assert.False(await FitsAsync(DeliveryStatus.Failed, outcome: null, "Why", at: null));
+        Assert.False(await FitsAsync(DeliveryStatus.Failed, ResolutionOutcome.Other, note: null, at));
+        Assert.False(await FitsAsync(DeliveryStatus.Failed, (ResolutionOutcome)5, "Why", at));
+
+        async Task<bool> FitsAsync(DeliveryStatus status, ResolutionOutcome? outcome, string? note, DateTime? at)
+        {
+            try
+            {
+                return await dbContext.Database.ExecuteSqlAsync($"""
+                    UPDATE [Deliveries]
+                    SET [Status] = {(int)status}, [ResolutionOutcome] = {(int?)outcome}, [ResolutionNote] = {note},
+                        [ResolvedAt] = {at}
+                    """) == 1;
+            }
+            catch (SqlException exception) when (exception.Number == 547) // A check constraint refused the row.
+            {
+                return false;
+            }
+        }
     }
 
     [Fact]
