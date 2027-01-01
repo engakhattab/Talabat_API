@@ -47,7 +47,9 @@ public sealed class StuckOrderDomainService
                         _limits.FoodNotPickedUp),
                 (_, DeliveryStatus.PickedUp or DeliveryStatus.OutForDelivery) =>
                     After(StuckOrderProblem.DropOffLate, order.PickedUpAt, _limits.DropOffLate),
-                (_, DeliveryStatus.Failed) => (StuckOrderProblem.DeliveryFailed, order.FailedAt, order.FailedAt),
+                // A failure needs a person until a Resolution settles it.
+                (_, DeliveryStatus.Failed) when order.ResolvedAt is null =>
+                    (StuckOrderProblem.DeliveryFailed, order.FailedAt, order.FailedAt),
                 _ => null
             };
 

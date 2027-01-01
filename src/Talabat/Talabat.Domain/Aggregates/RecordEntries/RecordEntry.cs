@@ -103,15 +103,10 @@ public sealed class RecordEntry
     /// </summary>
     public static string? NormalizeNote(RecordAction action, string? note)
     {
-        var trimmed = Guard.OptionalText(note);
+        var trimmed = Guard.OptionalNote(note, MaxNoteLength);
 
-        if (trimmed is null && ActionsThatNeedANote.Contains(action))
-        {
-            throw new NoteRequiredException();
-        }
-
-        return trimmed?.Length > MaxNoteLength
-            ? throw new ReasonNoteTooLongException(MaxNoteLength)
+        return trimmed is null && ActionsThatNeedANote.Contains(action)
+            ? throw new NoteRequiredException()
             : trimmed;
     }
 }

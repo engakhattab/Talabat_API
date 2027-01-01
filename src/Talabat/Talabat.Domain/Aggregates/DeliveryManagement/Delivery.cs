@@ -8,6 +8,8 @@ namespace Talabat.Domain.Aggregates.DeliveryManagement;
 
 public sealed class Delivery : AuditableEntity
 {
+    public const int MaxResolutionNoteLength = 500;
+
     public int Id { get; private set; }
 
     public int OrderId { get; private set; }
@@ -47,6 +49,14 @@ public sealed class Delivery : AuditableEntity
     public string? FailureReason { get; private set; }
 
     public FulfillmentReasonCode? FailureReasonCode { get; private set; }
+
+    /// <summary>How the failure was settled; null until an Admin records it (spec 014).</summary>
+    public ResolutionOutcome? ResolutionOutcome { get; private set; }
+
+    /// <summary>The Admin's note on the Resolution; never shown to customers.</summary>
+    public string? ResolutionNote { get; private set; }
+
+    public DateTime? ResolvedAt { get; private set; }
 
     public byte[] RowVersion { get; private set; } = [];
 
@@ -253,6 +263,42 @@ public sealed class Delivery : AuditableEntity
         FailureReason = validNote;
         Status = DeliveryStatus.Failed;
         FailedAt = currentTime;
+    }
+
+    /// <summary>
+    /// Records how a failed delivery was settled (spec 014 "Acting for others"). There is one Resolution per failure,
+    /// nothing changes or removes it, and the delivery stays Failed.
+    /// </summary>
+    public void Resolve(ResolutionOutcome outcome, string? note, DateTime currentTime)
+    {
+        if (Status != DeliveryStatus.Failed)
+        {
+            throw new DeliveryNotFailedException();
+        }
+
+        if (ResolutionOutcome is not null)
+        {
+            throw new DeliveryAlreadyResolvedException();
+        }
+
+        // JSON lets any number through as an enum value.
+        if (!Enum.IsDefined(outcome))
+        {
+            throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown resolution outcome.");
+        }
+
+        var validNote = Guard.OptionalNote(note, MaxResolutionNoteLength);
+
+        if (outcome == DeliveryManagement.ResolutionOutcome.Other && validNote is null)
+        {
+            throw new NoteRequiredException();
+        }
+
+        EnsureTimeNotBefore(currentTime, FailedAt!.Value);
+
+        ResolutionOutcome = outcome;
+        ResolutionNote = validNote;
+        ResolvedAt = currentTime;
     }
 
     public bool IsTerminal()

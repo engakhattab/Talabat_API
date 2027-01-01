@@ -1,3 +1,5 @@
+using Talabat.Domain.Exceptions;
+
 namespace Talabat.Domain.Common;
 
 internal static class Guard
@@ -30,6 +32,14 @@ internal static class Guard
     public static string? OptionalText(string? value)
     {
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    /// <summary>A free-text note as it is kept: trimmed, none when blank, refused when too long.</summary>
+    public static string? OptionalNote(string? value, int maxLength)
+    {
+        var trimmed = OptionalText(value);
+
+        return trimmed?.Length > maxLength ? throw new ReasonNoteTooLongException(maxLength) : trimmed;
     }
 
     public static DateTime Utc(DateTime value, string parameterName)
