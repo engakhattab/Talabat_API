@@ -1,6 +1,7 @@
 using Talabat.Application.Abstractions;
 using Talabat.Application.Common.Results;
 using Talabat.Domain.Aggregates.RecordEntries;
+using Talabat.Domain.Aggregates.RestaurantOperations;
 using Talabat.Domain.DomainServices.DeliveryManagement;
 using Talabat.Domain.Exceptions;
 using Talabat.Domain.Interfaces;
@@ -42,7 +43,13 @@ public sealed class EndDeliveryForAgentHandler
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var action = RecordAction.DeliveryFailed;
+        var (action, reasonCode) = command switch
+        {
+            EndDeliveryForAgentCommand.Failed failed =>
+                (RecordAction.DeliveryFailed, (FulfillmentReasonCode?)failed.ReasonCode),
+            EndDeliveryForAgentCommand.Delivered => (RecordAction.OrderDelivered, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(command))
+        };
 
         // Refused before anything is looked up, so a missing note is the answer also for an unknown order.
         try
@@ -79,11 +86,16 @@ public sealed class EndDeliveryForAgentHandler
         }
 
         var now = _clock.UtcNow;
-        var failed = (EndDeliveryForAgentCommand.Failed)command;
-
         try
         {
-            _domainService.FailDelivery(delivery, agent, failed.ReasonCode, command.Note, now);
+            if (action == RecordAction.DeliveryFailed)
+            {
+                _domainService.FailDelivery(delivery, agent, reasonCode, command.Note, now);
+            }
+            else
+            {
+                _domainService.CompleteDeliveryForAgent(delivery, agent, now);
+            }
         }
         catch (Exception exception) when (exception is DomainException or ArgumentException)
         {
@@ -96,7 +108,7 @@ public sealed class EndDeliveryForAgentHandler
                 action,
                 now,
                 new RecordSubject(delivery.OrderId, delivery.Id, delivery.RestaurantId, agentId),
-                failed.ReasonCode,
+                reasonCode,
                 command.Note),
             cancellationToken);
 

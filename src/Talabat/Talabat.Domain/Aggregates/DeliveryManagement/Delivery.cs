@@ -140,7 +140,30 @@ public sealed class Delivery : AuditableEntity
         EnsureNotTerminal();
         EnsureAssignedToAgent(agentId);
         EnsureStatus(DeliveryStatus.OutForDelivery);
-        EnsureTimeNotBefore(currentTime, OutForDeliveryAt!.Value);
+
+        DeliveredCore(currentTime);
+    }
+
+    /// <summary>
+    /// An Admin says the order arrived, for an agent who can't (spec 014 "Acting for others"). Allowed from pickup on:
+    /// the agent may never have reported setting out, and then no time is made up for it. The caller frees the agent.
+    /// </summary>
+    internal void MarkDeliveredForAgent(int agentId, DateTime currentTime)
+    {
+        EnsureNotTerminal();
+        EnsureAssignedToAgent(agentId);
+
+        if (Status is not (DeliveryStatus.PickedUp or DeliveryStatus.OutForDelivery))
+        {
+            throw new InvalidDeliveryStatusTransitionException();
+        }
+
+        DeliveredCore(currentTime);
+    }
+
+    private void DeliveredCore(DateTime currentTime)
+    {
+        EnsureTimeNotBefore(currentTime, GetLastTransitionTime());
 
         Status = DeliveryStatus.Delivered;
         DeliveredAt = currentTime;

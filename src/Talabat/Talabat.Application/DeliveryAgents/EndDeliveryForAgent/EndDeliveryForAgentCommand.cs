@@ -24,6 +24,10 @@ public abstract record EndDeliveryForAgentCommand
     /// <summary>The drop-off could not be made, for the reason the code names.</summary>
     public sealed record Failed(int OrderId, int AdminId, FulfillmentReasonCode ReasonCode, string? Note)
         : EndDeliveryForAgentCommand(OrderId, AdminId, Note);
+
+    /// <summary>The customer has the order.</summary>
+    public sealed record Delivered(int OrderId, int AdminId, string? Note)
+        : EndDeliveryForAgentCommand(OrderId, AdminId, Note);
 }
 
 /// <summary>The delivery that ended, the agent who was freed and when it ended.</summary>

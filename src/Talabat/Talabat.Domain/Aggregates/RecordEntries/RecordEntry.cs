@@ -14,7 +14,7 @@ public sealed class RecordEntry
 
     // Spec 014 "Notes" (Q29): these actions must say why. Later tickets add to the set.
     private static readonly HashSet<RecordAction> ActionsThatNeedANote =
-        [RecordAction.AgentSuspended, RecordAction.DeliveryFailed];
+        [RecordAction.AgentSuspended, RecordAction.DeliveryFailed, RecordAction.OrderDelivered];
 
     private RecordEntry()
     {

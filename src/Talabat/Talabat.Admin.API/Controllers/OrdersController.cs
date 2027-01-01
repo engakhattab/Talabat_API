@@ -401,4 +401,39 @@ public sealed class OrdersController : ControllerBase
             request.ReasonCode,
             failed.EndedAt)));
     }
+
+    /// <summary>
+    /// Marks the order delivered on behalf of an agent who can't: the delivery ends and the agent becomes Available.
+    /// Allowed only after pickup. A note is required.
+    /// </summary>
+    [HttpPost("{orderId:int}/deliver", Name = "DeliverOrder")]
+    [ProducesResponseType<DeliverOrderResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Deliver(
+        int orderId,
+        DeliverOrderRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _endDeliveryHandler.Handle(
+            new EndDeliveryForAgentCommand.Delivered(orderId, adminId, request.Note),
+            cancellationToken);
+
+        return result.ToActionResult(delivered => Ok(new DeliverOrderResponse(
+            delivered.OrderId,
+            delivered.DeliveryId,
+            delivered.AgentId,
+            DeliveryStatus.Delivered.ToString(),
+            delivered.EndedAt)));
+    }
 }
