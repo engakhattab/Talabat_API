@@ -11,7 +11,8 @@ namespace Talabat.Admin.API.Tests;
 
 /// <summary>
 /// P8-T5b, spec 014 "Acting for others": after pickup an Admin ends the delivery for an agent who can't, over
-/// <c>POST /api/orders/{id}/fail-delivery</c>. This revises BR-DEL-018, where only the assigned agent could fail one.
+/// <c>POST /api/orders/{id}/fail-delivery</c> and <c>/deliver</c>. This revises BR-DEL-018, where only the assigned agent
+/// could fail one.
 /// </summary>
 public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplicationFactory>
 {
@@ -71,9 +72,71 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
             Assert.Single(await admin.ReadRecordAsync($"orderId={orderId}"), entry => entry.Actor == "Admin"));
     }
 
+    // When the agent never said they set out, no time is made up for it.
+    [Theory]
+    [InlineData(DeliveryStatus.PickedUp)]
+    [InlineData(DeliveryStatus.OutForDelivery)]
+    public async Task Delivering_for_an_agent_ends_the_delivery_frees_them_and_is_recorded(DeliveryStatus from)
+    {
+        var (adminId, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, agentId) = await _factory.OrderOnTheWayAsync(from, "Hassan Ali");
+        var deliveryId = await _factory.DeliveryIdOfAsync(orderId);
+
+        MoveClockTo(minute: 8);
+        using var response = await admin.PostAsJsonAsync(
+            $"/api/orders/{orderId}/deliver", new { note = "  The customer has the food  " });
+
+        var delivered = await AssertOkAsync(response);
+        Assert.Equal(
+            ["agentId", "deliveredAt", "deliveryId", "deliveryStatus", "orderId"],
+            delivered.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            (orderId, deliveryId, agentId, "Delivered", At(8)),
+            (
+                delivered.GetProperty("orderId").GetInt32(),
+                delivered.GetProperty("deliveryId").GetInt32(),
+                delivered.GetProperty("agentId").GetInt32(),
+                delivered.GetProperty("deliveryStatus").GetString()!,
+                delivered.GetProperty("deliveredAt").GetDateTime()));
+        var order = await admin.GetJsonAsync($"/api/orders/{orderId}");
+        Assert.Equal(
+            ("Delivered", At(8), "Hassan Ali"),
+            (
+                order.GetProperty("status").GetString()!,
+                order.GetProperty("delivery").GetProperty("deliveredAt").GetDateTime(),
+                order.GetProperty("agent").GetProperty("fullName").GetString()!));
+        Assert.Equal(
+            from == DeliveryStatus.PickedUp ? JsonValueKind.Null : JsonValueKind.String,
+            order.GetProperty("delivery").GetProperty("outForDeliveryAt").ValueKind);
+        Assert.Equal(JsonValueKind.Null, order.GetProperty("reasonNote").ValueKind);
+        Assert.Equal("Delivered", await _factory.CustomerStatusAsync(_factory.NonAdminUserId, orderId));
+        await AssertFreedAsync(agentId, At(8));
+        Assert.Equal(
+            new RecordRow(
+                At(8), "Admin", adminId, "OrderDelivered", orderId, deliveryId, 1, agentId,
+                Note: "The customer has the food"),
+            Assert.Single(await admin.ReadRecordAsync($"orderId={orderId}"), entry => entry.Actor == "Admin"));
+    }
+
+    // Picked up at 0, so a drop-off is late from 45. Delivered, the order has no problem left.
+    [Fact]
+    public async Task A_late_drop_off_marked_delivered_leaves_the_stuck_orders()
+    {
+        var (_, admin) = await AdminAsync("Nadia Adel");
+        var (orderId, _) = await _factory.OrderOnTheWayAsync();
+        MoveClockTo(minute: 50);
+        Assert.NotNull(await admin.StuckRowAsync(orderId));
+
+        await admin.AssertOkAsync($"/api/orders/{orderId}/deliver", Accepted("deliver"));
+
+        Assert.Null(await admin.StuckRowAsync(orderId));
+    }
+
     [Theory]
     [InlineData("fail-delivery", DeliveryStatus.Assigned)]
+    [InlineData("deliver", DeliveryStatus.Assigned)]
     [InlineData("fail-delivery", DeliveryStatus.ArrivedAtRestaurant)]
+    [InlineData("deliver", DeliveryStatus.ArrivedAtRestaurant)]
     public async Task An_admin_ends_only_a_delivery_that_was_picked_up(string action, DeliveryStatus stage)
     {
         var (_, admin) = await AdminAsync("Nadia Adel");
@@ -87,6 +150,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
 
     [Theory]
     [InlineData("fail-delivery")]
+    [InlineData("deliver")]
     public async Task A_delivery_nobody_has_claimed_is_not_ended(string action)
     {
         var (_, admin) = await AdminAsync("Nadia Adel");
@@ -99,7 +163,9 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
 
     [Theory]
     [InlineData("fail-delivery", "unknown order")]
+    [InlineData("deliver", "unknown order")]
     [InlineData("fail-delivery", "order not accepted")]
+    [InlineData("deliver", "order not accepted")]
     public async Task An_order_without_a_delivery_is_not_found(string action, string what)
     {
         var (_, admin) = await AdminAsync("Nadia Adel");
@@ -116,6 +182,9 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [InlineData("fail-delivery", """{"reasonCode":"WrongAddress"}""")]
     [InlineData("fail-delivery", """{"reasonCode":"WrongAddress","note":null}""")]
     [InlineData("fail-delivery", """{"reasonCode":"WrongAddress","note":"   "}""")]
+    [InlineData("deliver", "{}")]
+    [InlineData("deliver", """{"note":null}""")]
+    [InlineData("deliver", """{"note":"   "}""")]
     public async Task Ending_a_delivery_needs_a_note(string action, string json)
     {
         var (_, admin) = await AdminAsync("Nadia Adel");
@@ -131,6 +200,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
 
     [Theory]
     [InlineData("fail-delivery")]
+    [InlineData("deliver")]
     public async Task A_note_of_500_characters_fits_and_501_does_not(string action)
     {
         var (_, admin) = await AdminAsync("Nadia Adel");
@@ -195,6 +265,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
 
     [Theory]
     [InlineData("fail-delivery")]
+    [InlineData("deliver")]
     public async Task Ending_a_delivery_needs_admin_access(string action)
     {
         var (_, admin) = await AdminAsync("Nadia Adel");
@@ -211,6 +282,10 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
     [Fact]
     public async Task The_contract_requires_the_reason_code_and_the_note_of_a_failure() =>
         await AssertContractRequiresAsync("fail-delivery", "FailDeliveryRequest", "note", "reasonCode");
+
+    [Fact]
+    public async Task The_contract_requires_the_note_of_a_delivery_marked_delivered() =>
+        await AssertContractRequiresAsync("deliver", "DeliverOrderRequest", "note");
 
     private static DateTime At(int minute) => Evening.AddMinutes(minute);
 
