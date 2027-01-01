@@ -40,7 +40,10 @@ public sealed class Delivery : AuditableEntity
 
     public DateTime? FailedAt { get; private set; }
 
-    /// <summary>The Delivery Agent's optional note on a failure (design D13); never shown to customers.</summary>
+    /// <summary>
+    /// The note on a failure (design D13): the Delivery Agent's, which is optional, or that of the Admin who reported it
+    /// for them, which is not. Never shown to customers.
+    /// </summary>
     public string? FailureReason { get; private set; }
 
     public FulfillmentReasonCode? FailureReasonCode { get; private set; }
@@ -201,8 +204,9 @@ public sealed class Delivery : AuditableEntity
     }
 
     /// <summary>
-    /// The assigned agent could not complete the drop-off (design D8, BR-DEL-018). Allowed only once the food is
-    /// with the agent; before pickup the agent releases instead. The caller frees the agent.
+    /// The drop-off could not be made (design D8, BR-DEL-018), as reported by the assigned agent or by an Admin for
+    /// them. Allowed only once the food is with the agent; before pickup the delivery is released instead. The caller
+    /// frees the agent.
     /// </summary>
     internal void FailAssigned(int agentId, FulfillmentReasonCode? reasonCode, string? note, DateTime currentTime)
     {

@@ -24,6 +24,7 @@ using Talabat.Application.Customers.GetProfile;
 using Talabat.Application.Customers.RemoveAddress;
 using Talabat.Application.Customers.SetDefaultAddress;
 using Talabat.Application.Customers.UpdateProfile;
+using Talabat.Application.DeliveryAgents.EndDeliveryForAgent;
 using Talabat.Application.DeliveryAgents.AssignDelivery;
 using Talabat.Application.DeliveryAgents.ApplicantProfile;
 using Talabat.Application.DeliveryAgents.ApplicationReview;
@@ -117,6 +118,7 @@ public static class DependencyInjection
         services.AddScoped<ReleaseDeliveryHandler>();
         services.AddScoped<SendAgentHandler>();
         services.AddScoped<FailDeliveryHandler>();
+        services.AddScoped<EndDeliveryForAgentHandler>();
 
         // Delivery Agents — Queries (US7, US8, US9)
         services.AddScoped<GetActiveDeliveryHandler>();

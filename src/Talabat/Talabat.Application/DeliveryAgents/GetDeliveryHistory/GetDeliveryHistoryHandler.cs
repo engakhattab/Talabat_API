@@ -50,7 +50,8 @@ public sealed class GetDeliveryHistoryHandler
                 d.DeliveryAddress.Floor,
                 d.AssignedAt,
                 d.DeliveredAt,
-                // A failed delivery shows the reason the agent reported (BR-DEL-018); it lives on the delivery.
+                // A failed delivery shows the reason reported for it (BR-DEL-018), by the agent or by an Admin for them; it
+                // lives on the delivery.
                 d.Status == DeliveryStatus.Failed
                     ? d.FailureReasonCode
                     : reasonCodes.GetValueOrDefault(d.OrderId)))

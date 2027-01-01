@@ -105,7 +105,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
         var (_, admin) = await AdminAsync("Nadia Adel");
         var orderId = what == "unknown order" ? 999_999 : await _factory.PlaceOrderAsync();
 
-        using var response = await admin.PostAsJsonAsync($"/api/orders/{orderId}/{action}", Body(action));
+        using var response = await admin.PostAsJsonAsync($"/api/orders/{orderId}/{action}", Accepted(action));
 
         await AssertProblemAsync(response, HttpStatusCode.NotFound, "DeliveryNotFound");
         Assert.Empty(await admin.ReadRecordAsync($"orderId={orderId}"));
@@ -186,7 +186,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
         var (orderId, _) = await _factory.OrderOnTheWayAsync();
         MoveClockTo(minute: 20);
 
-        await admin.AssertOkAsync($"/api/orders/{orderId}/fail-delivery", Body("fail-delivery"));
+        await admin.AssertOkAsync($"/api/orders/{orderId}/fail-delivery", Accepted("fail-delivery"));
 
         var row = await admin.StuckRowAsync(orderId);
         Assert.NotNull(row);
@@ -201,8 +201,7 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
         var (orderId, agentId) = await _factory.OrderOnTheWayAsync();
         var delivery = await DeliveryTextAsync(admin, orderId);
 
-        await _factory.AssertOnlyAdminsCanPostAsync(
-            $"/api/orders/{orderId}/{action}", JsonSerializer.Deserialize<JsonElement>(Body(action)));
+        await _factory.AssertOnlyAdminsCanPostAsync($"/api/orders/{orderId}/{action}", Accepted(action));
 
         Assert.Equal(delivery, await DeliveryTextAsync(admin, orderId));
         Assert.Equal(DeliveryAgentStatus.Busy, await _factory.AgentStatusAsync(agentId));
@@ -223,6 +222,9 @@ public sealed class EndDeliveryForAgentTests : IClassFixture<AdminWebApplication
             action == "fail-delivery"
                 ? (object)new { reasonCode = "CustomerUnreachable", note }
                 : new { note });
+
+    // The same, to be posted as an object.
+    private static JsonElement Accepted(string action) => JsonSerializer.Deserialize<JsonElement>(Body(action));
 
     private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
 

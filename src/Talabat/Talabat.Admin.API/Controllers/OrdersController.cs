@@ -6,6 +6,7 @@ using Talabat.Api.Shared.Extensions;
 using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
 using Talabat.Application.Common.Paging;
+using Talabat.Application.DeliveryAgents.EndDeliveryForAgent;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
 using Talabat.Application.DeliveryAgents.SendAgent;
 using Talabat.Application.Fulfillment;
@@ -40,6 +41,7 @@ public sealed class OrdersController : ControllerBase
     private readonly GetOrderForAdminHandler _getHandler;
     private readonly TakeHandlingHandler _takeHandlingHandler;
     private readonly SendAgentHandler _sendAgentHandler;
+    private readonly EndDeliveryForAgentHandler _endDeliveryHandler;
 
     public OrdersController(
         ICurrentUser currentUser,
@@ -53,7 +55,8 @@ public sealed class OrdersController : ControllerBase
         BrowseStuckOrdersHandler browseStuckHandler,
         GetOrderForAdminHandler getHandler,
         TakeHandlingHandler takeHandlingHandler,
-        SendAgentHandler sendAgentHandler)
+        SendAgentHandler sendAgentHandler,
+        EndDeliveryForAgentHandler endDeliveryHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
@@ -67,6 +70,7 @@ public sealed class OrdersController : ControllerBase
         _getHandler = getHandler ?? throw new ArgumentNullException(nameof(getHandler));
         _takeHandlingHandler = takeHandlingHandler ?? throw new ArgumentNullException(nameof(takeHandlingHandler));
         _sendAgentHandler = sendAgentHandler ?? throw new ArgumentNullException(nameof(sendAgentHandler));
+        _endDeliveryHandler = endDeliveryHandler ?? throw new ArgumentNullException(nameof(endDeliveryHandler));
     }
 
     [HttpGet(Name = "BrowseOrders")]
@@ -360,5 +364,41 @@ public sealed class OrdersController : ControllerBase
             sent.AgentId,
             sent.ReleasedAgentId,
             DeliveryStatus.Assigned.ToString())));
+    }
+
+    /// <summary>
+    /// Reports the order's delivery as failed on behalf of an agent who can't: it ends and the agent becomes
+    /// Available. Allowed only after pickup. The reason code and a note are required.
+    /// </summary>
+    [HttpPost("{orderId:int}/fail-delivery", Name = "FailDelivery")]
+    [ProducesResponseType<FailDeliveryResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> FailDelivery(
+        int orderId,
+        FailDeliveryRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _endDeliveryHandler.Handle(
+            new EndDeliveryForAgentCommand.Failed(orderId, adminId, request.ReasonCode, request.Note),
+            cancellationToken);
+
+        return result.ToActionResult(failed => Ok(new FailDeliveryResponse(
+            failed.OrderId,
+            failed.DeliveryId,
+            failed.AgentId,
+            DeliveryStatus.Failed.ToString(),
+            request.ReasonCode,
+            failed.EndedAt)));
     }
 }
