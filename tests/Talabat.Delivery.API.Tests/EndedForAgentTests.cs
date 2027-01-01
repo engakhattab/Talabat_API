@@ -48,7 +48,8 @@ public sealed class EndedForAgentTests : IClassFixture<CustomWebApplicationFacto
         Assert.Equal(
             ending == "Failed" ? "CustomerUnreachable" : null, entry.GetProperty("reasonCode").GetString());
 
-        // The app may not have refreshed, so the agent still presses a button.
+        // The app may not have refreshed, so the agent still presses its buttons.
+        await AssertOverAsync(agent.PostAsync($"/api/agent/deliveries/{deliveryId}/out-for-delivery", null));
         await AssertOverAsync(agent.PostAsync($"/api/agent/deliveries/{deliveryId}/delivered", null));
         await AssertOverAsync(agent.PostAsync(
             $"/api/agent/deliveries/{deliveryId}/fail",
