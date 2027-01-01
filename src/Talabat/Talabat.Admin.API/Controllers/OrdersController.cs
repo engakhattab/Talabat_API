@@ -21,7 +21,10 @@ using Talabat.Domain.Aggregates.RestaurantOperations;
 
 namespace Talabat.Admin.API.Controllers;
 
-/// <summary>The orders as an Admin sees them, and the steps an Admin takes on behalf of a restaurant (design D11).</summary>
+/// <summary>
+/// The orders as an Admin sees them, and the steps an Admin takes on behalf of a restaurant (design D11) or a Delivery
+/// Agent (spec 014 "Acting for others").
+/// </summary>
 [ApiController]
 [Route("api/orders")]
 [Tags("Orders")]
