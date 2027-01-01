@@ -193,6 +193,18 @@ public sealed class StuckOrderDomainServiceTests
         Assert.Equal(moment, service.Find(order, moment)?.BeganAt);
     }
 
+    // P8-T5b: a Resolution settles a failure, whether or not the drop-off was late before it.
+    [Theory]
+    [InlineData(40)]
+    [InlineData(70)] // Picked up at 22, so it was late from 67.
+    public void A_resolved_failure_has_no_problem(int failed)
+    {
+        var order = Order(
+            OrderFulfillmentStatus.HandedOver, DeliveryStatus.Failed, failed: failed, resolved: failed + 1);
+
+        Assert.Null(Service.Find(order, At(100)));
+    }
+
     // P8-T4b: Handling is counted from the moment the order has been stuck without a break.
 
     [Theory]
@@ -306,7 +318,8 @@ public sealed class StuckOrderDomainServiceTests
         int? released = null,
         int claimed = 2,
         int arrived = 4,
-        int failed = 40) => new()
+        int failed = 40,
+        int? resolved = null) => new()
     {
         OrderId = OrderId,
         Fulfillment = fulfillment,
@@ -319,7 +332,8 @@ public sealed class StuckOrderDomainServiceTests
         AssignedAt = At(claimed),
         ArrivedAtRestaurantAt = At(arrived),
         PickedUpAt = At(22),
-        FailedAt = At(failed)
+        FailedAt = At(failed),
+        ResolvedAt = resolved is { } settled ? At(settled) : null
     };
 
     private static void AssertStuck(
