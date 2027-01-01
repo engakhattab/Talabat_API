@@ -24,6 +24,13 @@ public sealed class FakeUserRepository : IUserRepository
         return GetByIdAsync(userId, cancellationToken);
     }
 
+    public Task<AvailabilityPeriod?> GetOpenAvailabilityPeriodReadOnlyAsync(
+        int agentId,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult<AvailabilityPeriod?>(null);
+    }
+
     public Task<IReadOnlyCollection<User>> GetAvailableAgentsAsync(CancellationToken cancellationToken = default)
     {
         IReadOnlyCollection<User> available = Users

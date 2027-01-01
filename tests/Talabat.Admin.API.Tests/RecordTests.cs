@@ -2,12 +2,10 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
 using Talabat.Application.Abstractions;
 using Talabat.Domain.Aggregates.Users;
-using Talabat.Infrastructure.Persistence;
 
 namespace Talabat.Admin.API.Tests;
 
@@ -239,7 +237,7 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
             ApplicationUrl(agentId, "suspend"), new StringContent(body, Encoding.UTF8, "application/json"));
 
         await AssertNoteRequiredAsync(response);
-        Assert.Equal(DeliveryAgentStatus.Available, await AgentStatusAsync(agentId));
+        Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(agentId));
         Assert.Empty(await EntriesAboutAsync(admin, agentId));
     }
 
@@ -252,7 +250,7 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
         using var response = await admin.PostAsync(ApplicationUrl(agentId, "suspend"), null);
 
         await AssertNoteRequiredAsync(response);
-        Assert.Equal(DeliveryAgentStatus.Available, await AgentStatusAsync(agentId));
+        Assert.Equal(DeliveryAgentStatus.Available, await _factory.AgentStatusAsync(agentId));
     }
 
     /// <summary>The note is checked before the person is looked at.</summary>
@@ -283,7 +281,7 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Equal(expected, response.StatusCode);
         Assert.Equal(
             expected == HttpStatusCode.OK ? DeliveryAgentStatus.Suspended : DeliveryAgentStatus.Available,
-            await AgentStatusAsync(agentId));
+            await _factory.AgentStatusAsync(agentId));
     }
 
     [Fact]
@@ -358,15 +356,6 @@ public sealed class RecordTests : IClassFixture<AdminWebApplicationFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("NoteRequired", problem.GetProperty("errorCode").GetString());
-    }
-
-    private async Task<DeliveryAgentStatus?> AgentStatusAsync(int agentId)
-    {
-        using var scope = _factory.Services.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<TalabatDbContext>().Users
-            .Where(user => user.Id == agentId)
-            .Select(user => user.DeliveryAgentStatus)
-            .SingleAsync();
     }
 
     private static DateTime At(int minute) => Evening.AddMinutes(minute);

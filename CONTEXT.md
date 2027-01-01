@@ -110,6 +110,10 @@ _Avoid_: Signup, onboarding, registration request
 Whether a delivery agent can take work right now: offline, available, busy with a delivery, or suspended by an Admin.
 _Avoid_: Online status, presence, shift
 
+**Free**:
+A delivery agent who is available and was last seen at most 15 minutes ago, so an Admin can send them.
+_Avoid_: Online, idle, on shift
+
 **Availability Period**:
 One stretch of time a delivery agent spent in one availability state; it also holds when the agent was last seen, meaning
 the last request their app made in it.
@@ -122,6 +126,10 @@ _Avoid_: Shipment, trip, job
 **Claim**:
 A delivery agent taking a waiting delivery for themselves.
 _Avoid_: Assign (when the agent does it), accept
+
+**Send**:
+An Admin giving a waiting delivery to a delivery agent they chose. The agent isn't asked, and can still release it.
+_Avoid_: Assign, dispatch, claim (which is the delivery agent's)
 
 **Release**:
 A delivery agent (or an Admin on their behalf) giving a claimed delivery back to the queue before pickup.

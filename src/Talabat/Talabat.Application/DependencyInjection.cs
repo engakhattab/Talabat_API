@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Talabat.Application.AdminAgents;
 using Talabat.Application.AdminOrders;
 using Talabat.Application.AdminOverview;
 using Talabat.Application.Basket.AddItem;
@@ -39,6 +40,7 @@ using Talabat.Application.DeliveryAgents.ProgressFail;
 using Talabat.Application.DeliveryAgents.ProgressOutForDelivery;
 using Talabat.Application.DeliveryAgents.ProgressPickup;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
+using Talabat.Application.DeliveryAgents.SendAgent;
 using Talabat.Application.DeliveryAgents.UpdateLocation;
 using Talabat.Application.Fulfillment.AcceptOrder;
 using Talabat.Application.Fulfillment.MarkReady;
@@ -113,6 +115,7 @@ public static class DependencyInjection
         services.AddScoped<OutForDeliveryHandler>();
         services.AddScoped<DeliverOrderHandler>();
         services.AddScoped<ReleaseDeliveryHandler>();
+        services.AddScoped<SendAgentHandler>();
         services.AddScoped<FailDeliveryHandler>();
 
         // Delivery Agents — Queries (US7, US8, US9)
@@ -157,6 +160,9 @@ public static class DependencyInjection
         services.AddScoped<GetOrderForAdminHandler>();
         services.AddScoped<BrowseStuckOrdersHandler>();
         services.AddScoped<TakeHandlingHandler>();
+
+        // The Admin's Delivery Agents
+        services.AddScoped<BrowseAgentsHandler>();
 
         // Tonight's counts
         services.AddScoped<GetOverviewHandler>();

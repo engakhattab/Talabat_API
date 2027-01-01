@@ -114,6 +114,10 @@ a different state.
   "Release Hassan, send Dalia" is one transaction: if Dalia can't take it, Hassan keeps it.
 - Only `Available` agents seen in the last 15 minutes are offered, most recently seen first. Anyone else is refused with
   `409 AgentNotSeenRecently`, or the existing `409` when they aren't `Available`.
+- `GET /api/agents` lists every approved agent. `free=true` is the choice for sending, by the same rule as "free" in
+  Tonight's counts. (Added by T5a.)
+- A replacement names the agent it releases. If someone else holds the delivery by then, the answer is `409` and nobody
+  is released; if nobody does, the chosen agent is sent. (Added by T5a.)
 - **After pickup,** an Admin may mark a delivery failed or delivered on the agent's behalf. The agent becomes
   `Available`. This revises BR-DEL-018, where only the assigned agent could fail a delivery.
 - **Resolution:** one per failed delivery, never edited: `CustomerReordered`, `CustomerNoLongerWantsIt`,

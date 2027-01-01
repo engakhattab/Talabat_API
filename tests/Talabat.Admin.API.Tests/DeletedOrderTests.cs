@@ -64,6 +64,32 @@ public sealed class DeletedOrderTests : IClassFixture<AdminWebApplicationFactory
         Assert.Equal("OrderNotFound", problem.GetProperty("errorCode").GetString());
     }
 
+    // As with release-agent: a deleted agent can't be freed, so nobody can be sent in their place.
+    [Fact]
+    public async Task A_deleted_agent_cannot_be_replaced()
+    {
+        using var admin = _factory.CreateClientFor(_factory.AdminUserId);
+        var holderId = await _factory.CreateAvailableAgentAsync("Gone Agent");
+        var agentId = await _factory.CreateSeenAgentAsync();
+        var orderId = await _factory.PlaceOrderAsync();
+        await admin.AssertOkAsync($"/api/orders/{orderId}/accept");
+        await _factory.ClaimAsync(orderId, holderId);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var capabilities = scope.ServiceProvider.GetRequiredService<IUserCapabilityService>();
+            Assert.True((await capabilities.SoftDeleteUserAsync(holderId, "test")).IsSuccess);
+        }
+
+        using var refused = await admin.PostAsJsonAsync(
+            $"/api/orders/{orderId}/send-agent", new { agentId, releaseAgentId = holderId });
+
+        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("UserNotFound", problem.GetProperty("errorCode").GetString());
+        var order = await admin.GetJsonAsync($"/api/orders/{orderId}");
+        Assert.Equal(holderId, order.GetProperty("agent").GetProperty("id").GetInt32());
+    }
+
     [Fact]
     public async Task A_deleted_admin_is_still_named_as_handling_the_order()
     {

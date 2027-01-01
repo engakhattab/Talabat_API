@@ -24,6 +24,45 @@ public sealed class DeliveryAssignmentDomainService
         agent.MarkBusy();
     }
 
+    /// <summary>
+    /// An Admin sends an agent, who isn't asked (spec 014 "Acting for others"). <paramref name="released"/> is the
+    /// agent who holds the delivery now and gives it up in the same step.
+    /// </summary>
+    public void SendAgent(
+        Delivery delivery,
+        User agent,
+        AvailabilityPeriod? openPeriod,
+        DateTime currentTime,
+        User? released = null)
+    {
+        ArgumentNullException.ThrowIfNull(delivery);
+        ArgumentNullException.ThrowIfNull(agent);
+
+        // A delivery that is over keeps its agent's id, and that agent is free again. No refusal about an agent fits.
+        if (delivery.IsTerminal())
+        {
+            throw new DeliveryTerminalStateException();
+        }
+
+        // Both checks of the chosen agent come before the release, so a refusal leaves the holder with the delivery.
+        if (!agent.IsAvailable())
+        {
+            throw new AgentNotAvailableException();
+        }
+
+        if (openPeriod is null || !openPeriod.IsFreeAt(currentTime))
+        {
+            throw new AgentNotSeenRecentlyException();
+        }
+
+        if (released is not null)
+        {
+            ReleaseDelivery(delivery, released, currentTime);
+        }
+
+        Assign(delivery, agent, currentTime);
+    }
+
     public void CompleteDelivery(
         Delivery delivery,
         User agent,

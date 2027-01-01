@@ -19,5 +19,6 @@ public enum RecordAction
     AgentReactivated = 11,
     AdminGranted = 12,
     HandlingTaken = 13,
-    HandlingTakenOver = 14
+    HandlingTakenOver = 14,
+    AgentSent = 15
 }

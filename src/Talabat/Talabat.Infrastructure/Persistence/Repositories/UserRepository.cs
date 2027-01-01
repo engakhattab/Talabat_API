@@ -30,6 +30,15 @@ public sealed class UserRepository : IUserRepository
             .SingleOrDefaultAsync(user => user.Id == userId, cancellationToken);
     }
 
+    public async Task<AvailabilityPeriod?> GetOpenAvailabilityPeriodReadOnlyAsync(
+        int agentId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.AvailabilityPeriods
+            .AsNoTracking()
+            .SingleOrDefaultAsync(period => period.AgentId == agentId && period.EndedAt == null, cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<User>> GetAvailableAgentsAsync(CancellationToken cancellationToken = default)
     {
         return await _dbContext.Users

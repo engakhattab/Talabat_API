@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Application.Abstractions;
+using Talabat.Application.AdminAgents;
 using Talabat.Application.AdminOrders;
 using Talabat.Application.AdminOverview;
 using Talabat.Application.Fulfillment;
@@ -56,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IRecordQueries, RecordQueries>();
         services.AddScoped<IAdminOrderQueries, AdminOrderQueries>();
         services.AddScoped<IAdminOverviewQueries, AdminOverviewQueries>();
+        services.AddScoped<IAdminAgentQueries, AdminAgentQueries>();
 
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IRestaurantLocalTimeProvider, RestaurantLocalTimeProvider>();

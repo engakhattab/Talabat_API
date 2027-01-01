@@ -3,8 +3,6 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Talabat.Admin.API.Tests.Infrastructure;
 using Talabat.Infrastructure.Persistence;
-using Talabat.Application.Abstractions;
-using Talabat.Application.DeliveryAgents.GoOffline;
 using Talabat.Application.DeliveryAgents.GoOnline;
 
 namespace Talabat.Admin.API.Tests;
@@ -70,19 +68,19 @@ public sealed class OverviewPeopleTests : IClassFixture<AdminWebApplicationFacto
         _factory.Clock.Set(Noon);
 
         var seen = await _factory.CreateAvailableAgentAsync();
-        await SeenAsync(seen);
+        await _factory.SeenAsync(seen);
         await _factory.CreateAvailableAgentAsync(); // Never seen.
         var back = await _factory.CreateAvailableAgentAsync(); // Seen only in a period that has ended.
-        await SeenAsync(back);
-        await GoOfflineAsync(back);
+        await _factory.SeenAsync(back);
+        await _factory.GoOfflineAsync(back);
         await _factory.RunAsync<GoOnlineHandler, bool>(handler => handler.Handle(new GoOnlineCommand(back)));
         var offline = await _factory.CreateAvailableAgentAsync();
-        await GoOfflineAsync(offline);
-        await SeenAsync(offline);
+        await _factory.GoOfflineAsync(offline);
+        await _factory.SeenAsync(offline);
         var suspended = await _factory.CreateAvailableAgentAsync();
         await admin.AssertOkAsync(
             $"/api/delivery-agent-applications/{suspended}/suspend", new { note = "Missed three pickups" });
-        await SeenAsync(suspended);
+        await _factory.SeenAsync(suspended);
 
         Assert.Equal(before + 1, await FreeAsync(admin, later));
         Assert.Equal(before, await FreeAsync(admin, later.AddSeconds(1)));
@@ -94,7 +92,7 @@ public sealed class OverviewPeopleTests : IClassFixture<AdminWebApplicationFacto
         using var admin = _factory.CreateClientFor(_factory.AdminUserId);
         _factory.Clock.Set(Noon);
         var agentId = await _factory.CreateAvailableAgentAsync();
-        await SeenAsync(agentId);
+        await _factory.SeenAsync(agentId);
         var before = await FreeAsync(admin, Noon);
 
         using (var scope = _factory.Services.CreateScope())
@@ -137,15 +135,6 @@ public sealed class OverviewPeopleTests : IClassFixture<AdminWebApplicationFacto
 
         Assert.Equal(waiting - 1, await WaitingAsync(admin));
     }
-
-    private async Task SeenAsync(int agentId)
-    {
-        using var scope = _factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IAgentLastSeenRecorder>().RecordAsync(agentId);
-    }
-
-    private Task GoOfflineAsync(int agentId) =>
-        _factory.RunAsync<GoOfflineHandler, bool>(handler => handler.Handle(new GoOfflineCommand(agentId)));
 
     private async Task<int> FreeAsync(HttpClient admin, DateTime now)
     {

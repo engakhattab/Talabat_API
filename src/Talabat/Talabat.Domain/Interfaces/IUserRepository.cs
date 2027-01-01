@@ -16,6 +16,11 @@ public interface IUserRepository
         int userId,
         CancellationToken ct = default);
 
+    /// <summary>The agent's open availability period, or null for someone who has none.</summary>
+    Task<AvailabilityPeriod?> GetOpenAvailabilityPeriodReadOnlyAsync(
+        int agentId,
+        CancellationToken ct = default);
+
     Task<IReadOnlyCollection<User>> GetAvailableAgentsAsync(
         CancellationToken ct = default);
 

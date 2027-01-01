@@ -30,6 +30,8 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
     [InlineData("mark-ready")]
     [InlineData("cancel")]
     [InlineData("release-agent")]
+    [InlineData("send-agent")]
+    [InlineData("replace-agent")]
     [InlineData("approve")]
     [InlineData("reject-application")]
     [InlineData("suspend")]
@@ -49,7 +51,9 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
         Assert.Equal(before, await ReadStateAsync(target));
     }
 
-    private sealed record Target(string Url, object? Body, int? OrderId = null, int? PersonId = null);
+    // SentAgentId is the second agent of a replacement; PersonId, and a delivery's agent, cover the first.
+    private sealed record Target(
+        string Url, object? Body, int? OrderId = null, int? PersonId = null, int? SentAgentId = null);
 
     private async Task<Target> ArrangeAsync(HttpClient admin, string action)
     {
@@ -61,14 +65,20 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
         var orderId = await _factory.PlaceOrderAsync();
         var order = $"/api/orders/{orderId}";
 
-        if (action is "start-preparing" or "mark-ready" or "cancel" or "release-agent")
+        if (action is "start-preparing" or "mark-ready" or "cancel" or "release-agent" or "send-agent"
+            or "replace-agent")
         {
             await admin.AssertOkAsync($"{order}/accept");
         }
 
-        if (action is "cancel" or "release-agent")
+        if (action is "cancel" or "release-agent" or "replace-agent")
         {
             await _factory.ClaimWithoutRecordingAsync(orderId, await _factory.CreateAvailableAgentAsync());
+        }
+
+        if (action is "send-agent" or "replace-agent")
+        {
+            return await ArrangeSendAsync(orderId, action == "replace-agent");
         }
 
         object? body = action switch
@@ -78,6 +88,25 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
             _ => null
         };
         return new Target($"{order}/{action}", body, orderId);
+    }
+
+    private async Task<Target> ArrangeSendAsync(int orderId, bool replacing)
+    {
+        using var scope = _factory.Services.CreateScope();
+        int? holderId = replacing
+            ? await scope.ServiceProvider.GetRequiredService<TalabatDbContext>().Deliveries
+                .Where(delivery => delivery.OrderId == orderId)
+                .Select(delivery => delivery.AssignedAgentId)
+                .SingleAsync()
+            : null;
+        var agentId = await _factory.CreateSeenAgentAsync();
+
+        return new Target(
+            $"/api/orders/{orderId}/send-agent",
+            new { agentId, releaseAgentId = holderId },
+            orderId,
+            PersonId: replacing ? null : agentId,
+            SentAgentId: replacing ? agentId : null);
     }
 
     private async Task<Target> ArrangePersonAsync(HttpClient admin, string action)
@@ -116,7 +145,10 @@ public sealed class RecordAtomicityTests : IClassFixture<AdminWebApplicationFact
         var person = agentId is null ? null : await users.FindByIdAsync(agentId.Value.ToString());
         var isAgent = person is not null && await users.IsInRoleAsync(person, "DeliveryAgent");
 
+        var sent = target.SentAgentId is null ? null : await users.FindByIdAsync(target.SentAgentId.Value.ToString());
+
         return $"{fulfillment}|{delivery?.Status}|{delivery?.AssignedAgentId}|"
-            + $"{person?.AgentApprovalStatus}|{person?.DeliveryAgentStatus}|{isAgent}|{person?.SecurityStamp}";
+            + $"{person?.AgentApprovalStatus}|{person?.DeliveryAgentStatus}|{isAgent}|{person?.SecurityStamp}|"
+            + $"{sent?.DeliveryAgentStatus}";
     }
 }

@@ -7,6 +7,7 @@ using Talabat.Application.Abstractions;
 using Talabat.Application.AdminOrders;
 using Talabat.Application.Common.Paging;
 using Talabat.Application.DeliveryAgents.ProgressRelease;
+using Talabat.Application.DeliveryAgents.SendAgent;
 using Talabat.Application.Fulfillment;
 using Talabat.Application.Fulfillment.AcceptOrder;
 using Talabat.Application.Fulfillment.MarkReady;
@@ -38,6 +39,7 @@ public sealed class OrdersController : ControllerBase
     private readonly BrowseStuckOrdersHandler _browseStuckHandler;
     private readonly GetOrderForAdminHandler _getHandler;
     private readonly TakeHandlingHandler _takeHandlingHandler;
+    private readonly SendAgentHandler _sendAgentHandler;
 
     public OrdersController(
         ICurrentUser currentUser,
@@ -50,7 +52,8 @@ public sealed class OrdersController : ControllerBase
         BrowseOrdersHandler browseHandler,
         BrowseStuckOrdersHandler browseStuckHandler,
         GetOrderForAdminHandler getHandler,
-        TakeHandlingHandler takeHandlingHandler)
+        TakeHandlingHandler takeHandlingHandler,
+        SendAgentHandler sendAgentHandler)
     {
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _acceptHandler = acceptHandler ?? throw new ArgumentNullException(nameof(acceptHandler));
@@ -63,6 +66,7 @@ public sealed class OrdersController : ControllerBase
         _browseStuckHandler = browseStuckHandler ?? throw new ArgumentNullException(nameof(browseStuckHandler));
         _getHandler = getHandler ?? throw new ArgumentNullException(nameof(getHandler));
         _takeHandlingHandler = takeHandlingHandler ?? throw new ArgumentNullException(nameof(takeHandlingHandler));
+        _sendAgentHandler = sendAgentHandler ?? throw new ArgumentNullException(nameof(sendAgentHandler));
     }
 
     [HttpGet(Name = "BrowseOrders")]
@@ -320,5 +324,41 @@ public sealed class OrdersController : ControllerBase
             released.DeliveryId,
             released.ReleasedAgentId,
             DeliveryStatus.PendingAssignment.ToString())));
+    }
+
+    /// <summary>
+    /// Sends an agent to the order's delivery, releasing in the same step the holder named in <c>releaseAgentId</c>.
+    /// The agent isn't asked, and can still release it. Only an Available agent seen in the last 15 minutes can be
+    /// sent.
+    /// </summary>
+    [HttpPost("{orderId:int}/send-agent", Name = "SendAgent")]
+    [ProducesResponseType<SendAgentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SendAgent(
+        int orderId,
+        SendAgentRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (_currentUser.UserId is not { } adminId)
+        {
+            return Forbid();
+        }
+
+        var result = await _sendAgentHandler.Handle(
+            new SendAgentCommand(orderId, adminId, request.AgentId, request.ReleaseAgentId),
+            cancellationToken);
+
+        return result.ToActionResult(sent => Ok(new SendAgentResponse(
+            sent.OrderId,
+            sent.DeliveryId,
+            sent.AgentId,
+            sent.ReleasedAgentId,
+            DeliveryStatus.Assigned.ToString())));
     }
 }

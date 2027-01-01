@@ -12,6 +12,7 @@ public static class DomainExceptionMapper
         {
             AddressNotFoundException ex => NotFound(ApplicationErrorCodes.AddressNotFound, ex.Message),
             AgentApplicationNotPendingException ex => Conflict(ex.GetType().Name, ex.Message),
+            AgentNotSeenRecentlyException ex => Conflict(ApplicationErrorCodes.AgentNotSeenRecently, ex.Message),
             CartExpiredException ex => Conflict(ApplicationErrorCodes.CartExpired, ex.Message),
             CartItemNotFoundException ex => NotFound(ApplicationErrorCodes.CartItemNotFound, ex.Message),
             CartNotActiveException ex => Conflict(ApplicationErrorCodes.CartNotActive, ex.Message),

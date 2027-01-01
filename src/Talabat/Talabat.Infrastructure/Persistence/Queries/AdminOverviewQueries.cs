@@ -23,15 +23,7 @@ public sealed class AdminOverviewQueries : IAdminOverviewQueries
     {
         var ordersMoving = await CountOrdersMovingAsync(cancellationToken);
 
-        // The open Available periods are only those of the agents on shift. The domain says which of them are free.
-        var openPeriods = await _dbContext.AvailabilityPeriods
-            .AsNoTracking()
-            .Where(period => period.EndedAt == null
-                && period.State == DeliveryAgentStatus.Available
-                && _dbContext.Users.Any(agent => agent.Id == period.AgentId))
-            .ToListAsync(cancellationToken);
-        var now = _clock.UtcNow;
-        var free = openPeriods.Count(period => period.IsFreeAt(now));
+        var free = (await FreeAgents.IdsAsync(_dbContext, _clock, cancellationToken)).Count;
         var onTheRoad = await _dbContext.Users
             .CountAsync(agent => agent.DeliveryAgentStatus == DeliveryAgentStatus.Busy, cancellationToken);
         var applicantsWaiting = await _dbContext.Users
